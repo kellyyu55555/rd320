@@ -272,11 +272,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
   #mainNav>button{width:100%;min-height:38px;padding:6px 4px!important;font-size:12.5px!important;line-height:1.25!important;border-radius:12px!important;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;word-break:keep-all;overflow:hidden}
   #mainNav>.nav-sep{grid-column:1/-1;margin:2px 0!important}
   #mainNav>.nav-lab{grid-column:1/-1;margin:0!important;padding:2px 2px 0!important}
-  #homeGrid{gap:10px!important}
-  #homeGrid>.home-card{padding:14px 12px!important;border-radius:18px!important;display:flex!important;flex-direction:column;min-height:128px}
-  #homeGrid>.home-card .text-4xl{font-size:28px!important;line-height:1.1}
-  #homeGrid>.home-card h3{font-size:14.5px!important;margin-top:8px!important;line-height:1.3}
-  #homeGrid>.home-card p{font-size:11.5px!important;margin-top:4px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .home-grid{gap:10px!important}
+  .home-grid>.home-card{padding:14px 12px!important;border-radius:18px!important;display:flex!important;flex-direction:column;min-height:128px}
+  .home-grid>.home-card .text-4xl{font-size:28px!important;line-height:1.1}
+  .home-grid>.home-card h3{font-size:14.5px!important;margin-top:8px!important;line-height:1.3}
+  .home-grid>.home-card p{font-size:11.5px!important;margin-top:4px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
 @media (max-width:360px){ #mainNav{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (min-width:641px){
@@ -291,15 +291,15 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
   section.space-y-5>.paper-card.p-6 p{font-size:.8rem!important;margin-top:2px!important}
   section.space-y-5{--tw-space-y-reverse:0}
   section.space-y-5>*+*{margin-top:12px!important}
-  #homeGrid{gap:10px!important}
-  #homeGrid>.home-card{padding:10px 14px!important;border-radius:16px!important}
-  #homeGrid>.home-card .text-4xl{font-size:22px!important;line-height:1}
-  #homeGrid>.home-card .text-4xl img{width:24px!important;height:24px!important}
-  #homeGrid>.home-card h3{font-size:.95rem!important;margin-top:4px!important;line-height:1.3}
-  #homeGrid>.home-card p{font-size:.75rem!important;margin-top:2px!important;line-height:1.45!important}
+  .home-grid{gap:10px!important}
+  .home-grid>.home-card{padding:10px 14px!important;border-radius:16px!important}
+  .home-grid>.home-card .text-4xl{font-size:22px!important;line-height:1}
+  .home-grid>.home-card .text-4xl img{width:24px!important;height:24px!important}
+  .home-grid>.home-card h3{font-size:.95rem!important;margin-top:4px!important;line-height:1.3}
+  .home-grid>.home-card p{font-size:.75rem!important;margin-top:2px!important;line-height:1.45!important}
 }
 @media (min-width:1024px){
-  #homeGrid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  .home-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 }
 </style><style id="photo-center">
 #learning-observation-page .obs-photos,#learning-observation-page .obs-area .obs-photos,#learning-observation-page .obs-act .obs-photos{justify-content:center!important;align-items:center!important;align-content:center!important}
@@ -503,7 +503,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 
         <!-- ============ 目錄 ============ -->
         <section x-show="view==='home'" class="space-y-5">
-<style>.home-card{display:block;width:100%;border:2px solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}.home-card:hover{transform:translateY(-3px);border-color:#C8A27A}.home-card:focus-visible{outline:3px solid #2F6271;outline-offset:2px}</style>
+<style>.home-group-title{display:flex;align-items:baseline;gap:6px;font-weight:900;font-size:15px;color:#5a3d22;margin:0 0 8px 4px;padding-bottom:4px;border-bottom:2px dashed rgba(200,162,122,.45)}.home-group-title small{font-size:11px;font-weight:700;color:rgba(90,61,34,.55);margin-left:4px}.home-card{display:block;width:100%;border:2px solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}.home-card:hover{transform:translateY(-3px);border-color:#C8A27A}.home-card:focus-visible{outline:3px solid #2F6271;outline-offset:2px}</style>
           <div class="paper-card rounded-3xl p-6 shadow-card">
             <p class="text-xs font-bold text-wood-dark/55" x-text="todayLabel"></p>
             <h2 class="font-heading font-black text-xl mt-1" x-text="`👋 ${myName || (currentUser && (currentUser.displayName || currentUser.email)) || ''}${isAdmin ? '（管理者）' : ' 老師'}，您好！`"></h2>
@@ -515,17 +515,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
               :style="homeLineBound===true ? 'background:#eaf5ea;color:#2f6b4f;border:1px solid #b9dcc3' : 'background:#fff;color:#7a5a12;border:1px solid #e0b84a'"
               x-text="homeLineBound===true ? '✅ LINE 已綁定' : '🔔 綁定 LINE'"></button>
           </div>
-          <div id="homeGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          <button type="button" x-show="true" @click="view='teacher'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧸</span></div>
-            <h3 class="font-heading font-black text-base mt-3">老師借還登記區</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">借用、歸還教具與繪本，查看目前借用狀況</p>
-          </button>
-          <button type="button" x-show="true" @click="view='laminate'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧷</span></div>
-            <h3 class="font-heading font-black text-base mt-3">護貝膜申請</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">申請護貝膜，查看申請紀錄與剩餘張數</p>
-          </button>
+          <div id="homeGrid" class="space-y-4">
+          <div class="home-group" x-show="!restrictedPW">
+            <h3 class="home-group-title"><span>📚</span> 教學與課程<small>全部老師</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           <button type="button" x-show="!restrictedPW" @click="view='plan'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📚</span></div>
             <h3 class="font-heading font-black text-base mt-3">課程規劃</h3>
@@ -536,20 +529,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">週誌</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">撰寫、列印與送出每週的週誌</p>
           </button>
-          <button type="button" x-show="isAdmin && !restrictedPW" @click="view='weekly'; weeklyMode='all'; window.WeeklyUI && WeeklyUI.setMode('all')" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗂️</span><span x-show="weeklyPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待閱 ${weeklyPendingCount}`"></span></div>
-            <h3 class="font-heading font-black text-base mt-3">週誌總覽</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">查看各班週誌，已閱或退件</p>
-          </button>
           <button type="button" x-show="!restrictedPW" @click="view='observation'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📷</span></div>
             <h3 class="font-heading font-black text-base mt-3">學習區觀察表</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">記錄幼兒學習區觀察與照片，查看進度</p>
-          </button>
-          <button type="button" x-show="!restrictedPW" @click="view='health'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🩺</span><span x-show="(isAdmin ? healthPending.length : 0)>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待審 ${(isAdmin ? healthPending.length : 0)}`"></span></div>
-            <h3 class="font-heading font-black text-base mt-3">衛教宣導</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">填寫衛教宣導紀錄、列印與上傳雲端硬碟</p>
           </button>
           <button type="button" x-show="!restrictedPW" @click="view='assess'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📊</span></div>
@@ -576,6 +559,26 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">行事曆</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">本學期每月節慶、行政、教保活動、健康安全與社區活動</p>
           </button>
+            </div>
+          </div>
+          <div class="home-group" x-show="true">
+            <h3 class="home-group-title"><span>🧸</span> 教具與園務<small>全部老師</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <button type="button" x-show="true" @click="view='teacher'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧸</span></div>
+            <h3 class="font-heading font-black text-base mt-3">老師借還登記區</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">借用、歸還教具與繪本，查看目前借用狀況</p>
+          </button>
+          <button type="button" x-show="true" @click="view='laminate'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧷</span></div>
+            <h3 class="font-heading font-black text-base mt-3">護貝膜申請</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">申請護貝膜，查看申請紀錄與剩餘張數</p>
+          </button>
+          <button type="button" x-show="!restrictedPW" @click="view='health'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🩺</span><span x-show="(isAdmin ? healthPending.length : 0)>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待審 ${(isAdmin ? healthPending.length : 0)}`"></span></div>
+            <h3 class="font-heading font-black text-base mt-3">衛教宣導</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">填寫衛教宣導紀錄、列印與上傳雲端硬碟</p>
+          </button>
           <button type="button" x-show="currentUser" @click="view='forms'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📄</span></div>
             <h3 class="font-heading font-black text-base mt-3">各式表格</h3>
@@ -586,31 +589,36 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">特教業務</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">六類及疑似發展遲緩幼兒輔導紀錄，線上填寫</p>
           </button>
-          <button type="button" x-show="(isAdmin || isEditor || restrictedPW)" @click="view='actplan'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗓️</span></div>
-            <h3 class="font-heading font-black text-base mt-3">🔑 活動計畫</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">社區、研習、仁德、親職教育活動計畫（僅管理者）</p>
-          </button>
           <button type="button" x-show="currentUser" @click="view='students'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">👧</span></div>
             <h3 class="font-heading font-black text-base mt-3">👧 幼生名冊</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各班及全園幼生資料、人數統計；老師可以查看自己班上的幼兒</p>
           </button>
-          <button type="button" x-show="currentUser && isOwner" @click="view='patrol'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📝</span></div>
-            <h3 class="font-heading font-black text-base mt-3">🔒 班級巡堂紀錄表</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">每週巡堂觀察紀錄（僅限本人使用）</p>
+            </div>
+          </div>
+          <div class="home-group" x-show="(isAdmin || isEditor || restrictedPW)">
+            <h3 class="home-group-title"><span>🔑</span> 管理員用<small>僅管理者</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <button type="button" x-show="isAdmin && !restrictedPW" @click="view='weekly'; weeklyMode='all'; window.WeeklyUI && WeeklyUI.setMode('all')" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗂️</span><span x-show="weeklyPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待閱 ${weeklyPendingCount}`"></span></div>
+            <h3 class="font-heading font-black text-base mt-3">週誌總覽</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">查看各班週誌，已閱或退件</p>
           </button>
-          <button type="button" x-show="currentUser && (isOwner || ['mr.chris.d92@gmail.com'].includes(((currentUser&&currentUser.email)||'').toLowerCase()))" @click="view='meeting'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗒️</span></div>
-            <h3 class="font-heading font-black text-base mt-3">🔒 會議紀錄</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">教保會議、園務會議、課發會、勞資會議（僅限本人使用）</p>
+          <button type="button" x-show="(isAdmin || isEditor || restrictedPW)" @click="view='actplan'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗓️</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🔑 活動計畫</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">社區、研習、仁德、親職教育活動計畫（僅管理者）</p>
           </button>
-          <button type="button" x-show="currentUser && isOwner" @click="view='workplan'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📑</span></div>
-            <h3 class="font-heading font-black text-base mt-3">🔒 工作計畫</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">每年的工作計畫、工作執行成效、檢核、工作報告（僅限本人使用）</p>
+          <button type="button" x-show="isAdmin" @click="view='admin'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📋</span><span x-show="adminPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待處理 ${adminPendingCount}`"></span></div>
+            <h3 class="font-heading font-black text-base mt-3">管理者後台</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">帳號核准、教具管理、登入紀錄等</p>
           </button>
+            </div>
+          </div>
+          <div class="home-group" x-show="kpiSee(currentUser, isOwner) && !restrictedPW">
+            <h3 class="home-group-title"><span>📌</span> 績效考評建議<small>指定帳號可看</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           <button type="button" x-show="kpiSee(currentUser, isOwner) && !restrictedPW" @click="view='case'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧩</span><span class="px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap" style="background:#fbf0d2;color:#7a5a12">績效考評建議</span></div>
             <h3 class="font-heading font-black text-base mt-3">🔒 個案追蹤</h3>
@@ -626,11 +634,28 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">🔒 學習指標運用統計</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各領域、班級的課綱指標使用次數與未使用指標，供課發會討論</p>
           </button>
-          <button type="button" x-show="isAdmin" @click="view='admin'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📋</span><span x-show="adminPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待處理 ${adminPendingCount}`"></span></div>
-            <h3 class="font-heading font-black text-base mt-3">管理者後台</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">帳號核准、教具管理、登入紀錄等</p>
+            </div>
+          </div>
+          <div class="home-group" x-show="currentUser && (isOwner || ['mr.chris.d92@gmail.com'].includes(((currentUser&&currentUser.email)||'').toLowerCase()))">
+            <h3 class="home-group-title"><span>🔒</span> 自己用<small>僅限本人使用</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <button type="button" x-show="currentUser && isOwner" @click="view='patrol'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📝</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🔒 班級巡堂紀錄表</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">每週巡堂觀察紀錄（僅限本人使用）</p>
           </button>
+          <button type="button" x-show="currentUser && (isOwner || ['mr.chris.d92@gmail.com'].includes(((currentUser&&currentUser.email)||'').toLowerCase()))" @click="view='meeting'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗒️</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🔒 會議紀錄</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">教保會議、園務會議、課發會、勞資會議（僅限本人使用）</p>
+          </button>
+          <button type="button" x-show="currentUser && isOwner" @click="view='workplan'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📑</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🔒 工作計畫</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">每年的工作計畫、工作執行成效、檢核、工作報告（僅限本人使用）</p>
+          </button>
+            </div>
+          </div>
           </div>
         </section>
 
@@ -1989,7 +2014,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L120</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L121</footer>
     </div>
   </template>
 
@@ -4610,7 +4635,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L120</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L121</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
