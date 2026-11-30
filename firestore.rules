@@ -195,6 +195,12 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // 系統通知：老師可以送通知給指定帳號（例如研習心得通知 kellyyu1209），只有收件人能讀取、標已讀、刪除
+    match /notices/{id} {
+      allow create: if isMember() && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string;
+      allow read, update, delete: if isSignedIn() && resource.data.to == myEmail();
+    }
+
     // 刪除紀錄（可還原）
     match /deleteLogs/{id} {
       allow read: if viewAll();
