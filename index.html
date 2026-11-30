@@ -1989,7 +1989,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L119</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L120</footer>
     </div>
   </template>
 
@@ -2821,9 +2821,9 @@ function rtToolbarHtml(){const o=(a,f)=>a.map(x=>`<option value="${x}">${f?f(x):
 const bullets=(s,m)=>lines(s).map(l=>`<div class="bl">${m} ${esc(l)}</div>`).join("");
 /* 社區踏查分頁（walkCourses）：program three5→c35、two→c2；month「115年12月」→ 12 */
 let subW=null,walkLive=false;
-/* 兩歲專班社區踏查 12月、2月：校園→社區（資料庫已有舊內容時，由管理者／編輯者登入後自動更新一次） */
-const WALK_FIX={"c2-04":{from:"校園建築觀察",title:"社區建築觀察"},"c2-05":{from:"冬天的校園",title:"冬天的社區"}};let walkFixed=false;
-function walkFix(s){if(walkFixed||!d||!(d.isAdmin||d.isEditor))return;walkFixed=true;s.docs.forEach(x=>{const f=WALK_FIX[x.id],v=x.data();if(!f||v.program!=="two"||v.title!==f.from)return;const r=t=>typeof t==="string"?t.replace(/校園/g,"社區"):t;const u={title:f.title};if(Array.isArray(v.goals))u.goals=v.goals.map(r);else if(typeof v.goals==="string")u.goals=r(v.goals);if(typeof v.content==="string")u.content=r(v.content);x.ref.update(u).catch(()=>{})})}
+/* 兩歲專班社區踏查 12月、2月：校園→社區（資料庫已有舊內容時，由管理者／編輯者登入後自動更新一次；依標題比對，不管文件編號） */
+window.walkFixDocs=function(docs,can){if(!can||window.__walkFixed)return;window.__walkFixed=true;const F={"校園建築觀察":"社區建築觀察","冬天的校園":"冬天的社區"};const r=t=>typeof t==="string"?t.replace(/校園/g,"社區"):t;docs.forEach(x=>{const v=x.data(),nt=F[String(v.title||"").trim()];if(!nt||v.program==="three5")return;const u={title:nt};if(v.theme!=null)u.theme=r(v.theme);if(Array.isArray(v.goals))u.goals=v.goals.map(r);else if(typeof v.goals==="string")u.goals=r(v.goals);if(typeof v.content==="string")u.content=r(v.content);x.ref.update(u).catch(e=>{window.__walkFixed=false;console.warn("walkFix",e)})})};
+function walkFix(s){window.walkFixDocs(s.docs,!!(d&&(d.isAdmin||d.isEditor)))}
 function applyWalkLive(docs){const o={c35:{},c2:{}};docs.forEach(v=>{const src=v.program==="two"?"c2":v.program==="three5"?"c35":"";const m=String(v.month||"").match(/(\d{1,2})\s*月/);if(!src||!m)return;const g=(Array.isArray(v.goals)?v.goals:String(v.goals||"").split(/\n/)).map(x=>String(x).trim()).filter(Boolean);o[src][String(+m[1])]={theme:String(v.title||v.theme||""),goals:g}});
  let ch=false;["c35","c2"].forEach(k=>{if(Object.keys(o[k]).length){WALK[k]=o[k];ch=true}});walkLive=ch;
  if(ch&&cur&&!viewOnly&&walkStale(cur)){fillWalk(cur);try{later()}catch(e){}}
@@ -4610,7 +4610,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L119</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L120</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -12186,7 +12186,7 @@ function sync(d, view){
     for (const [kind,cfg] of Object.entries(KINDS)){
       const k = S.k[kind]; k.gotP = k.gotC = false;
       unsubs.push(subscribe(d.db.collection(cfg.progCol),k,"gotP",snap=>{ const o={}; k.notice=null; snap.docs.forEach(x=>{ if (x.id==="_notice") { k.notice=x.data(); return; } o[x.id]=x.data(); }); k.programs=o; }));
-      unsubs.push(subscribe(d.db.collection(cfg.courseCol),k,"gotC",snap=>{ k.courses=snap.docs.map(x=>({id:x.id,...x.data()})); }));
+      unsubs.push(subscribe(d.db.collection(cfg.courseCol),k,"gotC",snap=>{ k.courses=snap.docs.map(x=>({id:x.id,...x.data()})); if (kind==="walk" && window.walkFixDocs) window.walkFixDocs(snap.docs, S.realAdmin||S.isEditor); }));
     }
     S.motorNotice = null;
     unsubs.push(d.db.doc("settings/motorNotice").onSnapshot(x=>{ S.motorNotice = x.exists ? x.data() : null; render(); }, ()=>{}));
