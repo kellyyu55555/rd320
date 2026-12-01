@@ -433,7 +433,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             :class="view==='schedule' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🕘 作息表與協同教學
           </button>
-          <button x-show="!restrictedPW" @click="view='calendar'"
+          <button x-show="currentUser" @click="view='calendar'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='calendar' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             📅 行事曆
@@ -608,6 +608,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">🗓️</span></div>
             <h3 class="font-heading font-black text-base mt-3">🔑 活動計畫</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">社區、研習、仁德、親職教育活動計畫（僅管理者）</p>
+          </button>
+          <button type="button" x-show="restrictedPW" @click="view='calendar'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📅</span></div>
+            <h3 class="font-heading font-black text-base mt-3">行事曆</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">本學期每月節慶、行政、教保活動、健康安全與社區活動（檢視）</p>
           </button>
           <button type="button" x-show="isAdmin" @click="view='admin'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📋</span><span x-show="adminPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待處理 ${adminPendingCount}`"></span></div>
@@ -1060,7 +1065,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         </section>
 
         <!-- ============ 社區踏查／出汗性大肌肉／活動計畫 ============ -->
-        <section x-show="['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view) && currentUser && (!restrictedPW || view==='actplan' || view==='students') && (view!=='actplan' || isAdmin || isEditor || restrictedPW)" x-effect="if(['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view)&&currentUser&&(!restrictedPW||view==='actplan'||view==='students')&&window.KbUI) KbUI.sync($data, view, isAdmin, isEditor)" class="space-y-4">
+        <section x-show="['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view) && currentUser && (!restrictedPW || view==='actplan' || view==='students' || view==='calendar') && (view!=='actplan' || isAdmin || isEditor || restrictedPW)" x-effect="if(['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view)&&currentUser&&(!restrictedPW||view==='actplan'||view==='students'||view==='calendar')&&window.KbUI) KbUI.sync($data, view, isAdmin, isEditor)" class="space-y-4">
           <div id="kb" class="paper-card rounded-3xl p-6 shadow-card"><div id="kb-app"></div><div id="kb-layer"></div><div id="kb-toast" class="toast"></div></div>
         </section>
 
@@ -2014,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L123</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L126</footer>
     </div>
   </template>
 
@@ -4643,7 +4648,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L123</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L126</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -12254,7 +12259,7 @@ let subKey = null, unsubs = [];
 function sync(d, view){
   S.d = d;
   if (!d || !d.db || !d.currentUser) return;
-  if (d.restrictedPW && view!=="actplan" && view!=="activities" && view!=="students") return;   // 只能用借還、護貝膜、管理者後台的帳號（活動計畫只能編輯經費支出）
+  if (d.restrictedPW && view!=="actplan" && view!=="activities" && view!=="students" && view!=="calendar") return;   // 只能用借還、護貝膜、管理者後台的帳號（活動計畫只能編輯經費支出）
   if (!document.getElementById("kb-app")) return;
   if (view==="actplan") view = "activities";
   const key = d.currentUser.uid + "|" + !!d.isAdmin + "|" + !!d.isEditor + "|" + !!d.isOwner;
@@ -12311,6 +12316,10 @@ function sync(d, view){
     if (kpiView()) kpiStart();
     else d.db.doc("config/admins").get().then(x=>{ const l = x.exists ? ((x.data()||{}).kpiViewers||[]) : []; S.kpiExtra = (Array.isArray(l)?l:[]).map(v=>String(v).trim().toLowerCase()); if (kpiView() && subKey===key){ kpiStart(); render(); } }).catch(()=>{});
     S.cs.got = S.cs.got || !kpiView(); S.rv.got = S.rv.got || !kpiView();
+    }
+    if (d.restrictedPW){   // rdrd320320：行事曆和老師一樣，只能檢視已開放的行事曆
+      S.cal.got = false; S.cal.drafts = []; S.cal.gotD = true;
+      unsubs.push(subscribe(d.db.collection(CAL_COL),S.cal,"got",snap=>{ S.cal.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     }
     S.got.activities = false; S.activities = [];
     if (S.realAdmin || S.isEditor || d.restrictedPW) unsubs.push(subscribe(d.db.collection(ACT_COL),S.got,"activities",snap=>{
