@@ -2014,7 +2014,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L123</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L125</footer>
     </div>
   </template>
 
@@ -2565,7 +2565,15 @@ function diffPlan(o,n){const L=[];
       {const ra=(r.rphotos||[]).filter(x=>!(q.rphotos||[]).some(y=>y.u===x.u)),rr=(q.rphotos||[]).filter(x=>!(r.rphotos||[]).some(y=>y.u===x.u));if(ra.length)L.push(w+"新增活動照片連結："+ra.map(x=>x.t||(/^pp:/.test(x.u)?"上傳照片":x.u)).join("、"));if(rr.length)L.push(w+"移除活動照片連結："+rr.map(x=>x.t||(/^pp:/.test(x.u)?"上傳照片":x.u)).join("、"))}
       if((r.act||"")!==(q.act||"")||(r.age||"")!==(q.age||""))return});});
   if(L.length>60){const m=L.length-60;L.length=60;L.push("…另有 "+m+" 項變更")}return L}
-async function writeLog(action,id,p,changes){try{const u=d.currentUser||{};await d.db.collection("teachingPlanLogs").add({planId:id,planName:p.name||"",cls:p.cls||"",action,changes:changes.slice(0,61),by:u.email||"",byName:u.displayName||"",at:new Date().toISOString(),createdAt:Date.now()})}catch(e){console.error(e);d.showToast&&d.showToast("計畫已儲存，但修改紀錄未能寫入（"+(e.code||e.message)+"），請檢查 Firestore 規則",6000)}}
+/* 老師編輯課程規劃並儲存後，送系統通知（🔔，不寄 email）給 PLAN_NOTICE_TO；跟著修改紀錄一起送（即時儲存時約 3 分鐘彙整一次），同一份計畫 10 分鐘內只通知一次 */
+const PLAN_NOTICE_TO="kellyyu1209@gmail.com",PLAN_NOTICE_GAP=10*60*1000,planNoticeAt={};
+async function noticePlan(action,id,p,changes){try{const fu=(window.firebase&&firebase.auth().currentUser)||null,mail=String((fu&&fu.email)||"").trim().toLowerCase();
+  if(!fu||!mail||mail===PLAN_NOTICE_TO)return;if(Date.now()-(planNoticeAt[id]||0)<PLAN_NOTICE_GAP)return;planNoticeAt[id]=Date.now();
+  const who=(d.currentUser&&d.currentUser.displayName)||fu.displayName||mail,ch=(changes||[]).filter(x=>x&&x!=="（自動儲存）"),sm=ch.slice(0,3).join("；")+(ch.length>3?`…等 ${ch.length} 項`:"");
+  await d.db.collection("notices").add({to:PLAN_NOTICE_TO,fromUid:fu.uid,fromEmail:mail,fromName:who,kind:"plan",docId:id,
+   title:action==="create"?"新的課程規劃":"課程規劃已修改",body:`${who} ${action==="create"?"建立":"編輯並儲存"}了「${p.name||"未命名計畫"}」${p.cls?"（"+p.cls+"）":""}${sm?"：\n"+sm:""}`,where:"課程規劃 → 修改紀錄",createdAt:Date.now(),read:false})}
+ catch(e){delete planNoticeAt[id];console.warn("課程規劃系統通知未送出",e)}}
+async function writeLog(action,id,p,changes){if(action==="create"||action==="update")noticePlan(action,id,p,changes);try{const u=d.currentUser||{};await d.db.collection("teachingPlanLogs").add({planId:id,planName:p.name||"",cls:p.cls||"",action,changes:changes.slice(0,61),by:u.email||"",byName:u.displayName||"",at:new Date().toISOString(),createdAt:Date.now()})}catch(e){console.error(e);d.showToast&&d.showToast("計畫已儲存，但修改紀錄未能寫入（"+(e.code||e.message)+"），請檢查 Firestore 規則",6000)}}
 function rLogs(){const err=root.dataset.logErr;const names=[...new Set(logs.map(l=>l.planName))];const L=logs.filter(l=>!logFilter||l.planName===logFilter);const AN={create:"建立",update:"修改",delete:"刪除"};
   body(`<div class="pu-card"><div class="pu-row"><b>課程規劃修改紀錄</b><select id="lf"><option value="">全部計畫</option>${names.map(n=>`<option ${n===logFilter?"selected":""}>${esc(n)}</option>`).join("")}</select><span class="pu-m">最近 300 筆，紀錄無法在系統內修改或刪除。</span></div>${err?`<p class="pu-w">讀取失敗（${esc(err)}）：請確認 Firestore 規則已開放 teachingPlanLogs 給管理員讀取。</p>`:""}${L.length?L.map(l=>`<details class="pu-card"><summary><b>${esc((l.at||"").slice(0,16).replace("T"," "))}</b>　${esc(l.byName||l.by)}　<span class="pu-tag">${AN[l.action]||esc(l.action)}</span>　${esc(l.planName)}　<span class="pu-m">${esc(l.cls)}</span></summary><ul>${(l.changes||[]).map(c=>`<li>${esc(c)}</li>`).join("")||'<li class="pu-m">（無詳細內容）</li>'}</ul><p class="pu-m">${esc(l.by)}</p></details>`).join(""):'<p class="pu-m">目前沒有修改紀錄</p>'}</div>`);
   $("#lf").onchange=e=>{logFilter=e.target.value;rLogs()}}
@@ -3606,6 +3614,16 @@ function kgApp() {
         this.laminateRequests = s.docs.map(d => ({ id:d.id, ...d.data() }));
         lamFirst = false;
       }, this.snapErr('讀取護貝膜申請發生問題')));
+      { // 給「我」的系統通知（例如老師新填的研習心得）：在線上時立刻提醒；不在線上時，下次開啟系統再提醒，提醒後標為已讀
+        const me = firebase.auth().currentUser, myMail = ((me && me.email) || '').trim().toLowerCase();
+        if (myMail) this.unsubs.push(this.db.collection('notices').where('to', '==', myMail).onSnapshot(s => {
+          s.docChanges().forEach(c => { const d = c.doc.data();
+            if (c.type !== 'added' || d.read || c.doc.metadata.hasPendingWrites) return;
+            this.notifyMe(d.title || '系統通知', d.body || '', d.where || '系統', 'nt-' + c.doc.id);
+            c.doc.ref.update({ read: true, readAt: Date.now() }).catch(() => {});
+          });
+        }, e => console.warn('讀取系統通知發生問題', e)));
+      }
       { // 衛教宣導：自己的紀錄被管理員已閱／退件時，系統通知（不傳 LINE）
         let heMineFirst = true; const me = firebase.auth().currentUser;
         if (me) this.unsubs.push(this.db.collection('healthEducation').where('uid', '==', me.uid).onSnapshot(s => {
@@ -4643,7 +4661,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L123</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L125</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -12602,21 +12620,38 @@ async function save(auto){
   else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
   dirty=false;setSt("已儲存 ✓ "+fmt(Date.now()).split(" ")[1]);
   const ti=root&&root.querySelector("#ffTitle");if(ti&&!ti.value)ti.value=cur.title;
+  if(!auto)noticeStudy();
  }catch(e){setSt("❌ 儲存失敗");if(!auto)alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請管理員更新 firestore.rules）":(e.message||e)))}
  finally{saving=false}
 }
 function defTitle(tpl,v){const T=TP[tpl],d=new Date();const who=v.name||v.cls||v.who||"";return `${T.name}${who?"－"+who:""}（${d.getFullYear()-1911}/${d.getMonth()+1}/${d.getDate()}）`}
 
+/* 進修與研習心得：老師新填一份、按「💾 儲存」或「← 回表格清單」後，送系統通知給 STUDY_NOTICE_TO（每份只通知一次） */
+const STUDY_NOTICE_TO="kellyyu1209@gmail.com";
+async function noticeStudy(){
+ const c=cur,u=me();if(!c||c.tpl!=="study"||!c.id||c.noticed||!u||c.uid!==u.uid)return;
+ const mail=String(u.email||"").trim().toLowerCase();if(mail===STUDY_NOTICE_TO)return;
+ const v=c.vals||{},T=x=>String(x||"").trim(),body=T(v.body);if(!body)return;
+ c.noticed=true;
+ try{
+  const who=T(v.who)||myName(),wc=body.replace(/\s/g,"").length;
+  await db().collection("notices").add({to:STUDY_NOTICE_TO,fromUid:u.uid,fromEmail:mail,fromName:myName(),kind:"study",docId:c.id,
+   title:"新的研習心得",body:`${who} 新增了一份研習心得「${T(v.topic)||c.title||"未填主題"}」（${wc} 字）`,where:"各式表格 → 進修與研習心得",createdAt:Date.now(),read:false});
+  await db().collection("formDocs").doc(c.id).update({noticeSentAt:Date.now()});
+ }catch(e){c.noticed=false;console.warn("研習心得系統通知未送出",e)}
+}
+
 async function loadPhotos(id){const s=await db().collection("formDocs").doc(id).collection("photos").get();const o={};s.forEach(x=>{o[x.id]=x.data().data});return o}
 async function openDoc(id){
  const x=docs.find(z=>z.id===id);if(!x)return;
- cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid};
+ cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid,noticed:!!x.noticeSentAt};
  dirty=false;stMsg="讀取照片中…";renderEdit();window.scrollTo(0,0);
  try{cur.photos=await loadPhotos(id);stMsg="";collect();renderEdit()}catch(e){setSt("照片讀取失敗")}
 }
 function newDoc(tpl){cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
 async function back(){
  if(dirty){await save(true);if(dirty&&!confirm("還有內容沒有儲存成功，確定要離開嗎？"))return}
+ if(!dirty)noticeStudy();
  cur=null;renderList();window.scrollTo(0,0)}
 
 /* 照片：壓縮後存到 photos 子集合 */
