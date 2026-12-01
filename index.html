@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L126</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L127</footer>
     </div>
   </template>
 
@@ -4648,7 +4648,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L126</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L127</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7692,12 +7692,14 @@ ${photos.length ? `<div class="p3"><p class="st">活動照片</p><table class="p
 </div>${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script>'}</body></html>`;
 }
 
-async function printAct(id){
-  const a = S.activities.find(x=>x.id===id); if(!a) return;
+async function printAct(id, over){
+  const a0 = S.activities.find(x=>x.id===id); if(!a0) return;
+  const a = over ? Object.assign({}, a0, over) : a0;
+  const noPic = !!(S.d && S.d.restrictedPW);   // rdrd320320 帳號沒有讀取照片、流程表圖片的權限：列印文字內容（含流程表、經費），不含照片
   const w = window.open("", "_blank"); if (!w){ alert("瀏覽器擋住了新視窗，請允許此網站的彈出視窗後再按一次"); return; }
   w.document.write('<p style="font:16px sans-serif;padding:20px">載入中…</p>');
   try{
-    const pics = await photosOf(idsOf(a.photos).concat(idsOf(a.flowImages)));
+    const pics = noPic ? {} : await photosOf(idsOf(a.photos).concat(idsOf(a.flowImages)));
     w.document.open(); w.document.write(actPrintHtml(a, pics, false)); w.document.close();
   }catch(e){ w.close(); alert("列印失敗：" + (e.code || e.message)); }
 }
@@ -7822,6 +7824,7 @@ function renderActExpense(app){
       h("div",{style:"font-weight:700;margin-bottom:4px"},"經費支出 ",h("span",{class:"note"},"（合計 ",tot,"）")),
       ml,
       h("div",{style:"display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"}, st, h("span",{style:"flex:1"}),
+        h("button",{class:"btn",title:"列印整份活動計畫（含經費支出目前的內容，不含照片）",onclick:()=>{ printAct(a.id,{expense:ml.read()}); if (A.dirty) saveNow(); }},"🖨 列印"),
         es==="submitted" ? withdraw : (es==="checked" ? null : submit)),
       actLast(a) ? h("div",{style:"text-align:right"}, h("span",{class:"note",style:"font-size:12px"},"最後修改："), actLastEl(a)) : null));
   });
