@@ -466,5 +466,14 @@ service cloud.firestore {
       allow read: if isMember() || viewAll();
       allow write: if isAdmin();
     }
+
+    // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
+    match /presence/{id} {
+      allow read: if isMember() || viewAll();
+      allow create, update: if isMember() && request.resource.data.uid == request.auth.uid
+        && id.matches('.*__' + request.auth.uid)
+        && request.resource.data.keys().hasOnly(['k', 'uid', 'email', 'name', 'at', 'ed']);
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
   }
 }
