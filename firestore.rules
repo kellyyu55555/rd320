@@ -338,9 +338,10 @@ service cloud.firestore {
     match /activityPlanFiles/{id}  { allow read: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
     match /activityPlanFileChunks/{id} { allow read: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
 
-    // 作息表（含協同教學）、行事曆：已核准老師可讀，管理者與編輯者可新增、修改、刪除（rdrd320320 不可使用）
+    // 作息表（含協同教學）：已核准老師可讀，管理者與編輯者可新增、修改、刪除（rdrd320320 不可使用）
     match /schedules/{id} { allow read: if (isMember() && !noPlan()) || viewAll(); allow write: if canEdit() && !noPlan(); }
-    match /calendars/{id} { allow read: if (isMember() && !noPlan()) || viewAll(); allow write: if canEdit() && !noPlan(); }
+    // 行事曆（已開放）：已核准老師與 rdrd320320 都只能檢視；管理者與編輯者可新增、修改、刪除、開放／改回草稿
+    match /calendars/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if canEdit() && !noPlan(); }
     // 行事曆草稿：只有管理者與編輯者能看、能改；按「開放老師檢視」後才移到 calendars
     match /calendarDrafts/{id} { allow read: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
     // 教學評量（例行性、總結性）與同班老師的分配：已核准的老師都可以讀寫（借還專用帳號除外）
