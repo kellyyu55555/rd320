@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L134</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L135</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L134</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L135</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9693,6 +9693,12 @@ function mnNorm(n){
   o.printHead = o.printHead !== false;
   /* hasDate：這個大項要不要日期欄（沒設定過的：標題有「行事曆」的才要）；不要日期欄的大項改用「備註」欄 */
   o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), hasDate: typeof (s&&s.hasDate)==="boolean" ? s.hasDate : /行事曆/.test(str(s&&s.title)), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), date2:str(it&&it.date2), time:str(it&&it.time), time2:str(it&&it.time2), text:str(it&&it.text), memo:str(it&&it.memo) })) }));
+  /* 會議預告固定兩大類：一、行事曆與重要日程（日期欄）、二、會議討論事項（備註欄）。
+     其他大項的項目併到「二、會議討論事項」最後面，備註空白的話填上原本的大項名稱，內容不會遺失 */
+  { const ss = o.sections, cal = ss.find(x=>/行事曆/.test(x.title)) || ss[0] || {title:"",items:[]}, rest = ss.filter(x=>x!==cal),
+      disc = rest.find(x=>/會議討論/.test(x.title)) || rest[0] || {title:"",items:[]};
+    rest.filter(x=>x!==disc).forEach(x=>x.items.forEach(it=>{ if (!it.memo.trim() && x.title.trim()) it.memo = x.title.trim(); disc.items.push(it); }));
+    o.sections = [Object.assign(cal,{title:"行事曆與重要日程",hasDate:true}), Object.assign(disc,{title:"會議討論事項",hasDate:false})]; }
   return o;
 }
 const mnRoc = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[1]-1911}.${m[2]}.${m[3]}(${mtWd(s)})` : ""; };
@@ -9722,7 +9728,7 @@ async function mnSeedImport(btn){
   catch(e){ alert("匯入失敗："+(e.code==="permission-denied"?"沒有權限（請先在 Firebase 發布新的 firestore.rules）":(e.message||e))); }
   finally{ if (btn) btn.disabled = false; }
 }
-function mnNew(){ const N = S.mtN; N.draft = mnNorm({ title:"教保會議預告", org:MN_SEED.org, place:MN_SEED.place, sections:[{title:"",items:[{date:"",time:"",text:""}]}] }); N.edit = "__new"; N.dirty = false; render(); window.scrollTo(0,0); }
+function mnNew(){ const N = S.mtN; N.draft = mnNorm({ title:"教保會議預告", org:MN_SEED.org, place:MN_SEED.place, sections:[{title:"行事曆與重要日程",items:[{date:"",time:"",text:""}]},{title:"會議討論事項",items:[{text:"",memo:""}]}] }); N.edit = "__new"; N.dirty = false; render(); window.scrollTo(0,0); }
 function mnCopy(n0){ const N = S.mtN, d = mnNorm(n0); delete d.seedKey; d.title = mnTitle(d)+"（複製）"; d.date = ""; d.time = ""; d.sections.forEach(s=>s.items.forEach(it=>{ it.date=""; it.date2=""; it.time=""; it.time2=""; }));
   N.draft = d; N.edit = "__new"; N.dirty = true; render(); window.scrollTo(0,0); toast("已複製內容（項目日期時間已清空）"); }
 async function mnSave(btn, auto){
@@ -9794,7 +9800,7 @@ function renderMnEditor(app){
     h("button",{class:"btn",title:"日期欄印出每個項目的日期時間",onclick:()=>printMn(d,true)},"🖨 列印給管理員（含日期）"), h("button",{class:"btn",title:"不印日期時間，日期欄留白給老師手寫",onclick:()=>printMn(d)},"🖨 列印給老師"), h("button",{class:"btn primary",onclick:e=>mnSave(e.currentTarget)},"💾 儲存"));
   app.append(tb());
   app.append(h("section",{class:"as-form mt-form"},
-    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，「列印給管理員」會印出；「列印給老師」不會印出，只留空白日期欄給老師手寫。只有勾「要日期欄」的大項（預設是行事曆）有日期欄，其他大項是「項目內容｜備註」，備註兩種列印都會印出。"),
+    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，「列印給管理員」會印出；「列印給老師」不會印出，只留空白日期欄給老師手寫。會議預告固定兩大類：「一、行事曆與重要日程」有日期欄；「二、會議討論事項」是「項目內容｜備註」，備註兩種列印都會印出。"),
     h("div",{class:"f2"}, fld("標題",inp(d,"title","例如：12月教保會議預告")), fld("單位（列印時印在最上面）",inp(d,"org",""))),
     h("div",{class:"f4"}, fld("會議日期",inp(d,"date","","date")), fld("會議時間",inp(d,"time","","time")), fld("地點",inp(d,"place","仁德會議室")),
       fld("列印時",h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;min-height:40px"},h("input",{type:"checkbox",checked:d.printHead,onchange:e=>{ d.printHead=e.target.checked; mark(); }}),"印出會議時間、地點"))),
@@ -9806,11 +9812,9 @@ function renderMnEditor(app){
     app.append(h("section",{class:"as-form mt-form",style:"margin-top:12px"},
       h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},
         h("span",{class:"mt-sh",style:"margin:0"},mtNum(si+1)+"、"),
-        h("input",{class:"in",style:"flex:1;min-width:200px;font-weight:700",value:s.title,placeholder:"大項名稱（例如：行事曆與重要日程）",oninput:e=>{ s.title=e.target.value; mark(); }}),
-        h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(d.sections,si,si-1)},"↑"), h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(d.sections,si,si+1)},"↓"),
-        h("label",{style:"display:flex;gap:4px;align-items:center;font-size:13px;font-weight:400",title:"勾選：日期欄＋項目內容；不勾：項目內容＋備註欄"},h("input",{type:"checkbox",checked:s.hasDate,onchange:e=>{ s.hasDate=e.target.checked; redo(); }}),"要日期欄"),
+        h("span",{class:"mt-sh",style:"margin:0;flex:1"},s.title+(s.hasDate?"（日期｜項目內容）":"（項目內容｜備註）")),
         s.hasDate ? h("button",{class:"btn sm",title:"這個大項的項目依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ s.items = mnSortItems(s.items); redo(); }},"📅 依日期排序") : null,
-        h("button",{class:"btn sm danger",onclick:()=>{ if (s.items.some(it=>it.text.trim()) && !confirm("刪除「"+(s.title||"這個大項")+"」和裡面的項目？")) return; d.sections.splice(si,1); redo(); }},"刪除大項")),
+        null),
       h("div",{class:"mn-items"},
         s.hasDate ? h("div",{class:"mn-row mn-hd"},h("span",null,"日期（單日或期間）"),h("span",null,"時間（單一或期間）"),h("span",null,"項目內容"),h("span"))
                   : h("div",{class:"mn-row mn-nd mn-hd"},h("span",null,"項目內容"),h("span",null,"備註"),h("span")),
@@ -9823,7 +9827,6 @@ function renderMnEditor(app){
             h("button",{class:"btn sm danger",title:"刪除這個項目",onclick:()=>{ if (it.text.trim() && !confirm("刪除這個項目？\n"+it.text.trim().slice(0,60))) return; s.items.splice(ii,1); redo(); }},"✕"))))),
       h("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{ s.items.push({date:"",time:"",text:"",memo:""}); redo(); }},"＋ 新增項目")));
   });
-  app.append(h("div",{style:"margin-top:12px"},h("button",{class:"btn",onclick:()=>{ d.sections.push({title:"",hasDate:false,items:[{date:"",time:"",text:"",memo:""}]}); redo(); }},"＋ 新增大項")));
   app.append(h("div",{style:"margin-top:14px"},tb()));
 }
 /* ---------- 會議紀錄：上傳錄音 → Workers AI 轉逐字稿 → 整理成會議紀錄草稿 ----------
