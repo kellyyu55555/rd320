@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L132</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L133</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L132</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L133</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9699,6 +9699,9 @@ const mnMd = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m 
 /* 項目的日期時間：可以是單一日期／時間，也可以是期間（起～迄） */
 const mnRange = (a, b, f) => { const x = f(a), y = f(b); return x && y && x!==y ? x+"～"+y : (x || y); };
 const mnWhen = it => [mnRange(it.date, it.date2, mnMd), mnRange(it.time, it.time2, v=>str(v))].filter(Boolean).join(" ");
+/* 依日期排序：有日期的依（開始日期、開始時間）由早到晚，沒填日期的放最後、維持原本順序 */
+const mnSortKey = it => it.date ? it.date+" "+(it.time||"00:00") : "";
+function mnSortItems(items){ const a = items.map((it,i)=>[it,i]); a.sort((x,y)=>{ const kx=mnSortKey(x[0]), ky=mnSortKey(y[0]); if (!kx||!ky) return (kx?0:1)-(ky?0:1) || x[1]-y[1]; return kx.localeCompare(ky) || x[1]-y[1]; }); return a.map(x=>x[0]); }
 const mnTitle = n => str(n.title).trim() || "會議預告";
 const mnCount = n => n.sections.reduce((a,s)=>a+s.items.length,0);
 const MN_SEED_KEY = "115-12-教保會議預告";
@@ -9792,13 +9795,17 @@ function renderMnEditor(app){
     h("div",{class:"f2"}, fld("標題",inp(d,"title","例如：12月教保會議預告")), fld("單位（列印時印在最上面）",inp(d,"org",""))),
     h("div",{class:"f4"}, fld("會議日期",inp(d,"date","","date")), fld("會議時間",inp(d,"time","","time")), fld("地點",inp(d,"place","仁德會議室")),
       fld("列印時",h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;min-height:40px"},h("input",{type:"checkbox",checked:d.printHead,onchange:e=>{ d.printHead=e.target.checked; mark(); }}),"印出會議時間、地點"))),
-    fld("備註（列印時印在標題下方，可空白）",h("textarea",{class:"in",rows:2,oninput:e=>{ d.note=e.target.value; mark(); }},d.note))));
+    fld("備註（列印時印在標題下方，可空白）",h("textarea",{class:"in",rows:2,oninput:e=>{ d.note=e.target.value; mark(); }},d.note)),
+    h("div",{style:"margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"},
+      h("button",{class:"btn",title:"每個大項裡的項目都依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ d.sections.forEach(s=>{ s.items = mnSortItems(s.items); }); redo(); toast("已依日期排序（沒填日期的放在最後）"); }},"📅 全部大項依日期排序"),
+      h("span",{class:"note",style:"font-size:12px"},"排序後仍可用 ↑↓ 自己調整順序"))));
   d.sections.forEach((s,si)=>{
     app.append(h("section",{class:"as-form mt-form",style:"margin-top:12px"},
       h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},
         h("span",{class:"mt-sh",style:"margin:0"},mtNum(si+1)+"、"),
         h("input",{class:"in",style:"flex:1;min-width:200px;font-weight:700",value:s.title,placeholder:"大項名稱（例如：行事曆與重要日程）",oninput:e=>{ s.title=e.target.value; mark(); }}),
         h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(d.sections,si,si-1)},"↑"), h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(d.sections,si,si+1)},"↓"),
+        h("button",{class:"btn sm",title:"這個大項的項目依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ s.items = mnSortItems(s.items); redo(); }},"📅 依日期排序"),
         h("button",{class:"btn sm danger",onclick:()=>{ if (s.items.some(it=>it.text.trim()) && !confirm("刪除「"+(s.title||"這個大項")+"」和裡面的項目？")) return; d.sections.splice(si,1); redo(); }},"刪除大項")),
       h("div",{class:"mn-items"},
         h("div",{class:"mn-row mn-hd"},h("span",null,"日期（單日或期間）"),h("span",null,"時間（單一或期間）"),h("span",null,"項目內容"),h("span")),
