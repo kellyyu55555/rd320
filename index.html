@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L139</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L141</footer>
     </div>
   </template>
 
@@ -3451,6 +3451,7 @@ function kgApp() {
       this.laminateForm.requestDate = today;
       this.baseTitle = document.title;
 
+      try { const lm = sessionStorage.getItem('logoutMsg'); if (lm) { this.authError = lm; sessionStorage.removeItem('logoutMsg'); } } catch (e) {}
       if (!window.firebase) { this.authError = 'Firebase 尚未正確載入，請確認網路連線'; return; }
       if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
       this.auth = firebase.auth();
@@ -3610,20 +3611,20 @@ function kgApp() {
     clearIdleTimer() { clearTimeout(this.idleTimer); this.idleTimer = null; },
     async handleIdleLogout() {
       if (!this.currentUser) return;
+      try { sessionStorage.setItem('logoutMsg', '因閒置超過 60 分鐘，已自動登出，請重新登入。'); } catch (e) {}
       await this.signOutUser();
-      this.authError = '因閒置超過 60 分鐘，已自動登出，請重新登入。';
     },
 
     async signInRedirect() {
       this.authError = '';
-      try { sessionStorage.setItem('authRedirecting', '1'); await this.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }
+      try { sessionStorage.setItem('authRedirecting', '1'); await this.auth.signInWithRedirect(this.googleProvider()); }
       catch (e) { sessionStorage.removeItem('authRedirecting'); this.authError = `登入失敗（${e.code || e.message}），請再試一次`; }
     },
     async signIn() {
       this.authError = '';
       const ua = navigator.userAgent || '';
       if (/FBAN|FBAV|Instagram|MicroMessenger/i.test(ua)) { this.authError = 'Google 不允許在這個 App 的內建瀏覽器登入，請按右上角「⋯」選「用瀏覽器開啟」（Safari 或 Chrome）後再登入。'; return; }
-      try { await this.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+      try { await this.auth.signInWithPopup(this.googleProvider()); }
       catch (e) {
         if (['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported','auth/internal-error','auth/popup-closed-by-user'].includes(e.code) && (this.isStandalone || /iPhone|iPad|Android/i.test(ua)) && e.code !== 'auth/popup-closed-by-user') { return this.signInRedirect(); }
         console.error('登入失敗', e);
@@ -3637,7 +3638,16 @@ function kgApp() {
         this.authError = (e.code in map) ? map[e.code] : `登入失敗（${e.code || e.message}），請再試一次`;
       }
     },
-    async signOutUser() { this.clearIdleTimer(); await this.auth.signOut(); },
+    // 每次登入都讓使用者自己選 Google 帳號，避免登出後又自動登入同一個人
+    googleProvider() { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; },
+    async signOutUser() {
+      this.clearIdleTimer(); clearInterval(this.pollTimer);
+      this.unsubs.forEach(fn => { try { fn(); } catch (e) {} }); this.unsubs = [];
+      try { Object.keys(sessionStorage).filter(k => k.startsWith('loginLogged_') || k === 'authRedirecting').forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+      try { await this.auth.signOut(); } catch (e) { console.error('登出失敗', e); }
+      // 重新載入頁面，清掉畫面上殘留的上一個人的資料（各功能頁的暫存內容）
+      location.reload();
+    },
 
     async logLoginEvent(user) {
       if (!user) return;
@@ -4753,7 +4763,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L139</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L141</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
