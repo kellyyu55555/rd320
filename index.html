@@ -24,7 +24,7 @@
     window.__viewAllMode = 'off';
     // 檢視模式下仍可寫入：登入紀錄、個人設定、自己的老師資料，以及原本就有權限的特教業務
     const OK_ALL = /^(loginLogs|users|teacherDir|weeklyPrefs|obsPrefs|spedDocs|spedFiles|spedAideDocs)\/|^config\/spedAides$/;
-    const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|workPlans|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
+    const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|meetingNotices|workPlans|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
     let lastToast = 0;
     function say() {
       const now = Date.now(); if (now - lastToast < 4000) return; lastToast = now;
@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L128</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L129</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L128</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L129</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6675,6 +6675,10 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .as-tab.mt-t2{--tc:#2f5597;--tb:#eaf0fb}
 #kb .as-tab.mt-t3{--tc:#c26a1b;--tb:#fff3e6}
 #kb .as-tab.mt-t4{--tc:#7a3e9d;--tb:#f4ebfa}
+#kb .as-tab.mt-t5{--tc:#b23b5e;--tb:#fdeef2;border-style:dashed}#kb .mt-badge.mt-t5{background:#b23b5e}
+#kb .mn-items{margin-top:8px}#kb .mn-row{display:grid;grid-template-columns:150px 110px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed #e4dcc8}
+#kb .mn-row.mn-hd{font-size:13px;font-weight:700;color:var(--muted);padding:2px 0}#kb .mn-act{display:flex;gap:4px}
+@media (max-width:760px){#kb .mn-row{grid-template-columns:1fr 1fr}#kb .mn-row>div{grid-column:1/-1}#kb .mn-row.mn-hd{display:none}}
 #kb .mt-badge{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 10px;margin-right:6px;color:#fff;background:#6b5a3a}
 #kb .mt-badge.mt-t1{background:#2f6b4f}#kb .mt-badge.mt-t2{background:#2f5597}#kb .mt-badge.mt-t3{background:#c26a1b}#kb .mt-badge.mt-t4{background:#7a3e9d}
 #kb .mt-form .f4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -9614,9 +9618,11 @@ function renderMeeting(app){
   const M = S.mt;
   if (!mtSee()){ app.append(h("div",{class:"notice"},"這個頁面只限指定帳號使用。")); return; }
   if (!M.got){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "會議紀錄載入中…")); return; }
+  if (M.type==="notice" && !mnSee()) M.type = "all";
+  if (S.mtN && S.mtN.edit && S.mtN.draft && mnSee()) return renderMnEditor(app);
   if (M.edit) return renderMeetingEditor(app);
   if (M.view) return renderMeetingView(app);
-  const can = mtCan();
+  const can = mtCan(), isN = M.type==="notice";
   { const seen = new Set(); M.list = M.list.filter(x=>{ if (seen.has(x.id)) return false; seen.add(x.id); return true; }); }
   const kw = str(M.q).trim().toLowerCase(), kws = kw ? kw.split(/\s+/).filter(Boolean) : [];
   const textOf = m => { const n=mtNorm(m); return [mtTitle(n), n.type, mtRocDate(n.date), n.date, n.place, n.chair, n.recorder, n.attendees, ...n.reports.flatMap(r=>[r.title,r.body]), ...n.issues.flatMap(r=>[r.title,r.content,r.resolution,...r.classes.flatMap(c=>c.items.length?[c.cls,...c.items.flatMap(it=>[it.q,it.by,it.a])]:[]),...r.photos.map(p=>p.cap),...r.resPhotos.map(p=>p.cap)]), ...n.reports.flatMap(r=>r.photos.map(p=>p.cap)), ...n.photos.map(p=>p.cap)].join("\n"); };
@@ -9642,9 +9648,10 @@ function renderMeeting(app){
     h("h1",null,"會議紀錄"),
     h("p",{class:"note"}, can ? "🔒 只有您和指定的檢視帳號看得到（檢視帳號只能檢視、列印、下載 PDF 和上傳 PDF 檔）" : "👀 您可以檢視、列印、下載 PDF，也可以上傳 PDF 檔"),
     h("p",{class:"note",style:"margin-top:4px"},"教保會議、園務會議、課發會、勞資會議。"),
-    h("div",{class:"mt-search"},h("span",null,"🔍"),(()=>{ const i=h("input",{class:"in",type:"search",value:M.q||"",placeholder:"搜尋關鍵字（例如：地震、任務卡、陳泳鉌）。可輸入多個字詞，用空白隔開",oninput:e=>{ M.q=e.target.value; clearTimeout(M._qt); M._qt=setTimeout(()=>{ const pos=e.target.selectionStart; render(); const n=$("#kb-app .mt-search input"); if (n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } },250); }}); return i; })(), M.q ? h("button",{class:"btn sm",onclick:()=>{ M.q=""; render(); }},"清除") : null),
-    h("div",{class:"as-tabs"}, [["all","📚 全部"],...MT_TYPES.map(([t,c])=>[t,t])].map(([k,l],i)=>h("button",{class:"as-tab mt-"+(i?MT_TYPES[i-1][1]:"t0")+(M.type===k?" on":""),onclick:()=>{ M.type=k; render(); }},l+(k==="all"?"":`（${M.list.filter(x=>x.type===k).length}）`)))),
-    can ? h("div",{class:"abs",style:"display:flex;gap:6px"},(M.type!=="all" && MT_FOLDERS[M.type]) ? h("a",{class:"btn",href:"https://drive.google.com/drive/folders/"+MT_FOLDERS[M.type],target:"_blank",rel:"noopener"},"📁 雲端資料夾") : null,h("button",{class:"btn",onclick:()=>mtImport()},"📥 匯入紀錄檔"),h("button",{class:"btn",title:"上傳會議錄音（m4a），AI 轉成逐字稿、整理成會議紀錄後匯入系統",onclick:()=>mtAudio()},"🎙️ 上傳錄音產生草稿"),h("button",{class:"btn primary",onclick:()=>mtNew()},"＋ 新增會議紀錄")) : null));
+    isN ? null : h("div",{class:"mt-search"},h("span",null,"🔍"),(()=>{ const i=h("input",{class:"in",type:"search",value:M.q||"",placeholder:"搜尋關鍵字（例如：地震、任務卡、陳泳鉌）。可輸入多個字詞，用空白隔開",oninput:e=>{ M.q=e.target.value; clearTimeout(M._qt); M._qt=setTimeout(()=>{ const pos=e.target.selectionStart; render(); const n=$("#kb-app .mt-search input"); if (n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } },250); }}); return i; })(), M.q ? h("button",{class:"btn sm",onclick:()=>{ M.q=""; render(); }},"清除") : null),
+    h("div",{class:"as-tabs"}, [["all","📚 全部"],...MT_TYPES.map(([t,c])=>[t,t])].map(([k,l],i)=>h("button",{class:"as-tab mt-"+(i?MT_TYPES[i-1][1]:"t0")+(M.type===k?" on":""),onclick:()=>{ M.type=k; render(); }},l+(k==="all"?"":`（${M.list.filter(x=>x.type===k).length}）`))), mnSee() ? h("button",{class:"as-tab mt-t5"+(isN?" on":""),onclick:()=>{ M.type="notice"; render(); }},`📣 會議預告（${(S.mtN&&S.mtN.list||[]).length}）`) : null),
+    can && !isN ? h("div",{class:"abs",style:"display:flex;gap:6px"},(M.type!=="all" && MT_FOLDERS[M.type]) ? h("a",{class:"btn",href:"https://drive.google.com/drive/folders/"+MT_FOLDERS[M.type],target:"_blank",rel:"noopener"},"📁 雲端資料夾") : null,h("button",{class:"btn",onclick:()=>mtImport()},"📥 匯入紀錄檔"),h("button",{class:"btn",title:"上傳會議錄音（m4a），AI 轉成逐字稿、整理成會議紀錄後匯入系統",onclick:()=>mtAudio()},"🎙️ 上傳錄音產生草稿"),h("button",{class:"btn primary",onclick:()=>mtNew()},"＋ 新增會議紀錄")) : null));
+  if (isN) return renderMnList(app);
   app.append(h("div",{class:"mt-sortbar"},
     h("span",null, kws.length ? `找到 ${list.length} 份含有「${kws.join(" ")}」的會議紀錄` : `共 ${list.length} 份`),
     h("label",null,"排序：",h("select",{class:"in",onchange:e=>{ M.sort=e.target.value; try{ localStorage.setItem("mtSort",M.sort); }catch(_){} render(); }},
@@ -9677,6 +9684,126 @@ function mtBlank(type){
     reports:[{title:"",body:""}], issues:[{title:"",content:"",resolution:""}] });
   if (MT_FIXED[type] && (MT_FIXED[type].reports||[]).length) d.reports = d.reports.filter(r=>r.fixed||r.title||r.body).concat([]);
   return d;
+}
+/* ---------- 會議紀錄：會議預告（只有本人看得到、可編輯；每個項目的日期時間只給自己看，列印給老師時只印項目內容） ---------- */
+const MN_COL = "meetingNotices";
+const mnSee = () => mtCan() && !(S.d && S.d.isViewAll && (window.VIEW_ALL_EMAILS||[]).includes(mtMail()));
+function mnNorm(n){
+  const o = Object.assign({ title:"", org:"", date:"", time:"", place:"", note:"", printHead:true, sections:[] }, JSON.parse(JSON.stringify(n||{})));
+  o.printHead = o.printHead !== false;
+  o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), time:str(it&&it.time), text:str(it&&it.text) })) }));
+  return o;
+}
+const mnRoc = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[1]-1911}.${m[2]}.${m[3]}(${mtWd(s)})` : ""; };
+const mnMd = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[2]}/${+m[3]}(${mtWd(s)})` : ""; };
+const mnTitle = n => str(n.title).trim() || "會議預告";
+const mnCount = n => n.sections.reduce((a,s)=>a+s.items.length,0);
+const MN_SEED_KEY = "115-12-教保會議預告";
+const MN_SEED = { seedKey:MN_SEED_KEY, title:"12月教保會議預告", org:"桃園市仁德非營利幼兒園(委託社團法人臺灣宛靜文教協會辦理)", date:"2026-12-03", time:"", place:"仁德會議室", note:"", printHead:true,
+  sections:[
+    ["行事曆與重要日程",["1/25(一)8:00-9:00 園務會議，1/26(二)115-2 課程發展會議","1/9 尾牙","1/8 專業輔導","1/15(幼幼班)扮演區完成。","提醒家長 1/22 幼兒讀半天。","1/25(一)8:00~9:00 園務會議。9:00 陳娟娟","1/26 課發會(針對陳娟娟建議做課程調整)","1/29 上午法治教育研習，下午 1:30~4:30 拼豆研習"]],
+    ["會議討論事項",["特教組事務佈達","對於教保或園務問題提問。","班上需要協助的幼兒學習情形，各班老師給予策略與建議。"]],
+    ["律動與大肌肉活動",["主教在帶，副教請控制秩序","跳律動主帶請準備好音樂請第一班到，音響也要準備好（利用午休）","幼幼班呼拉圈要用有卡扣（危險）","在一樓出汗性大肌肉上廁所（二樓班級），40分鐘後回教室再喝水","出汗性大肌肉一位老師要先上去將要運動道具擺好"]],
+    ["冬至活動",["12/21 冬至活動 搓湯圓","12/22 冬至活動搓湯圓，幼幼用黏土，其他班級搓好放教室，阿姨送午餐順便收走各班老師冬至習俗介紹"]],
+    ["班級經營與特教",["IEP 老師擬定計劃寫紀錄要符合","每班老師試著孩子做錯事不是隔空開罵，請走至孩子旁邊"]],
+    ["生活作息與其他事項",["午休三樓","小朋友名牌開學會給一次，之後不見就只給名牌紙套子自行書局採購","老師可以多利用一月備課日出國走走","咖啡機？"]]
+  ].map(([title,items])=>({ title, items:items.map(text=>({date:"",time:"",text})) })) };
+async function mnSeedImport(btn){
+  if (btn) btn.disabled = true;
+  try{ const ref = S.db.collection(MN_COL).doc(); const body = Object.assign(JSON.parse(JSON.stringify(MN_SEED)), { createdAt:Date.now(), updatedAt:Date.now(), updatedBy:mtMail() });
+    await ref.set(body); S.mtN.list = S.mtN.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); toast("已匯入「12月教保會議預告」"); render(); }
+  catch(e){ alert("匯入失敗："+(e.code==="permission-denied"?"沒有權限（請先在 Firebase 發布新的 firestore.rules）":(e.message||e))); }
+  finally{ if (btn) btn.disabled = false; }
+}
+function mnNew(){ const N = S.mtN; N.draft = mnNorm({ title:"教保會議預告", org:MN_SEED.org, place:MN_SEED.place, sections:[{title:"",items:[{date:"",time:"",text:""}]}] }); N.edit = "__new"; N.dirty = false; render(); window.scrollTo(0,0); }
+function mnCopy(n0){ const N = S.mtN, d = mnNorm(n0); delete d.seedKey; d.title = mnTitle(d)+"（複製）"; d.date = ""; d.time = ""; d.sections.forEach(s=>s.items.forEach(it=>{ it.date=""; it.time=""; }));
+  N.draft = d; N.edit = "__new"; N.dirty = true; render(); window.scrollTo(0,0); toast("已複製內容（項目日期時間已清空）"); }
+async function mnSave(btn, auto){
+  const N = S.mtN, d = N.draft; if (!d) return true;
+  if (!auto){ clearTimeout(N._at); N._timerOn = false; }
+  const body = JSON.parse(JSON.stringify(mnNorm(d))); if (d.seedKey) body.seedKey = d.seedKey; if (d.createdAt) body.createdAt = d.createdAt; else body.createdAt = Date.now();
+  body.updatedAt = Date.now(); body.updatedBy = mtMail();
+  const ref = N.edit==="__new" ? S.db.collection(MN_COL).doc() : S.db.doc(MN_COL+"/"+N.edit);
+  if (auto){ N.edit = ref.id; d.id = ref.id; d.createdAt = body.createdAt; await ref.set(body); N.list = N.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); return true; }
+  if (btn) btn.disabled = true;
+  try{ await ref.set(body); N.list = N.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); N.edit = ref.id; d.id = ref.id; d.createdAt = body.createdAt; N.dirty = false; toast("已儲存"); render(); }
+  catch(e){ toast("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請先在 Firebase 發布新的 firestore.rules）":errText(e))); }
+  finally{ if (btn) btn.disabled = false; }
+}
+/* 列印給老師：只有標題、會議時間地點（可關閉）和項目內容，不印每個項目的日期時間 */
+function mnPrintHtml(n){
+  n = mnNorm(n);
+  const css = PRINT_BASE + `@page{size:A4 portrait;margin:15mm 18mm}body{font-size:13pt;line-height:1.7}.wrap{max-width:174mm;margin:0 auto}@media screen{.wrap{padding:10mm 0}}
+.org{text-align:center;font-size:11pt}.ti{text-align:center;font-size:18pt;font-weight:bold;margin:4px 0 2px}.meta{text-align:center;margin-bottom:10px}.note{margin:0 0 8px;white-space:pre-wrap}
+h2{font-size:14pt;margin:14px 0 4px;page-break-after:avoid;break-after:avoid}ol{margin:0;padding-left:2.2em}li{margin:2px 0;white-space:pre-wrap;page-break-inside:avoid}`;
+  const head = n.printHead ? [n.date||n.time ? "時間："+[mnRoc(n.date), n.time].filter(Boolean).join(" ") : "", n.place ? "地點："+n.place : ""].filter(Boolean).join("　　") : "";
+  const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><ol>${s.items.filter(it=>it.text.trim()).map(it=>`<li>${esc(it.text.trim())}</li>`).join("")}</ol>`).join("");
+  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(mnTitle(n))}</title><style>${css}</style></head><body>
+<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>A4 直式・給老師的版本（不含項目日期時間）</span></div><div class="wrap">
+${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${secs}</div>
+<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script></body></html>`;
+}
+const printMn = n => openPrint(mnPrintHtml(n));
+function renderMnList(app){
+  const N = S.mtN;
+  app.append(h("section",{class:"as-form mt-form",style:"margin-top:14px"},
+    h("div",{style:"display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between"},
+      h("div",{class:"mt-sh",style:"margin:0"},"📣 會議預告"),
+      h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        N.got && !N.list.some(x=>x.seedKey===MN_SEED_KEY) ? h("button",{class:"btn",onclick:e=>mnSeedImport(e.currentTarget)},"📥 匯入「12月教保會議預告」") : null,
+        h("button",{class:"btn primary",onclick:()=>mnNew()},"＋ 新增會議預告"))),
+    h("p",{class:"note",style:"font-size:13px;margin:4px 0 0"},"🔒 只有您看得到、可以編輯。每個項目可填日期、時間（自己看的）；按「🖨 列印給老師」時只印項目內容，不會印出日期時間。")));
+  if (!N.got){ app.append(h("div",{class:"notice"}, N.err ? "讀不到會議預告：請確認已在 Firebase 發布新的 firestore.rules。" : "會議預告載入中…")); return; }
+  if (N.err){ app.append(h("div",{class:"notice"},"讀不到會議預告：請確認已在 Firebase 發布新的 firestore.rules。")); return; }
+  const list = [...N.list].sort((a,b)=>(str(b.date)?0:1)-(str(a.date)?0:1) || str(b.date).localeCompare(str(a.date)) || (b.createdAt||0)-(a.createdAt||0));
+  if (!list.length){ app.append(h("div",{class:"notice"},"還沒有會議預告，按「＋ 新增會議預告」開始。")); return; }
+  app.append(h("div",{class:"list"}, list.map(n0=>{ const n = mnNorm(n0);
+    return h("div",{class:"card row",style:"cursor:default"},
+      h("span",{style:"flex:1;min-width:240px"},
+        h("span",{class:"mt-badge mt-t5"},"會議預告"),
+        h("div",{style:"font-size:17px;font-weight:700;margin-top:4px"},mnTitle(n)),
+        h("div",{style:"font-size:13px;color:var(--muted);margin-top:2px"},[n.date?"時間："+[mnRoc(n.date),n.time].filter(Boolean).join(" "):"⚠️ 未填會議日期", n.place?"地點："+n.place:"", `${n.sections.length} 大項・${mnCount(n)} 個項目`].filter(Boolean).join("｜"))),
+      h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        h("button",{class:"btn",onclick:()=>{ N.edit=n0.id; N.draft=Object.assign(mnNorm(n0),{id:n0.id,seedKey:n0.seedKey||undefined,createdAt:n0.createdAt||undefined}); N.dirty=false; render(); window.scrollTo(0,0); }},"編輯"),
+        h("button",{class:"btn",onclick:()=>printMn(n)},"🖨 列印給老師"),
+        h("button",{class:"btn",onclick:()=>mnCopy(n0)},"複製"),
+        h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份會議預告？",mnTitle(n)+" 刪除後無法復原。","刪除",async()=>{ await S.db.doc(MN_COL+"/"+n0.id).delete(); N.list = N.list.filter(x=>x.id!==n0.id); toast("已刪除"); render(); })},"刪除")));
+  })));
+}
+function renderMnEditor(app){
+  const N = S.mtN, d = N.draft, mark = () => { N.dirty = true; };
+  const redo = () => { mark(); const y = window.scrollY; render(); window.scrollTo(0,y); };
+  const back = async () => { if (!(await edLeave(N))) return; N.edit=null; N.draft=null; N.dirty=false; render(); window.scrollTo(0,0); };
+  const fld = (label, el, cls) => h("label",{class:"fl"+(cls?" "+cls:"")},label,el);
+  const inp = (o, k, ph, type) => h("input",{class:"in",type:type||"text",value:str(o[k]),placeholder:ph||"",oninput:e=>{ o[k]=e.target.value; mark(); }});
+  const mv = (a, i, j) => { if (j<0||j>=a.length) return; const t=a[i]; a[i]=a[j]; a[j]=t; redo(); };
+  const tb = () => h("div",{class:"toolbar"}, h("button",{class:"btn",onclick:back},"← 返回清單"), h("span",{class:"sp"}),
+    h("button",{class:"btn",onclick:()=>printMn(d)},"🖨 列印給老師"), h("button",{class:"btn primary",onclick:e=>mnSave(e.currentTarget)},"💾 儲存"));
+  app.append(tb());
+  app.append(h("section",{class:"as-form mt-form"},
+    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，列印給老師時不會印出。"),
+    h("div",{class:"f2"}, fld("標題",inp(d,"title","例如：12月教保會議預告")), fld("單位（列印時印在最上面）",inp(d,"org",""))),
+    h("div",{class:"f4"}, fld("會議日期",inp(d,"date","","date")), fld("會議時間",inp(d,"time","","time")), fld("地點",inp(d,"place","仁德會議室")),
+      fld("列印時",h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;min-height:40px"},h("input",{type:"checkbox",checked:d.printHead,onchange:e=>{ d.printHead=e.target.checked; mark(); }}),"印出會議時間、地點"))),
+    fld("備註（列印時印在標題下方，可空白）",h("textarea",{class:"in",rows:2,oninput:e=>{ d.note=e.target.value; mark(); }},d.note))));
+  d.sections.forEach((s,si)=>{
+    app.append(h("section",{class:"as-form mt-form",style:"margin-top:12px"},
+      h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},
+        h("span",{class:"mt-sh",style:"margin:0"},mtNum(si+1)+"、"),
+        h("input",{class:"in",style:"flex:1;min-width:200px;font-weight:700",value:s.title,placeholder:"大項名稱（例如：行事曆與重要日程）",oninput:e=>{ s.title=e.target.value; mark(); }}),
+        h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(d.sections,si,si-1)},"↑"), h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(d.sections,si,si+1)},"↓"),
+        h("button",{class:"btn sm danger",onclick:()=>{ if (s.items.some(it=>it.text.trim()) && !confirm("刪除「"+(s.title||"這個大項")+"」和裡面的項目？")) return; d.sections.splice(si,1); redo(); }},"刪除大項")),
+      h("div",{class:"mn-items"},
+        h("div",{class:"mn-row mn-hd"},h("span",null,"日期"),h("span",null,"時間"),h("span",null,"項目內容"),h("span")),
+        s.items.map((it,ii)=>h("div",{class:"mn-row"},
+          inp(it,"date","","date"), inp(it,"time","","time"),
+          h("div",{style:"display:flex;gap:6px;align-items:flex-start"},h("b",{style:"padding-top:8px;min-width:1.6em"},(ii+1)+"."),h("textarea",{class:"in",rows:Math.min(5,Math.max(1,Math.ceil(it.text.length/40))),style:"flex:1",oninput:e=>{ it.text=e.target.value; mark(); }},it.text)),
+          h("span",{class:"mn-act"},h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(s.items,ii,ii-1)},"↑"),h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(s.items,ii,ii+1)},"↓"),
+            h("button",{class:"btn sm danger",title:"刪除這個項目",onclick:()=>{ if (it.text.trim() && !confirm("刪除這個項目？\n"+it.text.trim().slice(0,60))) return; s.items.splice(ii,1); redo(); }},"✕"))))),
+      h("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{ s.items.push({date:"",time:"",text:""}); redo(); }},"＋ 新增項目")));
+  });
+  app.append(h("div",{style:"margin-top:12px"},h("button",{class:"btn",onclick:()=>{ d.sections.push({title:"",items:[{date:"",time:"",text:""}]}); redo(); }},"＋ 新增大項")));
+  app.append(h("div",{style:"margin-top:14px"},tb()));
 }
 /* ---------- 會議紀錄：上傳錄音 → Workers AI 轉逐字稿 → 整理成會議紀錄草稿 ----------
    做法：在瀏覽器把 m4a 解碼成 16kHz 單聲道，於安靜處切成約 1 分鐘一段，
@@ -11007,6 +11134,7 @@ const AUTO_MS = 1200;
 const autoSnap = d => JSON.stringify(d, (k,v)=> (k==="id"||k==="_new") ? undefined : v);
 function edCtx(){
   const v = S.view;
+  if (v==="meeting"  && S.mtN && S.mtN.edit && S.mtN.draft) return { h:S.mtN, save:a=>mnSave(null,a) };
   if (v==="meeting"  && S.mt && S.mt.edit && S.mt.draft) return { h:S.mt, save:a=>mtSave(null,a) };
   if (v==="workplan" && S.wp && S.wp.edit && S.wp.draft) return { h:S.wp, save:a=>wpSave(null,a) };
   if (v==="assess"   && S.as && S.as.open && S.as.draft) return { h:S.as, save:a=>asSave(null,a) };
@@ -12409,6 +12537,11 @@ function sync(d, view){
     if (mtV){ unsubs.push(subscribe(d.db.collection("meetingMinutes"), S.mt, "got", snap=>{ S.mt.list = snap.docs.map(x=>({id:x.id,...x.data()})); }));
       unsubs.push(d.db.collection("meetingFiles").onSnapshot(snap=>{ S.mt.files = snap.docs.map(x=>({id:x.id,...x.data()})); if (S.view==="meeting" && !S.mt.edit) render(); }, ()=>{})); }
     else S.mt.got = true;
+    /* 會議預告：只有本人（owners）讀得到 */
+    S.mtN = { list:[], got:false, err:false, edit:null, draft:null, dirty:false };
+    if (d.isOwner && !(d.isViewAll && (window.VIEW_ALL_EMAILS||[]).includes(String(((d.currentUser||{}).email)||"").toLowerCase())))
+      unsubs.push(d.db.collection("meetingNotices").onSnapshot(snap=>{ S.mtN.list = snap.docs.map(x=>({id:x.id,...x.data()})); S.mtN.got = true; S.mtN.err = false; if (S.view==="meeting" && !edCtx()) render(); }, ()=>{ S.mtN.got = true; S.mtN.err = true; if (S.view==="meeting" && !edCtx()) render(); }));
+    else S.mtN.got = true;
     S.wp = { list:[], got:false, kind:"plan", year:"all", view:null, edit:null, draft:null, dirty:false };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("workPlans"), S.wp, "got", snap=>{ S.wp.list = snap.docs.map(x=>({id:x.id,...x.data()})); }));
     else S.wp.got = true;

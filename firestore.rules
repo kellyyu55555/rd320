@@ -373,6 +373,8 @@ service cloud.firestore {
     }
     match /meetingMinutes/{id} { allow read: if mtRead(); allow write: if isOwner(); }
     match /meetingPhotos/{id} { allow read: if mtRead(); allow write: if isOwner(); }
+    // 會議預告：只有 owners（本人）可以讀取與編輯，檢視帳號、老師、rdrd320320 都看不到
+    match /meetingNotices/{id} { allow read, write: if isOwner(); }
     // 會議紀錄上傳的 PDF 檔（切塊存放）：owners 與檢視帳號可上傳；上傳者本人或 owners 可刪除
     match /meetingFiles/{id} {
       allow read: if mtRead();
