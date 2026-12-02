@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L138</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L139</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L138</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L139</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9780,7 +9780,7 @@ table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align
     : `<tr><td class="c">${j+1}. ${esc(it.text.trim())}</td><td class="m">${esc(it.memo.trim())}</td></tr>`).join("")}</tbody></table>`).join("");
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(mnTitle(n))}</title><style>${css}</style></head><body>
 <div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>A4 直式・${admin?"給管理員的版本（含項目日期時間）":"給老師的版本（日期欄留白給老師手寫）"}</span></div><div class="wrap">
-${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${admin||!n.sections.some(s=>s.hasDate)?"":`<p class="tip">※ 有「日期」欄的項目，日期請老師自行填寫。</p>`}${secs}</div>
+${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${secs}</div>
 <script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script></body></html>`;
 }
 const printMn = (n, admin) => openPrint(mnPrintHtml(n, admin));
