@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L136</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L137</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L136</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L137</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7326,7 +7326,9 @@ function actNoteExtra(notes){
   const fx = ACT_FIXED_NOTES.concat(ACT_OLD_NOTES).map(noteNorm);
   return str(notes).split(/\n|(?=﹡)/).map(t=>t.replace(/^\s*(?:\d+\s*[.、．)）]|[（(]\d+[)）]|[﹡*•・●])\s*/,"").trim()).filter(t=>t && !fx.includes(noteNorm(t)));
 }
-const actNoteAll = notes => ACT_FIXED_NOTES.concat(actNoteExtra(notes));
+/* 第 1 點：每份計畫預帶預設文字，可各自修改（存在 note1；空白就用預設）；第 2 點固定不能改 */
+const actNote1 = a => str(a && a.note1).trim() || ACT_FIXED_NOTES[0];
+const actNoteAll = a => [actNote1(a), ACT_FIXED_NOTES[1]].concat(actNoteExtra(a && a.notes).filter(t=>noteNorm(t)!==noteNorm(actNote1(a))));
 const ACT_ST = { "草稿":["st-draft","✏️ 草稿"], "已呈報":["st-sub","📤 已呈報"], "已核准":["st-ok","✅ 已核准"] };
 const actSt = s => ACT_ST[str(s)] || ACT_ST["草稿"];
 const statusPill = s => h("span",{class:"pill "+actSt(s)[0],title:"狀態："+(str(s)||"草稿")},actSt(s)[1]);
@@ -7478,7 +7480,7 @@ function showActivity(id){
         opt("準備物品",a.prep), opt("執行與聯絡",a.contact),
         tr("經費收入",items(a.income)+`\n總計：${money(sumOf(a.income))}`),
         tr("經費支出", h("div",null, expView(a), exReview(a))),
-        tr("計畫類別",str(a.planType)), tr("注意事項",actNoteAll(a.notes).map((t,i)=>`${i+1}.${t}`).join("\n")))),
+        tr("計畫類別",str(a.planType)), tr("注意事項",actNoteAll(a).map((t,i)=>`${i+1}.${t}`).join("\n")))),
       photoSection(a),
       typeof afSection==="function" ? afSection(a) : null,
       h("div",{class:"sign"},h("span",null,"承辦人：",str(a.handler)||"＿＿＿"),h("span",null,"園長：",str(a.director)||"＿＿＿"))),
@@ -7643,6 +7645,7 @@ function editActivity(id, copy, focus){
     location:inp("location"), date:h("input",{class:"in",type:"date",value:v("date")}), time:inp("time","例如：115年10月15日上午10:00-11:00"),
     purpose:h("textarea",{class:"in"}), target:ta("target",60), content:ta("content"),
     notify:ta("notify",60), partner:inp("partner"), staff:ta("staff",60), prep:ta("prep"), contact:ta("contact",60), notes:(()=>{ const t=h("textarea",{class:"in",placeholder:"3.（要加的注意事項，一行一點，不用打編號）"}); t.value=actNoteExtra(v("notes")).join("\n"); return t; })(),
+    note1:(()=>{ const t=h("textarea",{class:"in",style:"min-height:52px"}); t.value=actNote1(a); return t; })(),
     income:moneyLines(a&&a.income), expense:moneyLines(a&&a.expense,{check:true}), flow:flowEditor(a&&a.flow), sessions:sessEditor(a&&a.sessions, row=>swapTop(row)),
     planType:h("select",{class:"in"},["年度計畫","非年度計畫","全園性節慶活動"].map(o=>h("option",{selected:v("planType")===o},o))),
     status:h("select",{class:"in"},["草稿","已呈報","已核准"].map(o=>h("option",{selected:(copy?"草稿":(v("status")||"草稿"))===o},o))),
@@ -7666,6 +7669,7 @@ function editActivity(id, copy, focus){
     for (const k of ["name","semester","type","location","date","time","target","content","notify","partner","staff","prep","contact","notes","planType","status","reportDate","handler","director"])
       data[k] = f[k].value.trim();
     data.notes = actNoteExtra(f.notes.value).join("\n");
+    { const n1 = f.note1.value.trim(); data.note1 = (n1 && n1!==ACT_FIXED_NOTES[0]) ? n1 : ""; }   // 和預設一樣就不另存，之後改預設文字也會跟著更新
     data.purpose = linesOf(f.purpose.value); data.income = f.income.read(); data.expense = f.expense.read(); data.flow = f.flow.read(); data.sessions = f.sessions.read();
     const latest = docId ? S.activities.find(x=>x.id===docId) : null;
     data.photos = idsOf(latest && latest.photos); data.flowImages = idsOf(latest && latest.flowImages);
@@ -7707,8 +7711,11 @@ function editActivity(id, copy, focus){
       L("配合單位",f.partner),
       h("div",{class:"f2"},L("工作人員",f.staff),L("執行與聯絡",f.contact)),
       L("準備物品",f.prep),
-      h("div",{class:"fl"}, h("span",null,"注意事項 ",h("small",null,"（第 1、2 點固定，自己加的從第 3 點開始，一行一點）")),
-        h("div",{class:"act-fixnotes"}, ACT_FIXED_NOTES.map((t,i)=>h("div",{class:"fxl"},h("b",null,(i+1)+"."),h("span",null,t,h("span",{class:"fx"},"固定"))))), f.notes),
+      h("div",{class:"fl"}, h("span",null,"注意事項 ",h("small",null,"（第 1 點已帶入預設內容，可依活動修改；第 2 點固定；自己加的從第 3 點開始，一行一點）")),
+        h("div",{class:"act-fixnotes"},
+          h("div",{class:"fxl"},h("b",null,"1."),h("div",{style:"flex:1;display:grid;gap:2px"}, f.note1,
+            h("span",null,h("button",{type:"button",class:"btn sm",title:"把第 1 點改回預設內容",onclick:e=>{ e.preventDefault(); f.note1.value=ACT_FIXED_NOTES[0]; f.note1.dispatchEvent(new Event("input",{bubbles:true})); }},"↺ 改回預設")))),
+          h("div",{class:"fxl"},h("b",null,"2."),h("span",null,ACT_FIXED_NOTES[1],h("span",{class:"fx"},"固定")))), f.notes),
       L("活動流程與道具規劃",f.flow,"（可留空；流程表圖片請在檢視頁上傳）"),
       L("經費收入",f.income), L("經費支出",f.expense),
       h("div",{class:"f2"},L("計畫類別",f.planType),L("狀態",f.status)),
@@ -7806,7 +7813,7 @@ ${[a.partner,a.staff,a.prep,a.contact].some(v=>str(v).trim()) ? `<div class="kvs
 <div><div class="h">七、經費預算　　<u>收 入</u></div>${mon(a.income)}<div class="tot">總　計:${sumOf(a.income).toLocaleString("zh-TW")} 元</div></div>
 <div><div class="h" style="text-align:center"><u>支 出※</u></div>${mon(a.expense)}<div class="tot" style="text-align:center">總　計: ${sumOf(a.expense).toLocaleString("zh-TW")} 元</div></div></div>
 <div class="sec last" style="border-top:0"><p>八、其他說明（是否為年度計畫、協辦單位、社會資源運用情形、需要本會協助事項等）</p><p class="chk">${chk("年度計畫")}　　${chk("非年度計畫")}　　${chk("全園性節慶活動")}</p></div>
-<div class="kv nt"><div class="k">注意事項</div><div class="v">${actNoteAll(a.notes).map((t,i)=>`<div class="nl"><span>${i+1}.</span><span>${esc(t)}</span></div>`).join("")}</div></div>
+<div class="kv nt"><div class="k">注意事項</div><div class="v">${actNoteAll(a).map((t,i)=>`<div class="nl"><span>${i+1}.</span><span>${esc(t)}</span></div>`).join("")}</div></div>
 ${sign}
 </div>
 ${photos.length ? `<div class="p3"><p class="st">活動照片</p><table class="ph"><colgroup><col style="width:50%"><col style="width:50%"></colgroup><tbody>${photoRows.join("")}</tbody></table></div>`:""}
