@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L131</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L132</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L131</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L132</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6676,9 +6676,9 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .as-tab.mt-t3{--tc:#c26a1b;--tb:#fff3e6}
 #kb .as-tab.mt-t4{--tc:#7a3e9d;--tb:#f4ebfa}
 #kb .as-tab.mt-t5{--tc:#b23b5e;--tb:#fdeef2;border-style:dashed}#kb .mt-badge.mt-t5{background:#b23b5e}
-#kb .mn-items{margin-top:8px}#kb .mn-row{display:grid;grid-template-columns:150px 110px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed #e4dcc8}
-#kb .mn-row.mn-hd{font-size:13px;font-weight:700;color:var(--muted);padding:2px 0}#kb .mn-act{display:flex;gap:4px}
-@media (max-width:760px){#kb .mn-row{grid-template-columns:1fr 1fr}#kb .mn-row>div{grid-column:1/-1}#kb .mn-row.mn-hd{display:none}}
+#kb .mn-items{margin-top:8px}#kb .mn-row{display:grid;grid-template-columns:160px 125px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed #e4dcc8}
+#kb .mn-row.mn-hd{font-size:13px;font-weight:700;color:var(--muted);padding:2px 0}#kb .mn-act{display:flex;gap:4px}#kb .mn-rng{display:flex;flex-direction:column;gap:2px}#kb .mn-rng small{font-size:11px;color:var(--muted);padding-left:2px}
+@media (max-width:760px){#kb .mn-row{grid-template-columns:1fr 1fr}#kb .mn-row>div:not(.mn-rng){grid-column:1/-1}#kb .mn-row.mn-hd{display:none}}
 #kb .mt-badge{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 10px;margin-right:6px;color:#fff;background:#6b5a3a}
 #kb .mt-badge.mt-t1{background:#2f6b4f}#kb .mt-badge.mt-t2{background:#2f5597}#kb .mt-badge.mt-t3{background:#c26a1b}#kb .mt-badge.mt-t4{background:#7a3e9d}
 #kb .mt-form .f4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -9691,11 +9691,14 @@ const mnSee = () => mtCan() && !(S.d && S.d.isViewAll && (window.VIEW_ALL_EMAILS
 function mnNorm(n){
   const o = Object.assign({ title:"", org:"", date:"", time:"", place:"", note:"", printHead:true, sections:[] }, JSON.parse(JSON.stringify(n||{})));
   o.printHead = o.printHead !== false;
-  o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), time:str(it&&it.time), text:str(it&&it.text) })) }));
+  o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), date2:str(it&&it.date2), time:str(it&&it.time), time2:str(it&&it.time2), text:str(it&&it.text) })) }));
   return o;
 }
 const mnRoc = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[1]-1911}.${m[2]}.${m[3]}(${mtWd(s)})` : ""; };
 const mnMd = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[2]}/${+m[3]}(${mtWd(s)})` : ""; };
+/* 項目的日期時間：可以是單一日期／時間，也可以是期間（起～迄） */
+const mnRange = (a, b, f) => { const x = f(a), y = f(b); return x && y && x!==y ? x+"～"+y : (x || y); };
+const mnWhen = it => [mnRange(it.date, it.date2, mnMd), mnRange(it.time, it.time2, v=>str(v))].filter(Boolean).join(" ");
 const mnTitle = n => str(n.title).trim() || "會議預告";
 const mnCount = n => n.sections.reduce((a,s)=>a+s.items.length,0);
 const MN_SEED_KEY = "115-12-教保會議預告";
@@ -9716,7 +9719,7 @@ async function mnSeedImport(btn){
   finally{ if (btn) btn.disabled = false; }
 }
 function mnNew(){ const N = S.mtN; N.draft = mnNorm({ title:"教保會議預告", org:MN_SEED.org, place:MN_SEED.place, sections:[{title:"",items:[{date:"",time:"",text:""}]}] }); N.edit = "__new"; N.dirty = false; render(); window.scrollTo(0,0); }
-function mnCopy(n0){ const N = S.mtN, d = mnNorm(n0); delete d.seedKey; d.title = mnTitle(d)+"（複製）"; d.date = ""; d.time = ""; d.sections.forEach(s=>s.items.forEach(it=>{ it.date=""; it.time=""; }));
+function mnCopy(n0){ const N = S.mtN, d = mnNorm(n0); delete d.seedKey; d.title = mnTitle(d)+"（複製）"; d.date = ""; d.time = ""; d.sections.forEach(s=>s.items.forEach(it=>{ it.date=""; it.date2=""; it.time=""; it.time2=""; }));
   N.draft = d; N.edit = "__new"; N.dirty = true; render(); window.scrollTo(0,0); toast("已複製內容（項目日期時間已清空）"); }
 async function mnSave(btn, auto){
   const N = S.mtN, d = N.draft; if (!d) return true;
@@ -9734,11 +9737,11 @@ async function mnSave(btn, auto){
    列印給管理員（admin=true）：日期欄印出每個項目的日期時間 */
 function mnPrintHtml(n, admin){
   n = mnNorm(n);
-  const when = it => esc([mnMd(it.date), it.time].filter(Boolean).join(" "));
+  const when = it => [mnRange(it.date, it.date2, mnMd), mnRange(it.time, it.time2, v=>str(v))].filter(Boolean).map(esc).join("<br>");
   const css = PRINT_BASE + `@page{size:A4 portrait;margin:15mm 18mm}body{font-size:13pt;line-height:1.7}.wrap{max-width:174mm;margin:0 auto}@media screen{.wrap{padding:10mm 0}}
 .org{text-align:center;font-size:11pt}.ti{text-align:center;font-size:18pt;font-weight:bold;margin:4px 0 2px}.meta{text-align:center;margin-bottom:10px}.note{margin:0 0 8px;white-space:pre-wrap}
 h2{font-size:14pt;margin:14px 0 4px;page-break-after:avoid;break-after:avoid}.tip{font-size:11pt;margin:0 0 6px}
-table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align:center;font-weight:bold}table.it th.d,table.it td.d{width:30mm}table.it td{height:11mm;vertical-align:middle}table.it tr{page-break-inside:avoid}table.it td.c{padding-left:2.4em;text-indent:-1.6em}table.it td.d{text-align:center;font-size:11.5pt}`;
+table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align:center;font-weight:bold}table.it th.d,table.it td.d{width:30mm}table.it td{height:11mm;vertical-align:middle}table.it tr{page-break-inside:avoid}table.it td.c{padding-left:2.4em;text-indent:-1.6em}table.it td.d{text-align:center;font-size:11.5pt;word-break:keep-all;white-space:normal;line-height:1.35}${admin?"table.it th.d,table.it td.d{width:40mm}":""}`;
   const head = n.printHead ? [n.date||n.time ? "時間："+[mnRoc(n.date), n.time].filter(Boolean).join(" ") : "", n.place ? "地點："+n.place : ""].filter(Boolean).join("　　") : "";
   const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><table class="it"><thead><tr><th class="d">日期</th><th>項目內容</th></tr></thead><tbody>${s.items.filter(it=>it.text.trim()).map((it,j)=>`<tr><td class="d">${admin?when(it):""}</td><td class="c">${j+1}. ${esc(it.text.trim())}</td></tr>`).join("")}</tbody></table>`).join("");
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(mnTitle(n))}</title><style>${css}</style></head><body>
@@ -9798,9 +9801,10 @@ function renderMnEditor(app){
         h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(d.sections,si,si-1)},"↑"), h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(d.sections,si,si+1)},"↓"),
         h("button",{class:"btn sm danger",onclick:()=>{ if (s.items.some(it=>it.text.trim()) && !confirm("刪除「"+(s.title||"這個大項")+"」和裡面的項目？")) return; d.sections.splice(si,1); redo(); }},"刪除大項")),
       h("div",{class:"mn-items"},
-        h("div",{class:"mn-row mn-hd"},h("span",null,"日期"),h("span",null,"時間"),h("span",null,"項目內容"),h("span")),
+        h("div",{class:"mn-row mn-hd"},h("span",null,"日期（單日或期間）"),h("span",null,"時間（單一或期間）"),h("span",null,"項目內容"),h("span")),
         s.items.map((it,ii)=>h("div",{class:"mn-row"},
-          inp(it,"date","","date"), inp(it,"time","","time"),
+          h("div",{class:"mn-rng"}, inp(it,"date","","date"), h("small",null,"～ 到（可空白）"), inp(it,"date2","","date")),
+          h("div",{class:"mn-rng"}, inp(it,"time","","time"), h("small",null,"～ 到（可空白）"), inp(it,"time2","","time")),
           h("div",{style:"display:flex;gap:6px;align-items:flex-start"},h("b",{style:"padding-top:8px;min-width:1.6em"},(ii+1)+"."),h("textarea",{class:"in",rows:Math.min(5,Math.max(1,Math.ceil(it.text.length/40))),style:"flex:1",oninput:e=>{ it.text=e.target.value; mark(); }},it.text)),
           h("span",{class:"mn-act"},h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(s.items,ii,ii-1)},"↑"),h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(s.items,ii,ii+1)},"↓"),
             h("button",{class:"btn sm danger",title:"刪除這個項目",onclick:()=>{ if (it.text.trim() && !confirm("刪除這個項目？\n"+it.text.trim().slice(0,60))) return; s.items.splice(ii,1); redo(); }},"✕"))))),
