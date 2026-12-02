@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L133</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L134</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L133</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L134</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6677,8 +6677,8 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .as-tab.mt-t4{--tc:#7a3e9d;--tb:#f4ebfa}
 #kb .as-tab.mt-t5{--tc:#b23b5e;--tb:#fdeef2;border-style:dashed}#kb .mt-badge.mt-t5{background:#b23b5e}
 #kb .mn-items{margin-top:8px}#kb .mn-row{display:grid;grid-template-columns:160px 125px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0;border-bottom:1px dashed #e4dcc8}
-#kb .mn-row.mn-hd{font-size:13px;font-weight:700;color:var(--muted);padding:2px 0}#kb .mn-act{display:flex;gap:4px}#kb .mn-rng{display:flex;flex-direction:column;gap:2px}#kb .mn-rng small{font-size:11px;color:var(--muted);padding-left:2px}
-@media (max-width:760px){#kb .mn-row{grid-template-columns:1fr 1fr}#kb .mn-row>div:not(.mn-rng){grid-column:1/-1}#kb .mn-row.mn-hd{display:none}}
+#kb .mn-row.mn-nd{grid-template-columns:minmax(0,1fr) 260px auto}#kb .mn-row.mn-hd{font-size:13px;font-weight:700;color:var(--muted);padding:2px 0}#kb .mn-act{display:flex;gap:4px}#kb .mn-rng{display:flex;flex-direction:column;gap:2px}#kb .mn-rng small{font-size:11px;color:var(--muted);padding-left:2px}
+@media (max-width:760px){#kb .mn-row{grid-template-columns:1fr 1fr}#kb .mn-row>div:not(.mn-rng){grid-column:1/-1}#kb .mn-row.mn-hd{display:none}#kb .mn-row.mn-nd{grid-template-columns:1fr}}
 #kb .mt-badge{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 10px;margin-right:6px;color:#fff;background:#6b5a3a}
 #kb .mt-badge.mt-t1{background:#2f6b4f}#kb .mt-badge.mt-t2{background:#2f5597}#kb .mt-badge.mt-t3{background:#c26a1b}#kb .mt-badge.mt-t4{background:#7a3e9d}
 #kb .mt-form .f4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -9691,7 +9691,8 @@ const mnSee = () => mtCan() && !(S.d && S.d.isViewAll && (window.VIEW_ALL_EMAILS
 function mnNorm(n){
   const o = Object.assign({ title:"", org:"", date:"", time:"", place:"", note:"", printHead:true, sections:[] }, JSON.parse(JSON.stringify(n||{})));
   o.printHead = o.printHead !== false;
-  o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), date2:str(it&&it.date2), time:str(it&&it.time), time2:str(it&&it.time2), text:str(it&&it.text) })) }));
+  /* hasDate：這個大項要不要日期欄（沒設定過的：標題有「行事曆」的才要）；不要日期欄的大項改用「備註」欄 */
+  o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), hasDate: typeof (s&&s.hasDate)==="boolean" ? s.hasDate : /行事曆/.test(str(s&&s.title)), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), date2:str(it&&it.date2), time:str(it&&it.time), time2:str(it&&it.time2), text:str(it&&it.text), memo:str(it&&it.memo) })) }));
   return o;
 }
 const mnRoc = s => { const m=str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${+m[1]-1911}.${m[2]}.${m[3]}(${mtWd(s)})` : ""; };
@@ -9744,12 +9745,14 @@ function mnPrintHtml(n, admin){
   const css = PRINT_BASE + `@page{size:A4 portrait;margin:15mm 18mm}body{font-size:13pt;line-height:1.7}.wrap{max-width:174mm;margin:0 auto}@media screen{.wrap{padding:10mm 0}}
 .org{text-align:center;font-size:11pt}.ti{text-align:center;font-size:18pt;font-weight:bold;margin:4px 0 2px}.meta{text-align:center;margin-bottom:10px}.note{margin:0 0 8px;white-space:pre-wrap}
 h2{font-size:14pt;margin:14px 0 4px;page-break-after:avoid;break-after:avoid}.tip{font-size:11pt;margin:0 0 6px}
-table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align:center;font-weight:bold}table.it th.d,table.it td.d{width:30mm}table.it td{height:11mm;vertical-align:middle}table.it tr{page-break-inside:avoid}table.it td.c{padding-left:2.4em;text-indent:-1.6em}table.it td.d{text-align:center;font-size:11.5pt;word-break:keep-all;white-space:normal;line-height:1.35}${admin?"table.it th.d,table.it td.d{width:40mm}":""}`;
+table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align:center;font-weight:bold}table.it th.d,table.it td.d{width:30mm}table.it td{height:11mm;vertical-align:middle}table.it tr{page-break-inside:avoid}table.it td.c{padding-left:2.4em;text-indent:-1.6em}table.it td.d{text-align:center;font-size:11.5pt;word-break:keep-all;white-space:normal;line-height:1.35}${admin?"table.it th.d,table.it td.d{width:40mm}":""}table.it th.m,table.it td.m{width:50mm}table.it td.m{font-size:11.5pt;line-height:1.4}`;
   const head = n.printHead ? [n.date||n.time ? "時間："+[mnRoc(n.date), n.time].filter(Boolean).join(" ") : "", n.place ? "地點："+n.place : ""].filter(Boolean).join("　　") : "";
-  const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><table class="it"><thead><tr><th class="d">日期</th><th>項目內容</th></tr></thead><tbody>${s.items.filter(it=>it.text.trim()).map((it,j)=>`<tr><td class="d">${admin?when(it):""}</td><td class="c">${j+1}. ${esc(it.text.trim())}</td></tr>`).join("")}</tbody></table>`).join("");
+  const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><table class="it"><thead><tr>${s.hasDate?`<th class="d">日期</th><th>項目內容</th>`:`<th>項目內容</th><th class="m">備註</th>`}</tr></thead><tbody>${s.items.filter(it=>it.text.trim()).map((it,j)=>s.hasDate
+    ? `<tr><td class="d">${admin?when(it):""}</td><td class="c">${j+1}. ${esc(it.text.trim())}</td></tr>`
+    : `<tr><td class="c">${j+1}. ${esc(it.text.trim())}</td><td class="m">${esc(it.memo.trim())}</td></tr>`).join("")}</tbody></table>`).join("");
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(mnTitle(n))}</title><style>${css}</style></head><body>
 <div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>A4 直式・${admin?"給管理員的版本（含項目日期時間）":"給老師的版本（日期欄留白給老師手寫）"}</span></div><div class="wrap">
-${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${admin?"":`<p class="tip">※ 每個項目前的「日期」欄，請老師自行填寫。</p>`}${secs}</div>
+${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${admin||!n.sections.some(s=>s.hasDate)?"":`<p class="tip">※ 有「日期」欄的項目，日期請老師自行填寫。</p>`}${secs}</div>
 <script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script></body></html>`;
 }
 const printMn = (n, admin) => openPrint(mnPrintHtml(n, admin));
@@ -9791,13 +9794,13 @@ function renderMnEditor(app){
     h("button",{class:"btn",title:"日期欄印出每個項目的日期時間",onclick:()=>printMn(d,true)},"🖨 列印給管理員（含日期）"), h("button",{class:"btn",title:"不印日期時間，日期欄留白給老師手寫",onclick:()=>printMn(d)},"🖨 列印給老師"), h("button",{class:"btn primary",onclick:e=>mnSave(e.currentTarget)},"💾 儲存"));
   app.append(tb());
   app.append(h("section",{class:"as-form mt-form"},
-    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，「列印給管理員」會印出；「列印給老師」不會印出，只留空白日期欄給老師手寫。"),
+    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，「列印給管理員」會印出；「列印給老師」不會印出，只留空白日期欄給老師手寫。只有勾「要日期欄」的大項（預設是行事曆）有日期欄，其他大項是「項目內容｜備註」，備註兩種列印都會印出。"),
     h("div",{class:"f2"}, fld("標題",inp(d,"title","例如：12月教保會議預告")), fld("單位（列印時印在最上面）",inp(d,"org",""))),
     h("div",{class:"f4"}, fld("會議日期",inp(d,"date","","date")), fld("會議時間",inp(d,"time","","time")), fld("地點",inp(d,"place","仁德會議室")),
       fld("列印時",h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;min-height:40px"},h("input",{type:"checkbox",checked:d.printHead,onchange:e=>{ d.printHead=e.target.checked; mark(); }}),"印出會議時間、地點"))),
     fld("備註（列印時印在標題下方，可空白）",h("textarea",{class:"in",rows:2,oninput:e=>{ d.note=e.target.value; mark(); }},d.note)),
     h("div",{style:"margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"},
-      h("button",{class:"btn",title:"每個大項裡的項目都依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ d.sections.forEach(s=>{ s.items = mnSortItems(s.items); }); redo(); toast("已依日期排序（沒填日期的放在最後）"); }},"📅 全部大項依日期排序"),
+      h("button",{class:"btn",title:"每個大項裡的項目都依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ d.sections.forEach(s=>{ if (s.hasDate) s.items = mnSortItems(s.items); }); redo(); toast("已依日期排序（沒填日期的放在最後）"); }},"📅 全部大項依日期排序"),
       h("span",{class:"note",style:"font-size:12px"},"排序後仍可用 ↑↓ 自己調整順序"))));
   d.sections.forEach((s,si)=>{
     app.append(h("section",{class:"as-form mt-form",style:"margin-top:12px"},
@@ -9805,19 +9808,22 @@ function renderMnEditor(app){
         h("span",{class:"mt-sh",style:"margin:0"},mtNum(si+1)+"、"),
         h("input",{class:"in",style:"flex:1;min-width:200px;font-weight:700",value:s.title,placeholder:"大項名稱（例如：行事曆與重要日程）",oninput:e=>{ s.title=e.target.value; mark(); }}),
         h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(d.sections,si,si-1)},"↑"), h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(d.sections,si,si+1)},"↓"),
-        h("button",{class:"btn sm",title:"這個大項的項目依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ s.items = mnSortItems(s.items); redo(); }},"📅 依日期排序"),
+        h("label",{style:"display:flex;gap:4px;align-items:center;font-size:13px;font-weight:400",title:"勾選：日期欄＋項目內容；不勾：項目內容＋備註欄"},h("input",{type:"checkbox",checked:s.hasDate,onchange:e=>{ s.hasDate=e.target.checked; redo(); }}),"要日期欄"),
+        s.hasDate ? h("button",{class:"btn sm",title:"這個大項的項目依日期由早到晚排列，沒填日期的放最後",onclick:()=>{ s.items = mnSortItems(s.items); redo(); }},"📅 依日期排序") : null,
         h("button",{class:"btn sm danger",onclick:()=>{ if (s.items.some(it=>it.text.trim()) && !confirm("刪除「"+(s.title||"這個大項")+"」和裡面的項目？")) return; d.sections.splice(si,1); redo(); }},"刪除大項")),
       h("div",{class:"mn-items"},
-        h("div",{class:"mn-row mn-hd"},h("span",null,"日期（單日或期間）"),h("span",null,"時間（單一或期間）"),h("span",null,"項目內容"),h("span")),
-        s.items.map((it,ii)=>h("div",{class:"mn-row"},
-          h("div",{class:"mn-rng"}, inp(it,"date","","date"), h("small",null,"～ 到（可空白）"), inp(it,"date2","","date")),
-          h("div",{class:"mn-rng"}, inp(it,"time","","time"), h("small",null,"～ 到（可空白）"), inp(it,"time2","","time")),
+        s.hasDate ? h("div",{class:"mn-row mn-hd"},h("span",null,"日期（單日或期間）"),h("span",null,"時間（單一或期間）"),h("span",null,"項目內容"),h("span"))
+                  : h("div",{class:"mn-row mn-nd mn-hd"},h("span",null,"項目內容"),h("span",null,"備註"),h("span")),
+        s.items.map((it,ii)=>h("div",{class:"mn-row"+(s.hasDate?"":" mn-nd")},
+          s.hasDate ? h("div",{class:"mn-rng"}, inp(it,"date","","date"), h("small",null,"～ 到（可空白）"), inp(it,"date2","","date")) : null,
+          s.hasDate ? h("div",{class:"mn-rng"}, inp(it,"time","","time"), h("small",null,"～ 到（可空白）"), inp(it,"time2","","time")) : null,
           h("div",{style:"display:flex;gap:6px;align-items:flex-start"},h("b",{style:"padding-top:8px;min-width:1.6em"},(ii+1)+"."),h("textarea",{class:"in",rows:Math.min(5,Math.max(1,Math.ceil(it.text.length/40))),style:"flex:1",oninput:e=>{ it.text=e.target.value; mark(); }},it.text)),
+          s.hasDate ? null : h("div",null,h("textarea",{class:"in",rows:Math.min(5,Math.max(1,Math.ceil(it.memo.length/20))),style:"width:100%",placeholder:"備註（可空白）",oninput:e=>{ it.memo=e.target.value; mark(); }},it.memo)),
           h("span",{class:"mn-act"},h("button",{class:"btn sm",title:"往上移",onclick:()=>mv(s.items,ii,ii-1)},"↑"),h("button",{class:"btn sm",title:"往下移",onclick:()=>mv(s.items,ii,ii+1)},"↓"),
             h("button",{class:"btn sm danger",title:"刪除這個項目",onclick:()=>{ if (it.text.trim() && !confirm("刪除這個項目？\n"+it.text.trim().slice(0,60))) return; s.items.splice(ii,1); redo(); }},"✕"))))),
-      h("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{ s.items.push({date:"",time:"",text:""}); redo(); }},"＋ 新增項目")));
+      h("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{ s.items.push({date:"",time:"",text:"",memo:""}); redo(); }},"＋ 新增項目")));
   });
-  app.append(h("div",{style:"margin-top:12px"},h("button",{class:"btn",onclick:()=>{ d.sections.push({title:"",items:[{date:"",time:"",text:""}]}); redo(); }},"＋ 新增大項")));
+  app.append(h("div",{style:"margin-top:12px"},h("button",{class:"btn",onclick:()=>{ d.sections.push({title:"",hasDate:false,items:[{date:"",time:"",text:"",memo:""}]}); redo(); }},"＋ 新增大項")));
   app.append(h("div",{style:"margin-top:14px"},tb()));
 }
 /* ---------- 會議紀錄：上傳錄音 → Workers AI 轉逐字稿 → 整理成會議紀錄草稿 ----------
