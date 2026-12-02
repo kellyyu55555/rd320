@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L129</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L130</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L129</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L130</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9730,17 +9730,18 @@ async function mnSave(btn, auto){
   catch(e){ toast("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請先在 Firebase 發布新的 firestore.rules）":errText(e))); }
   finally{ if (btn) btn.disabled = false; }
 }
-/* 列印給老師：只有標題、會議時間地點（可關閉）和項目內容，不印每個項目的日期時間 */
+/* 列印給老師：只有標題、會議時間地點（可關閉）和項目內容，不印每個項目的日期時間；每個項目前留一格空白「日期」欄給老師手寫 */
 function mnPrintHtml(n){
   n = mnNorm(n);
   const css = PRINT_BASE + `@page{size:A4 portrait;margin:15mm 18mm}body{font-size:13pt;line-height:1.7}.wrap{max-width:174mm;margin:0 auto}@media screen{.wrap{padding:10mm 0}}
 .org{text-align:center;font-size:11pt}.ti{text-align:center;font-size:18pt;font-weight:bold;margin:4px 0 2px}.meta{text-align:center;margin-bottom:10px}.note{margin:0 0 8px;white-space:pre-wrap}
-h2{font-size:14pt;margin:14px 0 4px;page-break-after:avoid;break-after:avoid}ol{margin:0;padding-left:2.2em}li{margin:2px 0;white-space:pre-wrap;page-break-inside:avoid}`;
+h2{font-size:14pt;margin:14px 0 4px;page-break-after:avoid;break-after:avoid}.tip{font-size:11pt;margin:0 0 6px}
+table.it{width:100%;table-layout:fixed}table.it th{background:#f2f2f2;text-align:center;font-weight:bold}table.it th.d,table.it td.d{width:30mm}table.it td{height:11mm;vertical-align:middle}table.it tr{page-break-inside:avoid}table.it td.c{padding-left:2.4em;text-indent:-1.6em}`;
   const head = n.printHead ? [n.date||n.time ? "時間："+[mnRoc(n.date), n.time].filter(Boolean).join(" ") : "", n.place ? "地點："+n.place : ""].filter(Boolean).join("　　") : "";
-  const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><ol>${s.items.filter(it=>it.text.trim()).map(it=>`<li>${esc(it.text.trim())}</li>`).join("")}</ol>`).join("");
+  const secs = n.sections.filter(s=>s.title.trim()||s.items.some(it=>it.text.trim())).map((s,i)=>`<h2>${esc(mtNum(i+1))}、${esc(s.title)}</h2><table class="it"><thead><tr><th class="d">日期</th><th>項目內容</th></tr></thead><tbody>${s.items.filter(it=>it.text.trim()).map((it,j)=>`<tr><td class="d"></td><td class="c">${j+1}. ${esc(it.text.trim())}</td></tr>`).join("")}</tbody></table>`).join("");
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(mnTitle(n))}</title><style>${css}</style></head><body>
-<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>A4 直式・給老師的版本（不含項目日期時間）</span></div><div class="wrap">
-${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}${secs}</div>
+<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>A4 直式・給老師的版本（日期欄留白給老師手寫）</span></div><div class="wrap">
+${n.org?`<div class="org">${esc(n.org)}</div>`:""}<div class="ti">${esc(mnTitle(n))}</div>${head?`<div class="meta">${esc(head)}</div>`:""}${n.note.trim()?`<p class="note">${esc(n.note.trim())}</p>`:""}<p class="tip">※ 每個項目前的「日期」欄，請老師自行填寫。</p>${secs}</div>
 <script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script></body></html>`;
 }
 const printMn = n => openPrint(mnPrintHtml(n));
@@ -9752,7 +9753,7 @@ function renderMnList(app){
       h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
         N.got && !N.list.some(x=>x.seedKey===MN_SEED_KEY) ? h("button",{class:"btn",onclick:e=>mnSeedImport(e.currentTarget)},"📥 匯入「12月教保會議預告」") : null,
         h("button",{class:"btn primary",onclick:()=>mnNew()},"＋ 新增會議預告"))),
-    h("p",{class:"note",style:"font-size:13px;margin:4px 0 0"},"🔒 只有您看得到、可以編輯。每個項目可填日期、時間（自己看的）；按「🖨 列印給老師」時只印項目內容，不會印出日期時間。")));
+    h("p",{class:"note",style:"font-size:13px;margin:4px 0 0"},"🔒 只有您看得到、可以編輯。每個項目可填日期、時間（自己看的）；按「🖨 列印給老師」時只印項目內容，日期欄留白給老師手寫。")));
   if (!N.got){ app.append(h("div",{class:"notice"}, N.err ? "讀不到會議預告：請確認已在 Firebase 發布新的 firestore.rules。" : "會議預告載入中…")); return; }
   if (N.err){ app.append(h("div",{class:"notice"},"讀不到會議預告：請確認已在 Firebase 發布新的 firestore.rules。")); return; }
   const list = [...N.list].sort((a,b)=>(str(b.date)?0:1)-(str(a.date)?0:1) || str(b.date).localeCompare(str(a.date)) || (b.createdAt||0)-(a.createdAt||0));
@@ -9781,7 +9782,7 @@ function renderMnEditor(app){
     h("button",{class:"btn",onclick:()=>printMn(d)},"🖨 列印給老師"), h("button",{class:"btn primary",onclick:e=>mnSave(e.currentTarget)},"💾 儲存"));
   app.append(tb());
   app.append(h("section",{class:"as-form mt-form"},
-    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，列印給老師時不會印出。"),
+    h("p",{class:"note",style:"font-size:13px;margin:0 0 8px"},"🔒 只有您看得到。項目的「日期、時間」是給自己看的，列印給老師時不會印出，只留空白日期欄給老師手寫。"),
     h("div",{class:"f2"}, fld("標題",inp(d,"title","例如：12月教保會議預告")), fld("單位（列印時印在最上面）",inp(d,"org",""))),
     h("div",{class:"f4"}, fld("會議日期",inp(d,"date","","date")), fld("會議時間",inp(d,"time","","time")), fld("地點",inp(d,"place","仁德會議室")),
       fld("列印時",h("label",{style:"display:flex;gap:6px;align-items:center;font-weight:400;min-height:40px"},h("input",{type:"checkbox",checked:d.printHead,onchange:e=>{ d.printHead=e.target.checked; mark(); }}),"印出會議時間、地點"))),
