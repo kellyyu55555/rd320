@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L136</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L137</footer>
     </div>
   </template>
 
@@ -4753,7 +4753,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L136</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L137</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9706,10 +9706,12 @@ function mnNorm(n){
   /* hasDate：這個大項要不要日期欄（沒設定過的：標題有「行事曆」的才要）；不要日期欄的大項改用「備註」欄 */
   o.sections = (Array.isArray(o.sections)?o.sections:[]).map(s=>({ title:str(s&&s.title), hasDate: typeof (s&&s.hasDate)==="boolean" ? s.hasDate : /行事曆/.test(str(s&&s.title)), items:(Array.isArray(s&&s.items)?s.items:[]).map(it=>({ date:str(it&&it.date), date2:str(it&&it.date2), time:str(it&&it.time), time2:str(it&&it.time2), text:str(it&&it.text), memo:str(it&&it.memo) })) }));
   /* 會議預告固定兩大類：一、行事曆與重要日程（日期欄）、二、會議討論事項（備註欄）。
-     其他大項的項目併到「二、會議討論事項」最後面，備註空白的話填上原本的大項名稱，內容不會遺失 */
+     其他大項的項目併到「二、會議討論事項」最後面，內容不會遺失；備註維持空白。
+     之前自動填進備註的舊大項名稱（律動與大肌肉活動、冬至活動、班級經營與特教、生活作息與其他事項）一律清掉 */
   { const ss = o.sections, cal = ss.find(x=>/行事曆/.test(x.title)) || ss[0] || {title:"",items:[]}, rest = ss.filter(x=>x!==cal),
       disc = rest.find(x=>/會議討論/.test(x.title)) || rest[0] || {title:"",items:[]};
-    rest.filter(x=>x!==disc).forEach(x=>x.items.forEach(it=>{ if (!it.memo.trim() && x.title.trim()) it.memo = x.title.trim(); disc.items.push(it); }));
+    rest.filter(x=>x!==disc).forEach(x=>x.items.forEach(it=>disc.items.push(it)));
+    disc.items.forEach(it=>{ if (MN_OLD_SECS.includes(it.memo.trim())) it.memo = ""; });
     o.sections = [Object.assign(cal,{title:"行事曆與重要日程",hasDate:true}), Object.assign(disc,{title:"會議討論事項",hasDate:false})]; }
   return o;
 }
@@ -9723,6 +9725,7 @@ const mnSortKey = it => it.date ? it.date+" "+(it.time||"00:00") : "";
 function mnSortItems(items){ const a = items.map((it,i)=>[it,i]); a.sort((x,y)=>{ const kx=mnSortKey(x[0]), ky=mnSortKey(y[0]); if (!kx||!ky) return (kx?0:1)-(ky?0:1) || x[1]-y[1]; return kx.localeCompare(ky) || x[1]-y[1]; }); return a.map(x=>x[0]); }
 const mnTitle = n => str(n.title).trim() || "會議預告";
 const mnCount = n => n.sections.reduce((a,s)=>a+s.items.length,0);
+const MN_OLD_SECS = ["律動與大肌肉活動","冬至活動","班級經營與特教","生活作息與其他事項"];
 const MN_SEED_KEY = "115-12-教保會議預告";
 const MN_SEED = { seedKey:MN_SEED_KEY, title:"12月教保會議預告", org:"桃園市仁德非營利幼兒園(委託社團法人臺灣宛靜文教協會辦理)", date:"2026-12-03", time:"", place:"仁德會議室", note:"", printHead:true,
   sections:[
