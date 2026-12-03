@@ -389,6 +389,8 @@ service cloud.firestore {
       }
     }
     match /workPlans/{id} { allow read: if isOwner() || viewAll(); allow write: if isOwner(); }
+    // 公文：只有本人（owners）可讀寫，全系統檢視帳號也看不到
+    match /officialDocs/{id} { allow read, write: if isOwner(); }
     match /patrolRecords/{id} { allow read: if isOwner() || viewAll(); allow write: if isOwner(); }
 
     // ===== 績效考評建議（114 學年度非營利幼兒園績效考評委員建議新增）=====
