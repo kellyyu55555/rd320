@@ -2028,7 +2028,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L146</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L149</footer>
     </div>
   </template>
 
@@ -4772,7 +4772,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L146</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L149</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -11125,7 +11125,9 @@ ${str(d.original).trim()?`<div class="cc">正本：${T(d.original)}</div>`:""}${
 <div class="dl">${x?`<span>中</span><span>華</span><span>民</span><span>國</span><span>${x.y}</span><span>年</span><span>${x.m}</span><span>月</span><span>${x.d}</span><span>日</span>`:""}</div>
 </div>`;
 }
+const OD_FONT = `"標楷體","DFKai-SB","BiauKai","BiauKaiTC","TW-Kai","TW-Kai-98_1","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","LXGW WenKai TC",serif`;
 const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
+html,body,body *{font-family:${OD_FONT} !important}
 .pg{font-size:13pt;line-height:1.55}.pg.plan{page-break-before:always;break-before:page}
 .lh{text-align:center;font-size:19pt;font-weight:bold;letter-spacing:1px;margin:4px 0 6px}.lh small{font-size:10pt;font-weight:bold}
 .meta{margin-left:58%;font-size:11.5pt;line-height:1.7;margin-bottom:14px}
@@ -11150,15 +11152,15 @@ const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
 .pf{display:flex;justify-content:space-between;font-size:13pt;margin-top:22px;padding-right:6%}`;
 function odDocHtml(d, withBar){
   d = odNorm(d);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap"><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
 }
 function printOfficial(d){ openPrint(odDocHtml(d, true)); }
 function odWord(d){
   d = odNorm(d);
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title>
-<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body{font-family:"標楷體","DFKai-SB",serif}
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body,p,div,span,b,td,th,small{font-family:"標楷體";mso-ascii-font-family:"標楷體";mso-hansi-font-family:"標楷體";mso-fareast-font-family:"標楷體";mso-bidi-font-family:"標楷體"}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;white-space:pre-wrap}
-${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
+${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/html,body,body \*\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
 .pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}.pf span{margin-right:120pt}</style></head>
 <body><div class="WordSection1">${odLetterHtml(d).replace('<div class="seal"></div>','<p style="height:90pt">&nbsp;</p>')}${odPlanHtml(d).replace(/<div class="pbody">([\s\S]*?)<\/div>/, (m, t)=>`<div class="pbody">${t.split("\n").map(l=>`<p style="margin:0;line-height:2">${l||"&nbsp;"}</p>`).join("")}</div>`)}</div></body></html>`;
   const blob = new Blob(["﻿", html], { type:"application/msword" });
