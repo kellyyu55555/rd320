@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L143</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L144</footer>
     </div>
   </template>
 
@@ -4763,7 +4763,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L143</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L144</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -8224,7 +8224,7 @@ function renderCalendar(app){
   app.append(h("div",{class:"subtabs tc-mode"},
     h("button",{class:"kchip","aria-pressed":String(cc.mode!=="teacher"),onclick:()=>{ cc.mode="cal"; render(); }},"📅 學期行事曆"),
     h("button",{class:"kchip","aria-pressed":String(cc.mode==="teacher"),onclick:()=>{ cc.mode="teacher"; render(); }},"👩‍🏫 老師行事曆")));
-  if (cc.mode==="teacher") return renderTeacherCal(app);
+  if (cc.mode==="teacher"){ if (!cc._tcSynced || Date.now()-cc._tcSynced > 600000){ cc._tcSynced = Date.now(); tcSyncSoon(); } return renderTeacherCal(app); }
   if (!cc.got || (S.isAdmin && !cc.gotD)){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "行事曆載入中…")); return; }
   const list = calAll().sort((a,b)=>num(b.order)-num(a.order));
   if (!list.length){
@@ -8314,9 +8314,17 @@ function tcFromAct(a){
   if (!out.length && /^\d{4}-\d{2}-\d{2}$/.test(str(a.date))) out.push({ date:str(a.date), date2:"", time:str(a.time).replace(/\s+/g," ").trim().slice(0,80), text:name, place, _k:"main" });
   return out.map(x=>Object.assign(x,{ src:"act", srcId:a.id, srcTitle:name }));
 }
+/* 會議預告：開完會之後才帶入老師行事曆（有會議時間：開始後 2 小時；沒填時間：會議日的隔天）；沒填會議日期的不帶入 */
+function mnHeld(n){
+  const d = str(n.date); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = str(n.time).match(/^(\d{1,2}):(\d{2})/);
+  const end = t ? new Date(d+"T00:00:00").getTime() + ((+t[1])*60 + (+t[2]) + 120)*60000 : new Date(d+"T00:00:00").getTime() + 864e5;
+  return Date.now() >= end;
+}
 /* 會議預告 → 項目：會議本身（有會議日期時）＋「行事曆與重要日程」裡有填日期的項目 */
 function tcFromMn(n0){
   const n = mnNorm(n0), title = mnTitle(n), out = [];
+  if (!mnHeld(n)) return out;   // 會議還沒開完：先不放進老師行事曆
   if (/^\d{4}-\d{2}-\d{2}$/.test(n.date)) out.push({ date:n.date, date2:"", time:str(n.time), text:title.replace(/預告$/,""), place:str(n.place), _k:"__meeting" });
   n.sections.filter(s=>s.hasDate).forEach(s=>s.items.forEach(it=>{
     if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date) || !it.text.trim()) return;
@@ -8388,7 +8396,7 @@ function renderTeacherCal(app){
   app.append(h("section",{class:"intro"},
     h("h1",null,"老師行事曆"),
     h("p",{class:"note",style:"margin:4px 0 0"}, S.isAdmin
-      ? "學期行事曆（第一學期）、活動計畫、會議預告裡有寫日期的項目，會自動整理到這裡。老師只能檢視；管理員可以修改或刪除，改過或刪除的項目不會再被自動覆蓋。"
+      ? "學期行事曆（第一學期）、活動計畫、會議預告（開完會後）裡有寫日期的項目，會自動整理到這裡。老師只能檢視；管理員可以修改或刪除，改過或刪除的項目不會再被自動覆蓋。"
       : "學期行事曆、活動計畫與會議裡有日期的重要事項，都整理在這裡。"),
     h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
       h("button",{class:"kchip","aria-pressed":String(!T.past),onclick:()=>{ T.past=false; render(); }},"本月起"),
