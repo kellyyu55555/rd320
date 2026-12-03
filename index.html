@@ -2019,7 +2019,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L141</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L142</footer>
     </div>
   </template>
 
@@ -4763,7 +4763,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L141</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L142</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6621,6 +6621,31 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .pubbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#e8f3ec;border:1px solid #bcd8c6;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-weight:600;color:var(--accent)}
 #kb .pubbar.draft{background:#fff4e0;border-color:#efd9a6;color:#8a5f14}
 #kb .pubbar .sp{flex:1}
+#kb .tc-list{display:flex;flex-direction:column;gap:0;margin-top:6px}
+#kb .tc-row{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px dashed var(--line)}
+#kb .tc-row:last-child{border-bottom:0}
+#kb .tc-row.past{opacity:.6}
+#kb .tc-d{min-width:120px;display:flex;flex-direction:column;gap:2px;color:var(--accent)}
+#kb .tc-d small{color:var(--muted);font-size:12px}
+#kb .tc-t{flex:1;min-width:0;line-height:1.6}
+#kb .tc-m{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:2px}
+#kb .tc-src{border-radius:999px;padding:0 8px;border:1px solid var(--line);background:#fff}
+#kb .tc-src.tc-act{background:#eef6ff;border-color:#bcd3f0;color:#1d4f8a}
+#kb .tc-src.tc-mn{background:#fff4e0;border-color:#efd9a6;color:#8a5f14}
+#kb .tc-src.tc-manual{background:#e8f3ec;border-color:#bcd8c6;color:#2f6b45}
+#kb .tc-src.tc-ed{background:#fde8e1;border-color:#e9b8a8;color:#9a3a24}
+#kb .tc-a{display:flex;gap:6px;flex-wrap:wrap}
+#kb .tc-pks{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
+#kb .tc-pk{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+#kb .tc-pk.done{opacity:.6;background:#f6f6f2}
+#kb .tc-pk-cb input{width:20px;height:20px;margin-top:8px}
+#kb .tc-pk-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#kb .tc-pk-d{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#kb .tc-pk-d .in{width:auto}
+#kb .tc-pk-w{font-size:12px;color:var(--muted)}
+#kb .tc-src.tc-mt{background:#f1ecff;border-color:#cfc3f0;color:#4b3a8a}
+#kb .tc-del{margin-top:14px;background:var(--paper);border:1px dashed var(--line);border-radius:12px;padding:10px 14px}
+#kb .tc-del summary{cursor:pointer;color:var(--muted)}
+@media (max-width:560px){#kb .tc-row{flex-wrap:wrap}#kb .tc-d{min-width:0;flex-direction:row;gap:8px;width:100%}}
 #kb table.patrol{border-collapse:collapse;min-width:1250px;width:100%;background:var(--paper);font-size:13px}
 #kb table.patrol th,#kb table.patrol td{border:1px solid var(--line);padding:4px 3px;text-align:center;vertical-align:middle}
 #kb table.patrol th{background:#f6f1e4;color:var(--muted);font-weight:500}
@@ -8195,6 +8220,10 @@ function editSchedule(id){
 
 function renderCalendar(app){
   const cc = S.cal;
+  app.append(h("div",{class:"subtabs tc-mode"},
+    h("button",{class:"kchip","aria-pressed":String(cc.mode!=="teacher"),onclick:()=>{ cc.mode="cal"; render(); }},"📅 學期行事曆"),
+    h("button",{class:"kchip","aria-pressed":String(cc.mode==="teacher"),onclick:()=>{ cc.mode="teacher"; render(); }},"👩‍🏫 老師行事曆")));
+  if (cc.mode==="teacher") return renderTeacherCal(app);
   if (!cc.got || (S.isAdmin && !cc.gotD)){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "行事曆載入中…")); return; }
   const list = calAll().sort((a,b)=>num(b.order)-num(a.order));
   if (!list.length){
@@ -8242,6 +8271,209 @@ function renderCalendar(app){
       }))));
   });
   if (S.isAdmin) app.append(h("button",{class:"btn primary",onclick:()=>editMonth(cur.id,-1)},"＋ 新增月份"));
+}
+
+/* ---------- 老師行事曆：自動整理活動計畫、會議預告裡有日期的項目 ----------
+   資料：teacherCalendar/{id} { src:"act"|"mn"|"manual", srcId, srcTitle, date, date2, time, text, place,
+         edited(管理員改過，不再自動覆蓋), deleted(管理員刪除的自動項目，不再自動加回), updatedAt, updatedBy }
+   活動計畫、會議預告一有變動（管理者、編輯者、本人的畫面收到最新資料時），自動比對後寫入。 */
+const TC_COL = "teacherCalendar";
+const TC_SRC = { act:"活動計畫", mn:"會議預告", mt:"會議紀錄", manual:"管理員新增" };
+const tcAuto = x => !!x && (x.src==="act" || x.src==="mn");
+const tcHash = s => { let x = 5381; for (const c of str(s)) x = ((x<<5) + x + c.charCodeAt(0)) >>> 0; return x.toString(36); };
+const tcIso = (y, m, d) => { y = +y; if (y < 1000) y += 1911; const t = new Date(y, +m-1, +d); return (t.getMonth()===+m-1 && t.getDate()===+d) ? `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}` : ""; };
+/* 一行文字裡的日期（民國或西元年月日、沒寫年的「M月D日」「M/D」，可有「至／～」期間），回傳 { date, date2, rest }。
+   ref：沒寫年份時參考的日期（YYYY-MM-DD），比它早超過半年的算成下一年 */
+const TC_WD = /^\s*[（(]\s*(?:星期|週|周)?[一二三四五六日天]\s*[）)]/;
+function tcParseLine(line, ref){
+  const L = str(line).trim(); if (!L) return null;
+  const re = /(?:(\d{2,4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*[日號]|(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})|(?<![\d\/.])(\d{1,2})\/(\d{1,2})(?![\d\/])/;
+  const m = L.match(re); if (!m) return null;
+  const r0 = /^\d{4}-\d{2}-\d{2}$/.test(str(ref)) ? str(ref) : "";
+  const fix = (y, mo, d) => { if (y) return tcIso(y, mo, d); if (!r0) return ""; let v = tcIso(r0.slice(0,4), mo, d); if (!v) return "";
+    const diff = (new Date(v) - new Date(r0)) / 864e5; if (diff < -183) v = tcIso(+r0.slice(0,4)+1, mo, d); else if (diff > 183) v = tcIso(+r0.slice(0,4)-1, mo, d); return v; };
+  let date, Y = "", MO;
+  if (m[4]){ Y = m[4]; MO = m[5]; date = tcIso(m[4], m[5], m[6]); }
+  else if (m[7]){ MO = m[7]; date = fix("", m[7], m[8]); }
+  else { Y = m[1] || ""; MO = m[2]; date = fix(Y, m[2], m[3]); }
+  if (!date) return null;
+  let after = L.slice(m.index + m[0].length).replace(TC_WD, ""), date2 = "";
+  const r2 = after.match(/^\s*(?:至|到|～|~|－|—|-)\s*(?:(?:(\d{2,4})\s*年\s*)?(?:(\d{1,2})\s*月\s*)?(\d{1,2})\s*[日號]|(\d{1,2})\/(\d{1,2})(?![\d\/]))/);
+  if (r2){ const d2 = r2[4] ? tcIso(date.slice(0,4), r2[4], r2[5]) : tcIso(r2[1] || date.slice(0,4), r2[2] || MO, r2[3]);
+    const d2b = d2 && d2 < date ? tcIso(+date.slice(0,4)+1, d2.slice(5,7), d2.slice(8,10)) : d2;
+    if (d2b && d2b > date){ date2 = d2b; after = after.slice(r2[0].length).replace(TC_WD, ""); } }
+  const rest = (L.slice(0, m.index) + " " + after).replace(/\s+/g," ").replace(/^[\s,，、:：;；。]+|[\s,，、;；]+$/g,"").trim();
+  return { date, date2, rest };
+}
+/* 活動計畫 → 項目：「活動時間」每一行有寫日期的各成一筆；都沒寫日期的，用活動日期 */
+function tcFromAct(a){
+  const out = [], name = str(a.name).trim() || "活動", y0 = /^\d{4}-\d{2}-\d{2}$/.test(str(a.date)) ? str(a.date) : "";
+  const place = str(a.location).trim();
+  linesOf(a.time).forEach(l=>{ const p = tcParseLine(l, y0); if (p) out.push({ date:p.date, date2:p.date2, time:"", text: p.rest ? name+"：" + p.rest : name, place, _k:p.rest||"main" }); });
+  if (!out.length && /^\d{4}-\d{2}-\d{2}$/.test(str(a.date))) out.push({ date:str(a.date), date2:"", time:str(a.time).replace(/\s+/g," ").trim().slice(0,80), text:name, place, _k:"main" });
+  return out.map(x=>Object.assign(x,{ src:"act", srcId:a.id, srcTitle:name }));
+}
+/* 會議預告 → 項目：會議本身（有會議日期時）＋「行事曆與重要日程」裡有填日期的項目 */
+function tcFromMn(n0){
+  const n = mnNorm(n0), title = mnTitle(n), out = [];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(n.date)) out.push({ date:n.date, date2:"", time:str(n.time), text:title.replace(/預告$/,""), place:str(n.place), _k:"__meeting" });
+  n.sections.filter(s=>s.hasDate).forEach(s=>s.items.forEach(it=>{
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date) || !it.text.trim()) return;
+    const d2 = /^\d{4}-\d{2}-\d{2}$/.test(it.date2) && it.date2 > it.date ? it.date2 : "";
+    out.push({ date:it.date, date2:d2, time:mnRange(it.time, it.time2, v=>str(v)), text:it.text.trim(), place:"", _k:it.text.trim() });
+  }));
+  return out.map(x=>Object.assign(x,{ src:"mn", srcId:n0.id, srcTitle:title }));
+}
+const TC_F = ["src","srcId","srcTitle","date","date2","time","text","place"];
+function tcWant(src){
+  const items = src==="act" ? S.activities.flatMap(tcFromAct) : S.mtN.list.flatMap(tcFromMn), o = {};
+  items.forEach(x=>{ let id = src+"_"+x.srcId+"_"+tcHash(x._k), i = 2; while (o[id]) id = src+"_"+x.srcId+"_"+tcHash(x._k)+"_"+(i++); const v = {}; TC_F.forEach(k=>v[k]=str(x[k])); o[id] = v; });
+  return o;
+}
+/* 哪些來源的資料可以拿來同步：要讀到伺服器最新資料，而且這個帳號能寫入老師行事曆 */
+const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || !!(S.d && S.d.isOwner));
+const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
+function tcSyncSoon(){ if (!S.tc) return; clearTimeout(S.tc._t); S.tc._t = setTimeout(()=>tcSync().catch(e=>console.warn("老師行事曆同步失敗", e)), 1500); }
+async function tcSync(force){
+  if (!tcCanSync() || S.tc.busy) return 0;
+  const srcs = ["act","mn"].filter(tcSrcReady); if (!srcs.length) return 0;
+  S.tc.busy = true;
+  try{
+    const ops = [], now = Date.now(), who = exWho() || "系統";
+    for (const src of srcs){
+      const want = tcWant(src), have = {};
+      S.tc.list.filter(x=>x.src===src).forEach(x=>have[x.id]=x);
+      for (const [id,v] of Object.entries(want)){
+        const ex = have[id];
+        if (!ex) ops.push(["set", id, Object.assign({}, v, { edited:false, deleted:false, createdAt:now, updatedAt:now, updatedBy:"自動整理" })]);
+        else if (ex.edited || ex.deleted){ if (str(ex.srcTitle)!==v.srcTitle) ops.push(["update", id, { srcTitle:v.srcTitle }]); }
+        else if (TC_F.some(k=>str(ex[k])!==v[k])) ops.push(["update", id, Object.assign({}, v, { updatedAt:now, updatedBy:"自動整理" })]);
+      }
+      /* 來源刪掉或改掉的項目：自動項目一起刪除；管理員改過的保留 */
+      Object.values(have).forEach(ex=>{ if (!want[ex.id] && !ex.edited) ops.push(["delete", ex.id]); });
+    }
+    for (let i=0; i<ops.length; i+=400){
+      const b = S.db.batch();
+      ops.slice(i, i+400).forEach(([op,id,data])=>{ const ref = S.db.doc(TC_COL+"/"+id); if (op==="set") b.set(ref, data); else if (op==="update") b.update(ref, data); else b.delete(ref); });
+      await b.commit();
+    }
+    if (force) toast(ops.length ? `老師行事曆已更新 ${ops.length} 筆` : "老師行事曆已是最新");
+    return ops.length;
+  } finally { S.tc.busy = false; }
+}
+const tcWhen = x => mnRange(x.date, x.date2, mnMd);
+function renderTeacherCal(app){
+  const T = S.tc;
+  if (!T.got){ app.append(h("div",{class:"notice"}, T.err ? "讀不到老師行事曆：請確認已在 Firebase 發布新的 firestore.rules。" : (S.stale ? "目前連不到資料，請稍後再重新整理。" : "老師行事曆載入中…"))); return; }
+  const today = (()=>{ const t=new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; })();
+  const shown = T.list.filter(x=>!x.deleted && /^\d{4}-\d{2}-\d{2}$/.test(str(x.date)));
+  const list = shown.filter(x=>T.past || (str(x.date2)||str(x.date)) >= today.slice(0,8)+"01")
+    .sort((a,b)=>str(a.date).localeCompare(str(b.date)) || str(a.time).localeCompare(str(b.time)) || str(a.text).localeCompare(str(b.text),"zh-Hant"));
+  const del = T.list.filter(x=>x.deleted);
+  app.append(h("section",{class:"intro"},
+    h("h1",null,"老師行事曆"),
+    h("p",{class:"note",style:"margin:4px 0 0"}, S.isAdmin
+      ? "活動計畫、會議預告裡有寫日期的項目，會自動整理到這裡。老師只能檢視；管理員可以修改或刪除，改過或刪除的項目不會再被自動覆蓋。"
+      : "活動計畫與會議裡有日期的重要事項，都整理在這裡。"),
+    h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+      h("button",{class:"kchip","aria-pressed":String(!T.past),onclick:()=>{ T.past=false; render(); }},"本月起"),
+      h("button",{class:"kchip","aria-pressed":String(!!T.past),onclick:()=>{ T.past=true; render(); }},`全部（${shown.length}）`),
+      h("span",{style:"flex:1"}),
+      S.isAdmin ? h("button",{class:"btn primary",onclick:()=>tcEdit(null)},"＋ 新增項目") : null,
+      S.isAdmin && tcCanSync() ? h("button",{class:"btn",title:"重新比對活動計畫、會議預告",onclick:async e=>{ const b=e.currentTarget; b.disabled=true; try{ await tcSync(true); }catch(x){ toast("同步失敗："+errText(x)); } finally{ b.disabled=false; } }},"🔄 立即整理") : null)));
+  if (!list.length){ app.append(h("div",{class:"notice"}, shown.length ? "本月起沒有項目，按「全部」看以前的項目。" : "目前還沒有項目。")); }
+  const byM = {}; list.forEach(x=>{ const k = str(x.date).slice(0,7); (byM[k] = byM[k] || []).push(x); });
+  Object.entries(byM).forEach(([k,items])=>{
+    const [y,m] = k.split("-");
+    app.append(h("section",{class:"intro calm"+(k===today.slice(0,7)?" now":"")},
+      h("div",{class:"calh"},h("b",null,`${+y-1911}年${+m}月`),h("span",null,`${items.length} 項`)),
+      h("div",{class:"tc-list"}, items.map(x=>h("div",{class:"tc-row"+(str(x.date2||x.date)<today?" past":"")},
+        h("div",{class:"tc-d"}, h("b",null,tcWhen(x)), str(x.time) ? h("small",null,str(x.time)) : null),
+        h("div",{class:"tc-t"}, h("div",{style:"white-space:pre-wrap"},str(x.text)),
+          h("div",{class:"tc-m"}, str(x.place) ? h("span",null,"📍 "+str(x.place)) : null,
+            h("span",{class:"tc-src tc-"+(TC_SRC[x.src]?x.src:"manual")}, TC_SRC[x.src]||"其他"),
+            S.isAdmin && x.edited && tcAuto(x) ? h("span",{class:"tc-src tc-ed",title:"管理員修改過，不會再被自動覆蓋"},"已修改") : null)),
+        S.isAdmin ? h("div",{class:"tc-a"},
+          h("button",{class:"btn sm",onclick:()=>tcEdit(x)},"編輯"),
+          h("button",{class:"btn sm danger",onclick:()=>confirmBox("刪除這個項目？", str(x.text).slice(0,80) + (x.src!=="manual" ? "\n（刪除後不會再自動加回來）" : ""), "刪除", ()=>
+            (x.src==="manual" ? S.db.doc(TC_COL+"/"+x.id).delete() : S.db.doc(TC_COL+"/"+x.id).update({ deleted:true, updatedAt:Date.now(), updatedBy:exWho() }))
+              .then(()=>toast("已刪除")))},"刪除")) : null)))));
+  });
+  if (S.isAdmin && del.length) app.append(h("details",{class:"tc-del"},
+    h("summary",null,`🗑 已刪除的自動項目（${del.length}）`),
+    h("div",{class:"tc-list"}, del.sort((a,b)=>str(a.date).localeCompare(str(b.date))).map(x=>h("div",{class:"tc-row past"},
+      h("div",{class:"tc-d"},h("b",null,tcWhen(x))),
+      h("div",{class:"tc-t"},str(x.text), h("div",{class:"tc-m"},h("span",{class:"tc-src tc-"+x.src},TC_SRC[x.src]||"其他"))),
+      h("div",{class:"tc-a"},h("button",{class:"btn sm",onclick:()=>S.db.doc(TC_COL+"/"+x.id).update({ deleted:false, updatedAt:Date.now(), updatedBy:exWho() }).then(()=>toast("已還原"))},"還原")))))));
+}
+/* 會議紀錄：從文字裡找出有日期的句子，列成清單給管理員勾選，勾選的才放進老師行事曆 */
+function mtTcCands(m0){
+  const m = mtNorm(m0), ref = /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : "", out = [], seen = {};
+  const scan = (txt, where) => str(txt).split(/\n|(?<=[。；;])/).forEach(seg=>{
+    const t = seg.replace(/^\s*(?:[（(]?[一二三四五六七八九十\d]+[)）.、．]\s*)+/, "").replace(/\s+/g," ").trim();
+    if (!t || t.length < 3) return; const p = tcParseLine(t, ref); if (!p) return;
+    const id = "mt_"+m0.id+"_"+tcHash(t); if (seen[id]) return; seen[id] = 1;
+    out.push({ id, date:p.date, date2:p.date2, text:t.replace(/[。；;]$/,""), where });
+  });
+  scan(m.chairReport, "主席報告");
+  m.reports.forEach(r=>scan(r.body, r.title||"工作報告"));
+  m.issues.forEach(r=>{ scan(r.title, "討論事項標題"); scan(r.content, r.title||"討論事項"); scan(r.resolution, (r.title||"討論事項")+"（決議）"); });
+  scan(m.motions, "臨時動議");
+  return out;
+}
+function mtTcPick(m0, afterSave){
+  if (!S.tc || !S.tc.got){ if (!afterSave) toast("老師行事曆還在載入，請稍後再試"); return; }
+  const cands = mtTcCands(m0), have = {}; S.tc.list.forEach(x=>have[x.id]=x);
+  const fresh = cands.filter(c=>!have[c.id] || have[c.id].deleted);
+  if (afterSave && !fresh.length) return;
+  if (!cands.length){ alert("這份會議紀錄裡沒有找到有寫日期的句子。"); return; }
+  const rows = cands.map(c=>{ const ex = have[c.id], on = !!ex && !ex.deleted;
+    const r = { c, ex, cb:h("input",{type:"checkbox",checked:on,disabled:on}), d1:h("input",{class:"in",type:"date",value:c.date,disabled:on}), d2:h("input",{class:"in",type:"date",value:c.date2,disabled:on}),
+      tx:h("textarea",{class:"in",rows:2,disabled:on},c.text) };
+    r.el = h("div",{class:"tc-pk"+(on?" done":"")}, h("label",{class:"tc-pk-cb"},r.cb),
+      h("div",{class:"tc-pk-b"}, h("div",{class:"tc-pk-d"},r.d1,h("small",null,"～"),r.d2,h("span",{class:"tc-pk-w"}, on ? "✅ 已在老師行事曆" : (ex&&ex.deleted ? "（之前刪除過）" : c.where))), r.tx));
+    return r; });
+  const pend = rows.filter(r=>!r.cb.disabled);
+  const err = h("div",{class:"err"});
+  const ok = h("button",{class:"btn primary",onclick:async()=>{
+    const pick = pend.filter(r=>r.cb.checked); if (!pick.length){ closeModal(); return; }
+    ok.disabled = true;
+    try{ const b = S.db.batch(), now = Date.now(), title = mtTitle(mtNorm(m0));
+      pick.forEach(r=>{ const date = r.d1.value || r.c.date, v = { src:"mt", srcId:m0.id, srcTitle:title, date, date2: r.d2.value > date ? r.d2.value : "", time:"", text:r.tx.value.trim() || r.c.text, place:"", edited:false, deleted:false, updatedAt:now, updatedBy:exWho() };
+        b.set(S.db.doc(TC_COL+"/"+r.c.id), Object.assign(v, { createdAt:(r.ex && r.ex.createdAt) || now })); });
+      await b.commit(); closeModal(); toast(`已加入老師行事曆 ${pick.length} 筆`); }
+    catch(e){ ok.disabled = false; err.textContent = errText(e); }
+  }},"📅 勾選的加入老師行事曆");
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"會議紀錄裡的日期 → 老師行事曆")),
+    h("div",{class:"mb f"},
+      h("p",{class:"note",style:"margin:0"}, afterSave ? "已儲存 ✅ 系統從這份會議紀錄找到下面這些有日期的句子，請勾選要放進老師行事曆的項目（日期、內容可以先修改）。不勾就不會放進去。" : "請勾選要放進老師行事曆的項目（日期、內容可以先修改）。"),
+      pend.length ? h("div",{style:"display:flex;gap:6px"}, h("button",{class:"btn sm",onclick:()=>pend.forEach(r=>r.cb.checked=true)},"全選"), h("button",{class:"btn sm",onclick:()=>pend.forEach(r=>r.cb.checked=false)},"全不選")) : null,
+      h("div",{class:"tc-pks"}, rows.map(r=>r.el)), err),
+    h("div",{class:"mf"}, h("span",{class:"sp"}), h("button",{class:"btn",onclick:closeModal}, pend.length ? "這次都不要" : "關閉"), pend.length ? ok : null)));
+}
+function tcEdit(x){
+  const auto = tcAuto(x), from = x && x.src!=="manual";
+  const f = { date:h("input",{class:"in",type:"date",value:x?str(x.date):""}), date2:h("input",{class:"in",type:"date",value:x?str(x.date2):""}),
+    time:h("input",{class:"in",value:x?str(x.time):"",placeholder:"例如：09:00～11:00（可空白）"}),
+    text:h("textarea",{class:"in",rows:3},x?str(x.text):""), place:h("input",{class:"in",value:x?str(x.place):"",placeholder:"可空白"}) };
+  const err = h("div",{class:"err"});
+  const save = h("button",{class:"btn primary",onclick:async()=>{
+    const v = { date:f.date.value, date2:f.date2.value > f.date.value ? f.date2.value : "", time:f.time.value.trim(), text:f.text.value.trim(), place:f.place.value.trim() };
+    if (!v.date){ err.textContent="請選擇日期。"; return; } if (!v.text){ err.textContent="請填寫項目內容。"; return; }
+    save.disabled = true;
+    try{ const now = Date.now();
+      if (x) await S.db.doc(TC_COL+"/"+x.id).update(Object.assign(v, { edited:true, updatedAt:now, updatedBy:exWho() }));
+      else await S.db.collection(TC_COL).doc().set(Object.assign(v, { src:"manual", srcId:"", srcTitle:"", edited:true, deleted:false, createdAt:now, updatedAt:now, updatedBy:exWho() }));
+      closeModal(); toast("已儲存"); }
+    catch(e){ save.disabled = false; err.textContent = errText(e); }
+  }},"儲存");
+  const reset = auto && x.edited ? h("button",{class:"btn",title:"放棄修改，改回依照來源自動整理",onclick:async()=>{ try{ await S.db.doc(TC_COL+"/"+x.id).update({ edited:false, updatedAt:Date.now(), updatedBy:exWho() }); closeModal(); toast("已改回自動整理"); tcSyncSoon(); }catch(e){ err.textContent = errText(e); } }},"↺ 改回自動內容") : null;
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null, x ? "編輯老師行事曆項目" : "新增老師行事曆項目")),
+    h("div",{class:"mb f"},
+      from ? h("p",{class:"note",style:"margin:0"},`來源：${TC_SRC[x.src]||""}「${str(x.srcTitle)}」。`+(auto?"儲存後這一筆就不會再被自動覆蓋。":"")) : null,
+      h("div",{class:"f2"}, h("label",{class:"fl"},"日期",f.date), h("label",{class:"fl"},"到（期間才填，可空白）",f.date2)),
+      h("label",{class:"fl"},"時間",f.time), h("label",{class:"fl"},"項目內容",f.text), h("label",{class:"fl"},"地點",f.place), err),
+    h("div",{class:"mf"}, reset, h("span",{class:"sp"}), h("button",{class:"btn",onclick:closeModal},"取消"), save)), true);
 }
 
 function editCalendar(id){
@@ -9700,6 +9932,7 @@ function renderMeeting(app){
         m0.driveUrl ? h("a",{class:"btn",href:m0.driveUrl,target:"_blank",rel:"noopener"},"📄 雲端檔案") : null,
         can ? h("button",{class:"btn",onclick:()=>{ M.edit=m.id; M.draft=mtNorm(m0); M.dirty=false; render(); window.scrollTo(0,0); }},"編輯") : null,
         can ? h("button",{class:"btn",onclick:()=>mtCopy(m)},"複製") : null,
+        can ? h("button",{class:"btn",title:"從這份會議紀錄找出有日期的句子，勾選後放進老師行事曆",onclick:()=>mtTcPick(m0)},"📅 日期→老師行事曆") : null,
         can ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份會議紀錄？",mtTitle(m)+" 刪除後無法復原。","刪除",async()=>{ await S.db.doc(MT_COL+"/"+m.id).delete(); for (const p of m.photos){ try{ await S.db.collection(MT_PH).doc(p.id).delete(); }catch(_){} } toast("已刪除"); })},"刪除") : null));
   })));
   app.append(mtFilesSection());
@@ -10035,7 +10268,7 @@ async function mtSave(btn, auto){
     M.list = M.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); return true; }
   if (btn) btn.disabled = true;
   try{ const ref = M.edit==="__new" ? S.db.collection(MT_COL).doc() : S.db.doc(MT_COL+"/"+M.edit); await ref.set(body);
-    M.list = M.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); M.edit = ref.id; d.id = ref.id; M.dirty=false; toast("已儲存"); render(); }
+    M.list = M.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); M.edit = ref.id; d.id = ref.id; M.dirty=false; toast("已儲存"); render(); mtTcPick({id:ref.id,...body}, true); }
   catch(e){ toast("儲存失敗："+errText(e)); }
   finally{ if (btn) btn.disabled=false; }
 }
@@ -12596,7 +12829,7 @@ function sync(d, view){
     /* 會議預告：只有本人（owners）讀得到 */
     S.mtN = { list:[], got:false, err:false, edit:null, draft:null, dirty:false };
     if (d.isOwner && !(d.isViewAll && (window.VIEW_ALL_EMAILS||[]).includes(String(((d.currentUser||{}).email)||"").toLowerCase())))
-      unsubs.push(d.db.collection("meetingNotices").onSnapshot(snap=>{ S.mtN.list = snap.docs.map(x=>({id:x.id,...x.data()})); S.mtN.got = true; S.mtN.err = false; if (S.view==="meeting" && !edCtx()) render(); }, ()=>{ S.mtN.got = true; S.mtN.err = true; if (S.view==="meeting" && !edCtx()) render(); }));
+      unsubs.push(d.db.collection("meetingNotices").onSnapshot(snap=>{ S.mtN.list = snap.docs.map(x=>({id:x.id,...x.data()})); S.mtN.got = true; S.mtN.err = false; if (S.tc && !snap.metadata.fromCache){ S.tc.mnLive = true; tcSyncSoon(); } if (S.view==="meeting" && !edCtx()) render(); }, ()=>{ S.mtN.got = true; S.mtN.err = true; if (S.view==="meeting" && !edCtx()) render(); }));
     else S.mtN.got = true;
     S.wp = { list:[], got:false, kind:"plan", year:"all", view:null, edit:null, draft:null, dirty:false };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("workPlans"), S.wp, "got", snap=>{ S.wp.list = snap.docs.map(x=>({id:x.id,...x.data()})); }));
@@ -12615,9 +12848,15 @@ function sync(d, view){
       S.cal.got = false; S.cal.drafts = []; S.cal.gotD = true;
       unsubs.push(subscribe(d.db.collection(CAL_COL),S.cal,"got",snap=>{ S.cal.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     }
+    /* 老師行事曆：所有老師都能檢視 */
+    if (S.tc) clearTimeout(S.tc._t);
+    S.tc = { list:[], got:false, err:false, past:S.tc?S.tc.past:false, actLive:false, mnLive:false, busy:false };
+    { const T = S.tc; unsubs.push(d.db.collection(TC_COL).onSnapshot(snap=>{ if (S.tc!==T) return; T.list = snap.docs.map(x=>({id:x.id,...x.data()})); const first = !T.got; T.got = true; T.err = false; if (first) tcSyncSoon(); if (S.view==="calendar" && !$("#kb-layer .modal")) render(); },
+      ()=>{ if (S.tc!==T) return; T.got = true; T.err = true; if (S.view==="calendar") render(); })); }
     S.got.activities = false; S.activities = [];
     if (S.realAdmin || S.isEditor || d.restrictedPW) unsubs.push(subscribe(d.db.collection(ACT_COL),S.got,"activities",snap=>{
       S.activities=snap.docs.map(x=>({id:x.id,...x.data()}));
+      if (S.tc && !snap.metadata.fromCache){ S.tc.actLive = true; tcSyncSoon(); }
       if (S.openAct && $("#kb-layer .modal") && !$("#kb-layer .lightbox") && !$("#kb-layer input:not(.buy), #kb-layer textarea") && !$("#kb-layer .modal.sm")) showActivity(S.openAct);
     }));
     else S.got.activities = true;
