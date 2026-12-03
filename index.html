@@ -2028,7 +2028,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L145</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L146</footer>
     </div>
   </template>
 
@@ -4772,7 +4772,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L145</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L146</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -10889,6 +10889,7 @@ function renderOfficial(app){
     h("p",{class:"note"},"🔒 僅限本人使用，其他人（包含其他管理員）都看不到"),
     h("p",{class:"note",style:"margin-top:4px"},"函（受文者、發文日期、字號、主旨、說明）＋研習實施計畫，可以預覽列印、下載 Word。"),
     h("div",{class:"abs",style:"display:flex;gap:6px;flex-wrap:wrap"},
+      h("button",{class:"btn",onclick:()=>odImport()},"📥 匯入檔案"),
       h("button",{class:"btn",onclick:()=>odNew(false)},"＋ 空白公文"),
       h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文"))));
   app.append(h("div",{class:"mt-sortbar"},
@@ -10897,7 +10898,7 @@ function renderOfficial(app){
       [h("option",{value:"all",selected:O.year==="all"},"全部"), ...years.map(y=>h("option",{value:y,selected:String(O.year)===y},y+" 年"))])),
     h("input",{class:"in",placeholder:"搜尋主旨、字號…",value:O.q||"",style:"max-width:220px",onchange:e=>{ O.q=e.target.value; render(); }})));
   if (!O.list.length){
-    app.append(h("div",{class:"notice"},"這裡還沒有公文。按「＋ 研習公文」會帶入研習用的格式；也可以先帶入上傳的兩份範例（節慶融入研習、拼豆研習）再複製修改。",
+    app.append(h("div",{class:"notice"},"這裡還沒有公文。按「＋ 研習公文」會帶入研習用的格式，或用「📥 匯入檔案」匯入；也可以先帶入上傳的兩份範例（節慶融入研習、拼豆研習）再複製修改。",
       h("div",{style:"margin-top:10px"},h("button",{class:"btn",onclick:e=>odSeed(e.currentTarget)},"📥 帶入兩份範例"))));
     return;
   }
@@ -11186,6 +11187,27 @@ const OD_SAMPLES = [
         {time:"16:10-16:30",content:"問題討論（20分鐘）\n• 拼豆融入主題課程與學習區分享\n• 教學經驗交流\n• Q&A",speaker:"許勝雄",unit:"神悅文創有限公司 負責人"}],
       speakers:[{name:"許勝雄",bg:"學歷：國立臺灣科技大學 資訊管理系畢業\n經歷：\n 行道會南港榮耀堂 周末才藝班老師\n 板橋晨暘幼兒園 特約才藝老師\n 新北市龍埔國小 輔導室高關懷班拼豆課程\n 新北市龍埔國小 課後社團《立體拼豆超好玩》\n 桃園市中平國小 課後社團《立體拼豆超好玩》\n 桃園市慈文國小 課後社團《立體拼豆超好玩》\n 神悅文創 拼豆師資培訓班講師\n相關著作\n《立體拼豆超好玩》ISBN：9789869893343\n《立體拼豆就醬玩》ISBN：978986061174\n現職：新生醫護管理專科學校幼兒保育科講師(退休)\n專長：立體拼豆作品設計\n拼豆教材研發\n拼豆教師培訓\n拼豆課程設計\n幼兒、國小及特殊教育拼豆教學"}] } }
 ];
+/* 匯入檔（JSON）：一份公文物件、公文陣列，或 { officialDocs:[…] }；發文字號相同的會覆蓋 */
+function odImport(){
+  const inp = h("input",{type:"file",accept:".json,application/json",style:"display:none"});
+  inp.addEventListener("change", async ()=>{
+    const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+    let j; try{ j = JSON.parse(await f.text()); }catch(e){ alert("這個檔案不是正確的公文匯入檔（JSON 格式錯誤）。"); return; }
+    const list = (Array.isArray(j) ? j : Array.isArray(j.officialDocs) ? j.officialDocs : (j && (j.subject||j.plan) ? [j] : [])).filter(x=>x && typeof x==="object" && (x.subject||x.plan));
+    if (!list.length){ alert("檔案裡沒有公文資料。"); return; }
+    const O = S.od, dupOf = x => str(x.docNo).trim() ? O.list.find(y=>str(y.docNo)===str(x.docNo)) : null;
+    if (!confirm(`要匯入 ${list.length} 份公文嗎？\n`+list.map(x=>`・${odTitle(odNorm(x))}${dupOf(x)?"（發文字號相同，會覆蓋）":""}`).join("\n"))) return;
+    let ok=0; const bad=[];
+    for (const x of list){
+      try{ const body = JSON.parse(JSON.stringify(odNorm(x))); delete body.id; body.updatedAt=Date.now(); body.updatedBy=(S.d.currentUser||{}).email||""; body.importedFrom=f.name;
+        const old = dupOf(x); const ref = old ? S.db.doc(OD_COL+"/"+old.id) : S.db.collection(OD_COL).doc(); await ref.set(body);
+        O.list = O.list.filter(y=>y.id!==ref.id).concat([{id:ref.id,...body}]); ok++;
+      }catch(e){ bad.push(`${odTitle(odNorm(x))}（${errText(e)}）`); }
+    }
+    render(); alert(`已匯入 ${ok} 份。`+(bad.length?"\n\n失敗：\n"+bad.join("\n"):""));
+  });
+  document.body.append(inp); inp.click();
+}
 async function odSeed(btn){
   if (btn) btn.disabled = true;
   try{ for (const x of OD_SAMPLES){ const body = JSON.parse(JSON.stringify(odNorm(x))); body.updatedAt = Date.now(); body.updatedBy = (S.d.currentUser||{}).email||""; body.importedFrom = "範例";
