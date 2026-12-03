@@ -2028,7 +2028,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L145</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L146</footer>
     </div>
   </template>
 
@@ -4772,7 +4772,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L145</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L146</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6750,6 +6750,10 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .mt-search input{border:0;flex:1;font-size:16px;background:transparent;outline:none;box-shadow:none}
 #kb .mt-snip{margin-top:6px;font-size:13px;color:#4a4232;background:#fffbea;border-left:3px solid #e0b84a;padding:4px 8px;border-radius:4px;line-height:1.6}
 #kb .mt-snip mark{background:#ffe066;padding:0 1px;border-radius:2px}
+#kb .mt-findbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;background:#fffbea;border:2px solid #e0b84a;border-radius:12px;padding:6px 12px;font-size:15px}
+#kb .mt-findbar .sp{flex:1}
+#kb .mt-view mark.mt-hit{background:#ffe066;color:inherit;padding:0 1px;border-radius:2px}
+#kb .mt-view mark.mt-hit.on{background:#ff9f1c;outline:2px solid #e07a00}
 #kb .mt-item.mt-isfixed{border:2px solid #e0b84a;background:#fffaf0}
 #kb .mt-fix{font-size:12px;font-weight:700;color:#8a6a00;background:#fff1c2;border-radius:999px;padding:1px 8px;margin-left:6px}
 #kb .mt-fixt{padding:7px 10px;background:#f6f1e4;border-radius:8px;font-weight:700}
@@ -9865,11 +9869,11 @@ async function mtFileDel(f){
   catch(e){ alert("刪除失敗："+(e.message||e)); }
 }
 function mtFilesSection(){
-  const M = S.mt, fl = (M.files||[]).filter(f=>f.done!==false && (M.type==="all" || f.type===M.type)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const M = S.mt, kws = mtKws(M.q), fl = (M.files||[]).filter(f=>f.done!==false && (M.type==="all" || f.type===M.type)).filter(f=>{ const t=[f.name,f.type,f.byName].map(str).join(" ").toLowerCase(); return kws.every(k=>t.includes(k)); }).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const uid = (S.d.currentUser||{}).uid;
   return h("section",{class:"as-form mt-form",style:"margin-top:14px"},
     h("div",{style:"display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between"},
-      h("div",{class:"mt-sh",style:"margin:0"},"📎 上傳的 PDF 檔" + (M.type!=="all" ? "（"+M.type+"）" : "")),
+      h("div",{class:"mt-sh",style:"margin:0"},"📎 上傳的 PDF 檔" + (M.type!=="all" ? "（"+M.type+"）" : "") + (kws.length ? "　🔍 找到 "+fl.length+" 個" : "")),
       h("button",{class:"btn primary",onclick:()=>mtFileUpload()},"⬆️ 上傳 PDF 檔")),
     h("p",{class:"note",style:"font-size:13px;margin:4px 0 8px"}, "已經做好的會議紀錄 PDF 可以直接上傳保存（單檔 15MB 以內）。" + (M.type==="all" ? "先點上面的會議類別再上傳，檔案就會歸到那一類。" : "")),
     fl.length ? h("div",{class:"list"}, fl.map(f=>h("div",{class:"card row",style:"cursor:default"},
@@ -9879,7 +9883,7 @@ function mtFilesSection(){
       h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
         h("button",{class:"btn",onclick:()=>mtFileOpen(f,false)},"檢視"),
         h("button",{class:"btn",onclick:()=>mtFileOpen(f,true)},"⬇️ 下載"),
-        (mtCan() || f.uid===uid) ? h("button",{class:"btn danger",onclick:()=>mtFileDel(f)},"刪除") : null)))) : h("div",{class:"notice"},"還沒有上傳的 PDF 檔。"));
+        (mtCan() || f.uid===uid) ? h("button",{class:"btn danger",onclick:()=>mtFileDel(f)},"刪除") : null)))) : h("div",{class:"notice"}, kws.length ? "沒有檔名符合關鍵字的 PDF 檔（PDF 只搜尋檔名）。" : "還沒有上傳的 PDF 檔。"));
 }
 function mtLoad(id){ if (MTC[id]) return Promise.resolve(MTC[id]); if (!MTQ[id]) MTQ[id] = S.db.collection(MT_PH).doc(id).get().then(x=>{ const d=x.exists?x.data():null; if (d&&d.data) MTC[id]=d.data; return MTC[id]||null; }).catch(()=>null); return MTQ[id]; }
 function mtImg(id, attrs){ const im = h("img", Object.assign({src:MTC[id]||PH_IMG,alt:""}, attrs||{})); if (!MTC[id]) mtLoad(id).then(u=>{ if (u) im.src=u; }); return im; }
@@ -9910,6 +9914,25 @@ function mtNorm(m){
   o.photos = (Array.isArray(o.photos)?o.photos:[]).filter(p=>p&&p.id).map(p=>({id:str(p.id), cap:str(p.cap)}));
   return o;
 }
+/* 會議紀錄關鍵字搜尋：可輸入多個字詞（空白隔開），每個字詞都要出現才算符合 */
+const mtKws = q => { const k = str(q).trim().toLowerCase(); return k ? [...new Set(k.split(/\s+/).filter(Boolean))] : []; };
+const mtTblTxt = t => t ? [t.cap, ...(t.rows||[]).flat(), t.after].map(str).join("\n") : "";
+function mtText(m){ const n=mtNorm(m); return [mtTitle(n), n.type, mtRocDate(n.date), n.date, n.place, n.chair, n.recorder, n.attendees, n.chairReport, n.motions, n.adjourn, n.photoTitle,
+  ...n.reports.flatMap(r=>[r.title,r.body,mtTblTxt(r.table)]), ...n.issues.flatMap(r=>[r.title,r.content,mtTblTxt(r.table),r.resolution,...r.classes.flatMap(c=>c.items.length?[c.cls,...c.items.flatMap(it=>[it.q,it.by,it.a])]:[]),...r.photos.map(p=>p.cap),...r.resPhotos.map(p=>p.cap)]),
+  ...n.reports.flatMap(r=>r.photos.map(p=>p.cap)), ...n.photos.map(p=>p.cap)].map(str).join("\n"); }
+/* 在畫面上把關鍵字標成黃色（只改文字節點，不動版面） */
+function mtMark(root, kws){
+  if (!root || !kws.length) return [];
+  const re = new RegExp(kws.slice().sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"), "gi"), nodes = [];
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !(n.parentNode && /^(SCRIPT|STYLE|MARK)$/.test(n.parentNode.nodeName)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+  while (w.nextNode()) nodes.push(w.currentNode);
+  const marks = [];
+  nodes.forEach(n=>{ const t = n.nodeValue; re.lastIndex = 0; if (!re.test(t)) return; re.lastIndex = 0;
+    const f = document.createDocumentFragment(); let last = 0, x;
+    while ((x = re.exec(t))){ if (!x[0]) { re.lastIndex++; continue; } f.append(t.slice(last, x.index)); const mk = document.createElement("mark"); mk.className = "mt-hit"; mk.textContent = x[0]; f.append(mk); marks.push(mk); last = x.index + x[0].length; }
+    f.append(t.slice(last)); n.parentNode.replaceChild(f, n); });
+  return marks;
+}
 function renderMeeting(app){
   const M = S.mt;
   if (!mtSee()){ app.append(h("div",{class:"notice"},"這個頁面只限指定帳號使用。")); return; }
@@ -9920,8 +9943,7 @@ function renderMeeting(app){
   if (M.view) return renderMeetingView(app);
   const can = mtCan(), isN = M.type==="notice";
   { const seen = new Set(); M.list = M.list.filter(x=>{ if (seen.has(x.id)) return false; seen.add(x.id); return true; }); }
-  const kw = str(M.q).trim().toLowerCase(), kws = kw ? kw.split(/\s+/).filter(Boolean) : [];
-  const textOf = m => { const n=mtNorm(m); return [mtTitle(n), n.type, mtRocDate(n.date), n.date, n.place, n.chair, n.recorder, n.attendees, ...n.reports.flatMap(r=>[r.title,r.body]), ...n.issues.flatMap(r=>[r.title,r.content,r.resolution,...r.classes.flatMap(c=>c.items.length?[c.cls,...c.items.flatMap(it=>[it.q,it.by,it.a])]:[]),...r.photos.map(p=>p.cap),...r.resPhotos.map(p=>p.cap)]), ...n.reports.flatMap(r=>r.photos.map(p=>p.cap)), ...n.photos.map(p=>p.cap)].join("\n"); };
+  const kws = mtKws(M.q), textOf = mtText;
   const list = M.list.filter(x=>M.type==="all"||x.type===M.type).filter(x=>{ if (!kws.length) return true; const t=textOf(x).toLowerCase(); return kws.every(k=>t.includes(k)); });
   const semK = x => `${String(+x.year||0).padStart(4,"0")}-${x.sem==="二"?2:1}-${String(+x.no||0).padStart(3,"0")}`;
   const dK = x => str(x.date) || "";
@@ -10437,6 +10459,15 @@ function renderMeetingView(app){
   const box = h("div",{class:"mt-view"});
   box.innerHTML = mtBodyHtml(m, false);
   box.querySelectorAll("img[data-mtph]").forEach(im=>{ const id=im.getAttribute("data-mtph"); mtLoad(id).then(u=>{ if (u) im.src=u; }); });
+  const kws = mtKws(M.q), marks = mtMark(box, kws);
+  if (kws.length){ let cur = -1; const cnt = h("span",null,"");
+    const go = d => { if (!marks.length) return; if (cur>=0) marks[cur].classList.remove("on"); cur = (cur + d + marks.length) % marks.length; marks[cur].classList.add("on"); marks[cur].scrollIntoView({block:"center",behavior:"smooth"}); cnt.textContent = `「${kws.join(" ")}」第 ${cur+1} / ${marks.length} 處`; };
+    cnt.textContent = marks.length ? `「${kws.join(" ")}」共 ${marks.length} 處` : `這份紀錄的內文沒有找到「${kws.join(" ")}」`;
+    app.append(h("div",{class:"mt-findbar"}, h("span",null,"🔍"), cnt, h("span",{class:"sp"}),
+      marks.length ? h("button",{class:"btn sm",onclick:()=>go(-1)},"▲ 上一個") : null,
+      marks.length ? h("button",{class:"btn sm",onclick:()=>go(1)},"▼ 下一個") : null,
+      h("button",{class:"btn sm",onclick:()=>{ M.q=""; render(); }},"取消標示")));
+    if (marks.length) setTimeout(()=>go(1), 60); }
   app.append(box);
 }
 function mtBodyHtml(m, withImgs, forPdf){
