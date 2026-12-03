@@ -24,7 +24,7 @@
     window.__viewAllMode = 'off';
     // 檢視模式下仍可寫入：登入紀錄、個人設定、自己的老師資料，以及原本就有權限的特教業務
     const OK_ALL = /^(loginLogs|users|teacherDir|weeklyPrefs|obsPrefs|spedDocs|spedFiles|spedAideDocs)\/|^config\/spedAides$/;
-    const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|meetingNotices|workPlans|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
+    const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|meetingNotices|workPlans|officialDocs|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
     let lastToast = 0;
     function say() {
       const now = Date.now(); if (now - lastToast < 4000) return; lastToast = now;
@@ -482,6 +482,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='workplan' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             📑 工作計畫
+          </button><button style="outline:2px dashed #8e4fb8;outline-offset:-2px;" x-show="currentUser && isOwner && !isViewAll" @click="view='official'"
+            class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
+            :class="view==='official' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
+            📨 公文
           </button><span class="nav-lab" x-show="kpiSee(currentUser, isOwner) && !restrictedPW" style="align-self:center;font-size:12px;font-weight:700;color:#f5e0a8;padding:0 4px;margin-left:10px">📌 績效考評建議</span><button style="outline:2px dashed #d9a93a;outline-offset:-2px;" x-show="kpiSee(currentUser, isOwner) && !restrictedPW" @click="view='case'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='case' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
@@ -658,6 +662,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📑</span></div>
             <h3 class="font-heading font-black text-base mt-3">🔒 工作計畫</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">每年的工作計畫、工作執行成效、檢核、工作報告（僅限本人使用）</p>
+          </button>
+          <button type="button" x-show="currentUser && isOwner && !isViewAll" @click="view='official'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📨</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🔒 公文</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">函與研習實施計畫，預覽列印、下載 Word（僅限本人使用）</p>
           </button>
             </div>
           </div>
@@ -1065,7 +1074,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         </section>
 
         <!-- ============ 社區踏查／出汗性大肌肉／活動計畫 ============ -->
-        <section x-show="['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view) && currentUser && (!restrictedPW || view==='actplan' || view==='students' || view==='calendar') && (view!=='actplan' || isAdmin || isEditor || restrictedPW)" x-effect="if(['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','students','case','review','indstat'].includes(view)&&currentUser&&(!restrictedPW||view==='actplan'||view==='students'||view==='calendar')&&window.KbUI) KbUI.sync($data, view, isAdmin, isEditor)" class="space-y-4">
+        <section x-show="['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','official','students','case','review','indstat'].includes(view) && currentUser && (!restrictedPW || view==='actplan' || view==='students' || view==='calendar') && (view!=='actplan' || isAdmin || isEditor || restrictedPW)" x-effect="if(['walk','motor','actplan','schedule','calendar','patrol','assess','meeting','workplan','official','students','case','review','indstat'].includes(view)&&currentUser&&(!restrictedPW||view==='actplan'||view==='students'||view==='calendar')&&window.KbUI) KbUI.sync($data, view, isAdmin, isEditor)" class="space-y-4">
           <div id="kb" class="paper-card rounded-3xl p-6 shadow-card"><div id="kb-app"></div><div id="kb-layer"></div><div id="kb-toast" class="toast"></div></div>
         </section>
 
@@ -2019,7 +2028,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L144</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L145</footer>
     </div>
   </template>
 
@@ -4763,7 +4772,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L144</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L145</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6761,6 +6770,8 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .as-tab.wp-k4{--tc:#7a3e9d;--tb:#f4ebfa}
 #kb .wp-grp{margin:14px 0 6px;padding:6px 10px;border-left:5px solid var(--accent);background:#f7f1e3;font-weight:700;border-radius:6px}
 #kb .wp-row{border:1px solid #e3dccb;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.od-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:10px;font-size:12px;background:#e3f1e3;color:#2e6b2e;vertical-align:middle}.od-tag.od-draft{background:#fdf0d5;color:#8a6116}
+.od-frame{width:100%;min-height:600px;border:1px solid var(--line);border-radius:12px;background:#e9e6df}
 #kb .wp-rh{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#kb .wp-rh .sp{flex:1}
 #kb .wp-g3{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}
 @media (max-width:760px){#kb .wp-g3{grid-template-columns:1fr}}
@@ -7055,6 +7066,7 @@ function render(){
   if (S.view==="assess") return renderAssess(app);
   if (S.view==="meeting") return renderMeeting(app);
   if (S.view==="workplan") return renderWorkplan(app);
+  if (S.view==="official") return renderOfficial(app);
   if (S.view==="students") return renderStudents(app);
   if (S.view==="case") return renderCase(app);
   if (S.view==="review") return renderReview(app);
@@ -8075,7 +8087,7 @@ function copyDoc(col, cur, field, label, select){
       h("label",{class:"fl"},"新的名稱",name), err),
     h("div",{class:"mf"},h("button",{class:"btn",onclick:closeModal},"取消"),go)), true);
 }
-const isPage = v => isKind(v) || v==="activities" || v==="schedule" || v==="calendar" || v==="patrol" || v==="assess" || v==="meeting" || v==="workplan" || v==="students" || v==="case" || v==="review" || v==="indstat";
+const isPage = v => isKind(v) || v==="activities" || v==="schedule" || v==="calendar" || v==="patrol" || v==="assess" || v==="meeting" || v==="workplan" || v==="official" || v==="students" || v==="case" || v==="review" || v==="indstat";
 
 function renderSchedule(app){
   const sc = S.sch;
@@ -10832,6 +10844,355 @@ function wpImport(){
   });
   document.body.append(inp); inp.click();
 }
+/* ---------- 公文（函＋研習實施計畫；本人專用，其他人包含其他管理員、全系統檢視帳號都看不到） ---------- */
+const OD_COL = "officialDocs";
+const odCan = () => !!(S.d && S.d.currentUser && S.d.isOwner && !S.d.isViewAll);
+const OD_NUM = "一二三四五六七八九十";
+const odCn = n => n<=10 ? OD_NUM[n-1] : n<20 ? "十"+OD_NUM[n-11] : OD_NUM[Math.floor(n/10)-1]+"十"+(n%10?OD_NUM[n%10-1]:"");
+const OD_SPEED = ["普通件","速件","最速件",""];
+const odNumOf = t => { const a = [...t].map(c=>c==="十"?10:OD_NUM.indexOf(c)+1); if (a.length===1) return a[0]; if (a[0]===10) return 10+(a[1]||0); return a[0]*10+(a[2]||0); };
+const OD_CATS = [["基本訓練","基本救命術訓練"],["安全教育","安全教育、兒童健康與照護"],["教保專業","教保課程與幼兒學習、政策與法令、幼兒園園家互動、親師關係及提升專業知能"]];
+const OD_WEEK = "日一二三四五六";
+const odIso = () => { const t=new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; };
+const odYmd = s => { const m = str(s).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? { y:+m[1]-1911, m:m[2], d:m[3], w:OD_WEEK[new Date(+m[1],+m[2]-1,+m[3]).getDay()] } : null; };
+const odDateTxt = s => { const x = odYmd(s); return x ? `中華民國${x.y}年${x.m}月${x.d}日` : ""; };
+const odAutoNo = (s, list, self) => { const x = odYmd(s); if (!x) return ""; const base = `${x.y}${x.m}${x.d}`; let n = 1;
+  const used = new Set((list||[]).filter(o=>o.id!==self).map(o=>str(o.docNo)));
+  while (used.has(`仁德字第${base}${String(n).padStart(2,"0")}號`)) n++; return `仁德字第${base}${String(n).padStart(2,"0")}號`; };
+const odRow = r => ({ time:str(r&&r.time), content:str(r&&r.content), speaker:str(r&&r.speaker), unit:str(r&&r.unit) });
+const odSpk = r => ({ name:str(r&&r.name), bg:str(r&&r.bg) });
+function odNorm(d0){
+  const d = Object.assign({ docType:"函", address:"桃園市八德區仁德路320號", handler:"游雅真", phone:"03-3681667", email:"rende8181@gmail.com",
+    recipient:"桃園市政府教育局", issueDate:odIso(), docNo:"", speed:"普通件", secret:"", attach:"", subject:"", explain:"",
+    original:"", copy:"", principal:"林佳靜", printPrincipal:false, plan:null, done:false }, JSON.parse(JSON.stringify(d0||{})));
+  const p = Object.assign({ on:false, head:"", title:"", body:"", cat:"教保專業", schedHead:"", schedTitle:"", schedDate:"", rows:[], speakers:[], handler:"", principalLabel:"園長：" }, d.plan||{});
+  p.rows = (Array.isArray(p.rows)?p.rows:[]).map(odRow); p.speakers = (Array.isArray(p.speakers)?p.speakers:[]).map(odSpk);
+  d.plan = p;
+  ["docType","address","handler","phone","email","recipient","issueDate","docNo","speed","secret","attach","subject","explain","original","copy","principal"].forEach(k=>d[k]=str(d[k]));
+  return d;
+}
+const odTitle = d => { const s = str(d.subject).replace(/\*\*/g,""); const m = s.match(/「([^」]+)」/); return (m ? m[1] : s).slice(0,60) || "（未填主旨）"; };
+
+function renderOfficial(app){
+  const O = S.od;
+  if (!odCan()){ app.append(h("div",{class:"notice"},"這個頁面只限本人使用。")); return; }
+  if (!O.got){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "公文載入中…")); return; }
+  if (O.edit) return renderOfficialEditor(app);
+  if (O.view) return renderOfficialView(app);
+  const q = str(O.q).trim();
+  const years = [...new Set(O.list.map(x=>{ const y=odYmd(x.issueDate); return y?String(y.y):""; }).filter(Boolean))].sort((a,b)=>b-a);
+  const list = O.list.filter(x=>O.year==="all" || (odYmd(x.issueDate)||{}).y==O.year)
+    .filter(x=>!q || [x.subject,x.docNo,x.recipient,x.explain].some(v=>str(v).includes(q)))
+    .sort((a,b)=>str(b.issueDate).localeCompare(str(a.issueDate)) || (b.updatedAt||0)-(a.updatedAt||0));
+  app.append(h("section",{class:"intro"},
+    h("h1",null,"公文"),
+    h("p",{class:"note"},"🔒 僅限本人使用，其他人（包含其他管理員）都看不到"),
+    h("p",{class:"note",style:"margin-top:4px"},"函（受文者、發文日期、字號、主旨、說明）＋研習實施計畫，可以預覽列印、下載 Word。"),
+    h("div",{class:"abs",style:"display:flex;gap:6px;flex-wrap:wrap"},
+      h("button",{class:"btn",onclick:()=>odNew(false)},"＋ 空白公文"),
+      h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文"))));
+  app.append(h("div",{class:"mt-sortbar"},
+    h("span",null,`共 ${list.length} 份`),
+    h("label",null,"年度：",h("select",{class:"in",onchange:e=>{ O.year=e.target.value; render(); }},
+      [h("option",{value:"all",selected:O.year==="all"},"全部"), ...years.map(y=>h("option",{value:y,selected:String(O.year)===y},y+" 年"))])),
+    h("input",{class:"in",placeholder:"搜尋主旨、字號…",value:O.q||"",style:"max-width:220px",onchange:e=>{ O.q=e.target.value; render(); }})));
+  if (!O.list.length){
+    app.append(h("div",{class:"notice"},"這裡還沒有公文。按「＋ 研習公文」會帶入研習用的格式；也可以先帶入上傳的兩份範例（節慶融入研習、拼豆研習）再複製修改。",
+      h("div",{style:"margin-top:10px"},h("button",{class:"btn",onclick:e=>odSeed(e.currentTarget)},"📥 帶入兩份範例"))));
+    return;
+  }
+  if (!list.length){ app.append(h("div",{class:"notice"},"沒有符合的公文。")); return; }
+  app.append(h("div",{class:"list"}, list.map(d0=>{ const d=odNorm(d0);
+    return h("div",{class:"card row",style:"cursor:default"},
+      h("span",{style:"flex:1;min-width:240px"},
+        h("b",null,odTitle(d)), d.done ? h("span",{class:"od-tag"},"已發文") : h("span",{class:"od-tag od-draft"},"草稿"),
+        h("div",{class:"note",style:"font-size:13px"}, [odDateTxt(d.issueDate), d.docNo, d.recipient ? "受文者："+d.recipient : ""].filter(Boolean).join("　"))),
+      h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        h("button",{class:"btn",onclick:()=>{ O.view=d0.id; render(); }},"檢視"),
+        h("button",{class:"btn",onclick:()=>odEdit(d0)},"編輯"),
+        h("button",{class:"btn",onclick:()=>printOfficial(d)},"🖨 列印"),
+        h("button",{class:"btn",onclick:()=>odCopy(d)},"複製"),
+        h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份公文？",`「${odTitle(d)}」刪除後無法復原。`,"刪除",async()=>{ await S.db.doc(OD_COL+"/"+d0.id).delete(); O.list=O.list.filter(x=>x.id!==d0.id); toast("已刪除"); render(); })},"刪除")));
+  })));
+}
+function odEdit(d0){ const O=S.od; O.draft=odNorm(d0); O.edit=d0.id; O.dirty=false; O.view=null; render(); }
+function odNew(training){
+  const O = S.od, last = O.list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  const d = odNorm(last ? { address:last.address, handler:last.handler, phone:last.phone, email:last.email, principal:last.principal, recipient:last.recipient } : {});
+  d.docNo = odAutoNo(d.issueDate, O.list);
+  if (training){
+    d.recipient = d.recipient || "桃園市政府教育局"; d.original = "桃園市政府教育局";
+    d.plan.on = true; d.plan.handler = d.handler;
+    d.plan.rows = [odRow({time:"13:20-13:30",content:"報到",speaker:"幼兒園行政人員"}), odRow({})];
+    d.plan.speakers = [odSpk({})];
+    O.helper = { open:true };
+  }
+  O.draft = d; O.edit = "__new"; O.dirty = false; O.view = null; render();
+}
+function odCopy(d){
+  const O = S.od, n = odNorm(JSON.parse(JSON.stringify(d)));
+  delete n.id; delete n.updatedAt; delete n.updatedBy; delete n.importedFrom; n.done = false; n.issueDate = odIso(); n.docNo = odAutoNo(n.issueDate, O.list);
+  O.draft = n; O.edit = "__new"; O.dirty = true; O.view = null; render(); toast("已複製，發文日期和字號已改成今天，記得檢查後儲存");
+}
+async function odSave(btn, auto){
+  const O = S.od, d = O.draft; if (!d) return true;
+  if (!auto){ clearTimeout(O._at); O._timerOn=false; }
+  const body = JSON.parse(JSON.stringify(odNorm(d))); delete body.id;
+  body.updatedAt = Date.now(); body.updatedBy = (S.d.currentUser||{}).email||"";
+  if (auto){
+    if (O.edit==="__new" && !str(d.subject).trim()) return "填寫主旨後就會自動儲存";
+    const ref = O.edit==="__new" ? S.db.collection(OD_COL).doc() : S.db.doc(OD_COL+"/"+O.edit); O.edit = ref.id; await ref.set(body);
+    O.list = O.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); return true;
+  }
+  if (btn) btn.disabled = true;
+  try{ const ref = O.edit==="__new" ? S.db.collection(OD_COL).doc() : S.db.doc(OD_COL+"/"+O.edit); await ref.set(body);
+    O.list = O.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); O.edit=null; O.draft=null; O.dirty=false; toast("已儲存"); render();
+  }catch(e){ if (btn) btn.disabled=false; alert("儲存失敗："+errText(e)); }
+}
+/* 研習小幫手：填研習名稱、日期等，一鍵產生主旨、說明與實施計畫 */
+function odApplyHelper(d, H){
+  const nm = str(H.name).trim(); if (!nm){ alert("請先填研習名稱"); return false; }
+  const dt = odYmd(H.date), ay = str(H.year).trim() || (dt ? String(dt.y - (+dt.m < 8 ? 1 : 0)) : "");
+  const tm = str(H.time).trim(), hr = str(H.hours).trim(), loc = str(H.place).trim() || "仁德非營利幼兒園二樓活動室", ppl = str(H.people).trim();
+  const dShort = dt ? `${dt.y}.${dt.m}.${dt.d}` : "";
+  const tPart = tm ? (/^\d/.test(tm) ? (+tm.slice(0,2) >= 12 ? "下午" : "上午") + tm : tm) : "";
+  d.subject = `檢送本園辦理${ay}學年度自行辦理「教保研習—**${nm}**」研習計畫一份，請鑒核。`;
+  d.explain = ["依據幼兒園教保專業知能研習實施辦法辦理。",
+    `研習日期：${dShort}${tPart?" "+tPart:""}${hr?"共"+hr+"小時":""}。`,
+    `辦理地點：${loc}。`,
+    `參與人數：${ppl || "仁德12位教保人員"}。`,
+    `檢附教保研習${nm}研習實施計畫乙份。`].join("\n");
+  d.attach = d.attach || "研習實施計畫";
+  const p = d.plan; p.on = true;
+  p.head = `桃園市${ay}學年度專業教保研習(自辦研習)`;
+  p.title = `「教保研習-${nm}」實施計畫`;
+  p.schedHead = `桃園市${ay}學年度教保自辦研習`;
+  p.schedTitle = `「研習主題：${nm}」`;
+  p.schedDate = dt ? `${dt.y}年${+dt.m}月${+dt.d}日` : "";
+  p.handler = p.handler || d.handler;
+  const goal = str(H.goal).trim() || `為提升教保服務人員課程設計與教學專業知能，透過「${nm}」研習，落實幼兒園教保活動課程大綱精神，提升教學品質與教師專業成長。`;
+  p.body = ["一、依據:", "(一) 幼兒教育及照顧法；幼兒園教保專業知能研習實施辦法。", "二、目的:", goal,
+    "三、承辦單位：桃園市仁德非營利幼兒園", "四、桃園市仁德非營利幼兒園", "　 （" + (d.address || "桃園市八德區仁德路320號") + "）",
+    "五、參加對象：校內研習(本園之園長、教保服務人員)。",
+    `六、辦理日期：${dt ? `${dt.y} 年 ${dt.m} 月 ${dt.d}日(星期${dt.w})` : ""}${tPart?" "+tPart.replace("-","~"):""}`,
+    `七、研習時數：全程參與者核予 ${hr||"　"} 小時教保研習時數。`].join("\n");
+  return true;
+}
+function renderOfficialEditor(app){
+  const O = S.od, d = O.draft, p = d.plan, mark = () => { O.dirty = true; };
+  const back = async () => { if (!(await edLeave(O))) return; O.edit=null; O.draft=null; O.dirty=false; render(); };
+  const inp = (o, f, l, ph, extra) => h("label",{class:"fl"},l,h("input",Object.assign({class:"in",value:o[f]||"",placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }}, extra||{})));
+  const ta = (o, f, l, rows, ph) => h("label",{class:"fl"},l,h("textarea",{class:"in",rows:String(rows||2),placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }},o[f]||""));
+  const tb = () => h("div",{class:"toolbar"}, h("button",{class:"btn",onclick:back},"← 返回清單"), h("span",{class:"sp"}),
+    h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"),
+    h("button",{class:"btn",onclick:()=>printOfficial(d)},"🖨 預覽列印"),
+    h("button",{class:"btn primary",onclick:e=>odSave(e.currentTarget)},"💾 儲存"));
+  app.append(tb());
+
+  /* 研習小幫手 */
+  const H = O.helper = O.helper || { open:false };
+  const hs = h("section",{class:"as-form mt-form od-help"},
+    h("div",{class:"mt-sh",style:"cursor:pointer",onclick:()=>{ H.open=!H.open; render(); }}, (H.open?"▾ ":"▸ ")+"研習小幫手（填好按「產生」，自動寫好主旨、說明與實施計畫）"));
+  if (H.open){
+    const hi = (f, l, ph, t) => h("label",{class:"fl"},l,h("input",{class:"in",type:t||"text",value:H[f]||"",placeholder:ph||"",oninput:e=>{ H[f]=e.target.value; }}));
+    hs.append(h("div",{class:"f4"},
+      hi("name","研習名稱","例：拼豆融入幼兒園主題課程與學習區應用"), hi("date","研習日期","", "date"),
+      hi("time","時間","例：13:30-16:30"), hi("hours","時數","例：3"),
+      hi("place","辦理地點","仁德非營利幼兒園二樓活動室"), hi("people","參與人數","例：仁德12位教保人員"), hi("year","學年度（空白自動）","例：115")),
+      h("label",{class:"fl"},"研習目的（可空白）",h("textarea",{class:"in",rows:"2",oninput:e=>{ H.goal=e.target.value; }},H.goal||"")),
+      h("div",{style:"margin-top:8px"},h("button",{class:"btn primary",onclick:()=>{
+        if ((str(d.subject).trim() || str(p.body).trim()) && !confirm("會覆蓋目前的主旨、說明和實施計畫內文，確定要產生嗎？")) return;
+        if (odApplyHelper(d, H)){ H.open=false; mark(); render(); toast("已產生，請檢查內容"); } }},"✨ 產生")));
+  }
+  app.append(hs);
+
+  /* 函 */
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"函　發文機關資訊"),
+    h("div",{class:"f4"}, inp(d,"address","地址"), inp(d,"handler","承辦人"), inp(d,"phone","電話"), inp(d,"email","電子信箱（空白不印）"))));
+  const noIn = h("input",{class:"in",value:d.docNo,oninput:e=>{ d.docNo=e.target.value; mark(); }});
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"函　內容"),
+    h("div",{class:"f4"},
+      inp(d,"recipient","受文者"),
+      h("label",{class:"fl"},"發文日期",h("input",{class:"in",type:"date",value:d.issueDate,onchange:e=>{ const old=odAutoNo(d.issueDate,S.od.list,O.edit); d.issueDate=e.target.value; if (!d.docNo || d.docNo===old){ d.docNo=odAutoNo(d.issueDate,S.od.list,O.edit); noIn.value=d.docNo; } mark(); }})),
+      h("label",{class:"fl"},"發文字號",h("div",{style:"display:flex;gap:4px"},noIn,h("button",{class:"btn sm",title:"依發文日期自動編號",onclick:()=>{ d.docNo=odAutoNo(d.issueDate,S.od.list,O.edit); noIn.value=d.docNo; mark(); }},"自動"))),
+      h("label",{class:"fl"},"速別",h("select",{class:"in",onchange:e=>{ d.speed=e.target.value; mark(); }}, OD_SPEED.map(v=>h("option",{value:v,selected:d.speed===v},v||"（不印）"))))),
+    h("div",{class:"f4",style:"margin-top:8px"}, inp(d,"secret","密等及解密條件或保密期限"), inp(d,"attach","附件")),
+    h("div",{style:"margin-top:8px"}, ta(d,"subject","主旨（要加粗的字用 **兩個星號** 包起來）",3,"例：檢送本園辦理115學年度自行辦理「教保研習—**拼豆融入幼兒園主題課程與學習區應用**」研習計畫一份，請鑒核。")),
+    ta(d,"explain","說明（一行一點，會自動加上一、二、三…；以「(一)」或空白開頭的行不編號）",7),
+    h("div",{class:"f4",style:"margin-top:8px"}, inp(d,"original","正本（空白不印）"), inp(d,"copy","副本"), inp(d,"principal","園長姓名"),
+      h("label",{class:"fl"},"簽章處",h("label",{class:"wp-ck"+(d.printPrincipal?" on":"")},h("input",{type:"checkbox",checked:d.printPrincipal?true:null,onchange:e=>{ d.printPrincipal=e.target.checked; mark(); render(); }}),"印出「園長 姓名」（不勾留白蓋章）"))),
+    h("div",{style:"margin-top:8px"},h("label",{class:"wp-ck"+(d.done?" on":"")},h("input",{type:"checkbox",checked:d.done?true:null,onchange:e=>{ d.done=e.target.checked; mark(); render(); }}),"已發文"))));
+
+  /* 實施計畫 */
+  const ps = h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"附件：實施計畫"),
+    h("label",{class:"wp-ck"+(p.on?" on":"")},h("input",{type:"checkbox",checked:p.on?true:null,onchange:e=>{ p.on=e.target.checked; mark(); render(); }}),"附上實施計畫（另起一頁）"));
+  if (p.on){
+    ps.append(h("div",{class:"f4",style:"margin-top:8px"}, inp(p,"head","計畫上標","例：桃園市115學年度專業教保研習(自辦研習)"), inp(p,"title","計畫名稱","例：「教保研習-○○」實施計畫"), inp(p,"handler","承辦人（計畫最後）"), inp(p,"principalLabel","園長欄位文字")),
+      ta(p,"body","計畫內文（一、依據… 照原樣列印）",12),
+      h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"研習課程表（沒有課程時不印）"),
+      h("div",{class:"f4"}, inp(p,"schedHead","課程表上標","例：桃園市115學年度教保自辦研習"), inp(p,"schedTitle","研習主題","例：「研習主題：○○」"), inp(p,"schedDate","研習日期","例：116年1月25日"),
+        h("label",{class:"fl"},"研習類別",h("select",{class:"in",onchange:e=>{ p.cat=e.target.value; mark(); }}, OD_CATS.map(([k])=>h("option",{value:k,selected:p.cat===k},k))))));
+    const rt = h("div",{class:"od-rows"});
+    p.rows.forEach((r,i)=>{
+      const mv = k => { const j=i+k; if (j<0||j>=p.rows.length) return; const t=p.rows[i]; p.rows[i]=p.rows[j]; p.rows[j]=t; mark(); render(); };
+      rt.append(h("div",{class:"wp-row"},
+        h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
+          h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
+          h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
+        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
+        ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
+    });
+    ps.append(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
+      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
+    ps.append(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
+    p.speakers.forEach((s,i)=>ps.append(h("div",{class:"wp-row"},
+      h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
+      inp(s,"name","講座／助講姓名"), ta(s,"bg","學經歷或背景（照原樣列印）",6,"學歷：…\n經歷：…\n現職：…\n專長：…"))));
+    ps.append(h("button",{class:"btn",onclick:()=>{ p.speakers.push(odSpk({ name:(p.rows.find(r=>r.speaker&&r.speaker!=="幼兒園行政人員")||{}).speaker||"" })); mark(); render(); }},"＋ 新增講座"));
+  }
+  app.append(ps);
+  app.append(tb());
+}
+function renderOfficialView(app){
+  const O = S.od, d0 = O.list.find(x=>x.id===O.view); if (!d0){ O.view=null; return renderOfficial(app); }
+  const d = odNorm(d0);
+  app.append(h("div",{class:"toolbar"}, h("button",{class:"btn",onclick:()=>{ O.view=null; render(); }},"← 返回清單"), h("span",{class:"sp"}),
+    h("button",{class:"btn",onclick:()=>odEdit(d0)},"編輯"), h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"), h("button",{class:"btn primary",onclick:()=>printOfficial(d)},"🖨 列印")));
+  const fr = h("iframe",{class:"od-frame",title:"公文預覽",style:"width:100%;min-height:600px;border:1px solid #e3dccb;border-radius:12px"}); fr.srcdoc = odDocHtml(d, false); app.append(fr);
+  fr.addEventListener("load", ()=>{ try{ fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 20) + "px"; }catch(_){} });
+}
+/* 主旨：**粗體** */
+const odRich = s => esc(str(s)).replace(/\*\*([\s\S]+?)\*\*/g,"<b>$1</b>");
+function odExplainHtml(t){
+  let n = 0;
+  return str(t).split("\n").filter(x=>x.trim()).map(line=>{
+    const m = line.match(/^\s*([一二三四五六七八九十]+)、/);
+    if (m){ n = odNumOf(m[1]); return `<div class="li"><span class="mk">${esc(m[1])}、</span><span>${odRich(line.slice(m[0].length))}</span></div>`; }
+    if (/^[\s　(（]/.test(line)) return `<div class="li sub"><span>${odRich(line.replace(/^[ \t]+/,""))}</span></div>`;
+    n++; return `<div class="li"><span class="mk">${odCn(n)}、</span><span>${odRich(line)}</span></div>`;
+  }).join("");
+}
+function odPlanHtml(d){
+  const p = d.plan; if (!p.on) return "";
+  const T = s => esc(str(s));
+  const tops = (str(p.body).match(/^\s*[一二三四五六七八九十]+、/gm)||[]).length;
+  let k = tops;
+  const rows = p.rows.filter(r=>r.time||r.content||r.speaker||r.unit), spk = p.speakers.filter(s=>s.name||s.bg);
+  const span = (key, i) => { const v=rows[i][key]; if (!v) return 1; if (i>0 && rows[i-1][key]===v) return 0; let n=1; while (i+n<rows.length && rows[i+n][key]===v) n++; return n; };
+  let sched = "";
+  if (rows.length){
+    k++;
+    const cell = (key, i) => { const n = span(key,i); return n===0 ? "" : `<td class="c"${n>1?` rowspan="${n}"`:""}>${T(rows[i][key])}</td>`; };
+    sched = `<div class="pb-avoid"><div class="sh"><span class="no">${odCn(k)}、</span><div class="sht"><div>${T(p.schedHead)}</div><div class="st">${T(p.schedTitle)}</div></div></div>
+<div class="sdate">${p.schedDate?"研習日期："+T(p.schedDate):""}</div></div>
+<table class="sch"><colgroup><col style="width:21%"><col><col style="width:15%"><col style="width:18%"></colgroup>
+<tr><td class="c b">研習主題<br>(請勾選研習類別)</td><td colspan="3" class="cats">${OD_CATS.map(([c,t])=>`<div>${p.cat===c?"■":"□"}【${c}】${t}</div>`).join("")}</td></tr>
+<tr><th>時間</th><th>課程內容</th><th>講座姓名</th><th>講座<br>現職服務單位</th></tr>
+${rows.map((r,i)=>`<tr><td class="c">${T(r.time)}</td><td class="${r.content.includes("\n")?"":"c"}">${T(r.content)}</td>${cell("speaker",i)}${cell("unit",i)}</tr>`).join("")}</table>`;
+  }
+  let bg = "";
+  if (spk.length){
+    k++;
+    bg = `<div class="sh2">${odCn(k)}、　講座與授課內容相關之學經歷或背景：</div>
+<table class="sch"><colgroup><col style="width:21%"><col></colgroup><tr><th>講座/助講姓名</th><th>與授課內容相關之學經歷或背景</th></tr>
+${spk.map(s=>`<tr><td class="c b big">${T(s.name)}</td><td class="bgc">${T(s.bg)}</td></tr>`).join("")}</table>`;
+  }
+  return `<div class="pg plan">
+<div class="ph">${T(p.head)}</div><div class="pt">${T(p.title)}</div>
+<div class="pbody">${T(p.body)}</div>
+${sched}${bg}
+<div class="pf"><span>${p.handler?"承辦人:"+T(p.handler):""}</span><span>${T(p.principalLabel)}${d.printPrincipal&&d.principal?`<span class="stamp">園長 ${T(d.principal)}</span>`:""}</span></div>
+</div>`;
+}
+function odLetterHtml(d){
+  const T = s => esc(str(s)), x = odYmd(d.issueDate);
+  const meta = [["地址",d.address],["承辦人",d.handler],["聯絡電話",d.phone],["電子信箱",d.email]].filter(r=>str(r[1]).trim());
+  const f = (l, v) => `<div class="fd"><span class="fl">${l}</span>：${T(v)}</div>`;
+  return `<div class="pg letter">
+<div class="lh">${T(ORG_L1)}<small>${T(ORG_L2)}</small>${T(d.docType||"函")}</div>
+<div class="meta">${meta.map(([l,v])=>`<div>${l}：${T(v)}</div>`).join("")}</div>
+<div class="rcv"><b>受文者</b>：${T(d.recipient)}</div>
+${f("發文日期",odDateTxt(d.issueDate))}${f("發文字號",d.docNo)}${d.speed?f("速別",d.speed):""}${f("密等及解密條件或保密期限",d.secret)}${f("附件",d.attach)}
+<div class="subj"><b class="lb">主旨：</b><div>${odRich(d.subject)}</div></div>
+<div class="exl"><b>說明：</b></div><div class="ex">${odExplainHtml(d.explain)}</div>
+${str(d.original).trim()?`<div class="cc">正本：${T(d.original)}</div>`:""}${str(d.original).trim()||str(d.copy).trim()?`<div class="cc">副本：${T(d.copy)}</div>`:""}
+<div class="sign"><div class="o1">${T(ORG_L1)}</div><div class="o2">${T(ORG_L2)}</div><div class="o3">園長（負責人）簽章：${d.printPrincipal&&d.principal?`<span class="stamp">園長 ${T(d.principal)}</span>`:""}</div></div>
+<div class="seal"></div>
+<div class="dl">${x?`<span>中</span><span>華</span><span>民</span><span>國</span><span>${x.y}</span><span>年</span><span>${x.m}</span><span>月</span><span>${x.d}</span><span>日</span>`:""}</div>
+</div>`;
+}
+const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
+.pg{font-size:13pt;line-height:1.55}.pg.plan{page-break-before:always;break-before:page}
+.lh{text-align:center;font-size:19pt;font-weight:bold;letter-spacing:1px;margin:4px 0 6px}.lh small{font-size:10pt;font-weight:bold}
+.meta{margin-left:58%;font-size:11.5pt;line-height:1.7;margin-bottom:14px}
+.rcv{font-size:15pt;margin-bottom:2px}.rcv b{font-size:16pt}
+.fd{font-size:12pt;line-height:1.6}
+.subj{display:flex;font-size:14pt;margin-top:10px;line-height:1.6}.subj .lb{flex:none;font-size:15pt}
+.exl{font-size:15pt;margin-top:6px}.ex{font-size:14pt;line-height:1.7}
+.ex .li{display:flex}.ex .li .mk{flex:none}.ex .li.sub{padding-left:2em}
+.cc{font-size:12pt;margin:8px 0 0 1.5em}
+.sign{margin:40px 0 0 52%;line-height:1.9}.sign .o1{font-size:14pt;font-weight:bold}.sign .o2{font-size:10pt}.sign .o3{font-size:14pt;font-weight:bold}
+.stamp{display:inline-block;border:2px solid #d33;color:#d33;padding:0 6px;font-size:12pt;margin-left:6px;line-height:1.4}
+.seal{height:34mm}
+.dl{display:flex;justify-content:space-between;font-size:17pt;padding:0 4%;margin-top:6px}
+.ph,.pt{text-align:center;font-size:14pt}.pt{font-weight:bold;margin:6px 0 22px;font-size:15pt}
+.pbody{white-space:pre-wrap;line-height:2.25;font-size:13pt}
+.pb-avoid{page-break-inside:avoid;break-inside:avoid;margin-top:16px}
+.sh{display:flex;align-items:flex-start;font-size:14pt}.sh .no{flex:none;width:3em}.sht{flex:1;text-align:center;font-weight:bold;padding-right:3em}.sht .st{font-size:15pt;margin-top:4px}
+.sdate{text-align:right;font-weight:bold;font-size:12.5pt}
+.sch{font-size:12pt;margin-top:2px}.sch th{font-weight:bold;text-align:center;vertical-align:middle;padding:8px 4px}.sch td{vertical-align:middle;line-height:1.45}.sch td.c{text-align:center}.sch td.b{font-weight:bold}.sch td.big{font-size:14pt}.sch td.bgc{line-height:2;vertical-align:top}.sch tr{page-break-inside:avoid;break-inside:avoid}
+.sch td.cats{line-height:1.5}
+.sh2{font-size:13pt;margin:16px 0 6px}
+.pf{display:flex;justify-content:space-between;font-size:13pt;margin-top:22px;padding-right:6%}`;
+function odDocHtml(d, withBar){
+  d = odNorm(d);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
+}
+function printOfficial(d){ openPrint(odDocHtml(d, true)); }
+function odWord(d){
+  d = odNorm(d);
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title>
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body{font-family:"標楷體","DFKai-SB",serif}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;white-space:pre-wrap}
+${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
+.pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}.pf span{margin-right:120pt}</style></head>
+<body><div class="WordSection1">${odLetterHtml(d).replace('<div class="seal"></div>','<p style="height:90pt">&nbsp;</p>')}${odPlanHtml(d).replace(/<div class="pbody">([\s\S]*?)<\/div>/, (m, t)=>`<div class="pbody">${t.split("\n").map(l=>`<p style="margin:0;line-height:2">${l||"&nbsp;"}</p>`).join("")}</div>`)}</div></body></html>`;
+  const blob = new Blob(["﻿", html], { type:"application/msword" });
+  const a = h("a",{href:URL.createObjectURL(blob),download:`${(odYmd(d.issueDate)||{}).y||""}${(odYmd(d.issueDate)||{}).m||""}${(odYmd(d.issueDate)||{}).d||""}_${odTitle(d).replace(/[\\/:*?"<>|]/g,"")}.doc`});
+  document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+/* 上傳的兩份範例公文（節慶融入研習、拼豆研習） */
+const OD_SAMPLES = [
+  { recipient:"桃園市政府教育局", issueDate:"2026-06-22", docNo:"仁德字第115062201號", speed:"普通件", email:"", done:true,
+    subject:"檢送本園辦理115學年度自行辦理「教保研習—**節慶中的學習：學習區規劃與課綱實踐**」研習計畫一份，請鑒核。",
+    explain:"依據幼兒園教保專業知能研習實施辦法辦理。\n研習日期：115.08.01 下午13:00-17:00 共四小時。\n辦理地點：仁德非營利幼兒園二樓活動室。\n參與人數：仁德12位教保人員+光峰18位教保人員。\n檢附教保研習節慶中的學習：學習區規劃與課綱實踐研習實施計畫乙份。",
+    plan:{ on:true, head:"桃園市114學年度專業教保研習(自辦研習)", title:"「教保研習-節慶中的學習：學習區規劃與課綱實踐」實施計畫", handler:"游雅真",
+      body:"一、依據:\n(一) 幼兒教育及照顧法；幼兒園教保專業知能研習實施辦法。\n二、目的:\n(一)、增進教保服務人員對幼兒園課程大綱精神的理解，運用節慶活動作為課程設計媒介，發展符合幼兒生活經驗與興趣的學習內容。\n(二)、提升教保服務人員規劃與運用學習區的專業能力，透過節慶主題融入各學習區，引導幼兒自主探索、操作體驗與同儕互動，豐富學習經驗。\n(三)、強化教保服務人員課程設計與教學實踐能力，透過分享與交流節慶課程案例，落實統整性、遊戲化及幼兒本位的課程理念。\n(四)、促進教保服務人員運用在地文化、多元文化及生活情境，設計具文化意涵與教育價值的節慶學習活動，培養幼兒文化認同、尊重多元及關懷社會的素養。\n(五)、透過專業研習與實務交流，提升教保服務人員課程規劃、教學實施與反思能力，持續精進教保服務品質，落實幼兒園教保活動課程大綱之理念。\n三、承辦單位：桃園市仁德非營利幼兒園\n四、桃園市仁德非營利幼兒園\n　 （桃園市八德區仁德路320號）\n五、參加對象：校內研習(本園及光峰非營利之園長、教保服務人員)。\n六、辦理日期：115 年 08 月 01日(星期六) 下午13:00~17:00\n七、研習時數：全程參與者核予 4 小時教保研習時數。\n八、報名方式及錄取人數：\n(一)報名方式：請至「全國教師在職進修資訊網」報名，電話： 368-1667\n(二)錄取人數共計 30 人。",
+      schedHead:"桃園市115年度教保自辦研習", schedTitle:"「研習主題：節慶中的學習：學習區規劃與課綱實踐」", schedDate:"115年8月1日", cat:"教保專業",
+      rows:[], speakers:[] } },
+  { recipient:"桃園市政府教育局幼兒教育科", issueDate:"2026-07-20", docNo:"仁德字第114072001號", speed:"", done:true, original:"桃園市政府教育局",
+    subject:"檢送本園辦理115學年度自行辦理「教保研習—**拼豆融入幼兒園主題課程與學習區應用**」研習計畫一份，請鑒核。",
+    explain:"依據幼兒園教保專業知能研習實施辦法辦理。\n研習日期：116.01.29 下午13:30-16:30共三小時。\n辦理地點：仁德非營利幼兒園二樓活動室。\n參與人數：仁德12位教保人員。\n檢附教保研習**拼豆融入幼兒園主題課程與學習區應用**研習實施計畫乙份。",
+    plan:{ on:true, head:"桃園市115學年度專業教保研習(自辦研習)", title:"「教保研習-拼豆融入幼兒園主題課程與學習區應用」實施計畫", handler:"游雅真",
+      body:"一、依據:\n(一) 幼兒教育及照顧法；幼兒園教保專業知能研習實施辦法。\n二、目的:\n為提升教保服務人員課程設計與學習區教學專業知能，透過拼豆創作實作，學習將拼豆素材融入幼兒園主題課程及各學習區活動，發展兼具美感、創意與操作探索之教學內容，落實幼兒園教保活動課程大綱精神，促進幼兒核心素養發展，提升教學品質與教師專業成長。\n三、承辦單位：桃園市仁德非營利幼兒園\n四、桃園市仁德非營利幼兒園\n　 （桃園市八德區仁德路320號）\n五、參加對象：校內研習(本園之園長、教保服務人員)。\n六、辦理日期：116 年 01 月 29日(星期五) 下午13:30~16:30\n七、研習時數：全程參與者核予 3 小時教保研習時數。",
+      schedHead:"桃園市115學年度教保自辦研習", schedTitle:"「研習主題：拼豆融入幼兒園主題課程與學習區應用」", schedDate:"116年1月29日", cat:"教保專業",
+      rows:[{time:"13:20-13:30",content:"報到",speaker:"幼兒園行政人員",unit:""},
+        {time:"13:30-13:45",content:"認識拼豆（15分鐘）\n• 認識拼豆種類、材料及安全操作\n• 拼豆於幼兒教育之應用\n• 拼豆與幼兒能力發展",speaker:"許勝雄",unit:"神悅文創有限公司 負責人"},
+        {time:"13:45-14:10",content:"熨燙技巧（25分鐘）\n• 熨燙原理介紹\n• 熨燙三要素\n• 熨燙示範與安全操作\n• 常見的錯誤熨燙方式",speaker:"許勝雄",unit:"神悅文創有限公司 負責人"},
+        {time:"14:10-16:10",content:"情境式教學流程體驗（120分鐘）\n• 材料準備與教學引導\n• 拼豆實作體驗（迷你消防車）\n• 熨燙練習\n• 立體組裝技巧\n• 創意延伸活動（指尖陀螺）",speaker:"許勝雄",unit:"神悅文創有限公司 負責人"},
+        {time:"16:10-16:30",content:"問題討論（20分鐘）\n• 拼豆融入主題課程與學習區分享\n• 教學經驗交流\n• Q&A",speaker:"許勝雄",unit:"神悅文創有限公司 負責人"}],
+      speakers:[{name:"許勝雄",bg:"學歷：國立臺灣科技大學 資訊管理系畢業\n經歷：\n 行道會南港榮耀堂 周末才藝班老師\n 板橋晨暘幼兒園 特約才藝老師\n 新北市龍埔國小 輔導室高關懷班拼豆課程\n 新北市龍埔國小 課後社團《立體拼豆超好玩》\n 桃園市中平國小 課後社團《立體拼豆超好玩》\n 桃園市慈文國小 課後社團《立體拼豆超好玩》\n 神悅文創 拼豆師資培訓班講師\n相關著作\n《立體拼豆超好玩》ISBN：9789869893343\n《立體拼豆就醬玩》ISBN：978986061174\n現職：新生醫護管理專科學校幼兒保育科講師(退休)\n專長：立體拼豆作品設計\n拼豆教材研發\n拼豆教師培訓\n拼豆課程設計\n幼兒、國小及特殊教育拼豆教學"}] } }
+];
+async function odSeed(btn){
+  if (btn) btn.disabled = true;
+  try{ for (const x of OD_SAMPLES){ const body = JSON.parse(JSON.stringify(odNorm(x))); body.updatedAt = Date.now(); body.updatedBy = (S.d.currentUser||{}).email||""; body.importedFrom = "範例";
+      const ref = S.db.collection(OD_COL).doc(); await ref.set(body); S.od.list = S.od.list.filter(y=>y.id!==ref.id).concat([{id:ref.id,...body}]); }
+    toast("已帶入兩份範例"); render();
+  }catch(e){ if (btn) btn.disabled = false; alert("帶入失敗："+errText(e)); }
+}
 /* ---------- 全園幼生名冊（僅管理員；老師看不到） ---------- */
 const STU_COL = "students", STU_UP_COL = "studentUploads";
 const STU_FOLDER = "https://drive.google.com/drive/folders/1iEJl3No3irxFpIqSd97Gjmhvqn3QxMJA";
@@ -11449,6 +11810,7 @@ function edCtx(){
   if (v==="meeting"  && S.mtN && S.mtN.edit && S.mtN.draft) return { h:S.mtN, save:a=>mnSave(null,a) };
   if (v==="meeting"  && S.mt && S.mt.edit && S.mt.draft) return { h:S.mt, save:a=>mtSave(null,a) };
   if (v==="workplan" && S.wp && S.wp.edit && S.wp.draft) return { h:S.wp, save:a=>wpSave(null,a) };
+  if (v==="official" && S.od && S.od.edit && S.od.draft && odCan()) return { h:S.od, save:a=>odSave(null,a) };
   if (v==="assess"   && S.as && S.as.open && S.as.draft) return { h:S.as, save:a=>asSave(null,a) };
   if (v==="patrol"   && S.patrol && S.patrol.edit && S.patrol.draft) return { h:S.patrol, save:a=>pSave(a) };
   if (v==="case"     && S.cs && S.cs.edit && S.cs.draft && kpiEdit()) return { h:S.cs, save:a=>csSave(null,a) };
@@ -12857,6 +13219,10 @@ function sync(d, view){
     S.wp = { list:[], got:false, kind:"plan", year:"all", view:null, edit:null, draft:null, dirty:false };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("workPlans"), S.wp, "got", snap=>{ S.wp.list = snap.docs.map(x=>({id:x.id,...x.data()})); }));
     else S.wp.got = true;
+    /* 公文：只有本人（owners）讀得到，全系統檢視帳號也看不到 */
+    S.od = { list:[], got:false, year:"all", q:"", view:null, edit:null, draft:null, dirty:false, helper:null };
+    if (d.isOwner && !d.isViewAll) unsubs.push(subscribe(d.db.collection("officialDocs"), S.od, "got", snap=>{ S.od.list = snap.docs.map(x=>({id:x.id,...x.data()})); }));
+    else S.od.got = true;
     /* 績效考評建議模組：個案追蹤、考核與專業成長、學習指標運用統計 */
     S.kpiExtra = [];
     S.cs = { own:[], shr:[], got:false, err:"", year:"", cls:"all", q:"", view:null, edit:null, draft:null, dirty:false };
