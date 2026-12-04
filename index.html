@@ -272,6 +272,8 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
   #mainNav>button{width:100%;min-height:38px;padding:6px 4px!important;font-size:12.5px!important;line-height:1.25!important;border-radius:12px!important;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;word-break:keep-all;overflow:hidden}
   #mainNav>.nav-sep{grid-column:1/-1;margin:2px 0!important}
   #mainNav>.nav-lab{grid-column:1/-1;margin:0!important;padding:2px 2px 0!important}
+  #mainNav.nav-collapsed{display:none!important}
+  #navToggle{display:flex;align-items:center;justify-content:center;width:calc(100% - 20px);margin:0 10px 8px;min-height:36px;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:13px}
   .home-grid{gap:10px!important}
   .home-grid>.home-card{padding:14px 12px!important;border-radius:18px!important;display:flex!important;flex-direction:column;min-height:128px}
   .home-grid>.home-card .text-4xl{font-size:28px!important;line-height:1.1}
@@ -280,6 +282,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 }
 @media (max-width:360px){ #mainNav{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (min-width:641px){
+  #navToggle{display:none!important}
   html{font-size:14px!important}
   #kb{font-size:14px!important}
   #mainNav{gap:4px!important;padding-bottom:6px!important}
@@ -369,7 +372,8 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <button @click="signOutUser" class="text-xs font-bold bg-brand-dark/40 hover:bg-brand-dark/60 rounded-full px-3 py-1">登出</button>
           </div>
         </div>
-        <nav id="mainNav" class="max-w-6xl mx-auto px-5 flex flex-wrap gap-1.5 pb-2">
+        <button type="button" id="navToggle" x-show="view!=='home'" @click="navOpen=!navOpen" :aria-expanded="navOpen ? 'true' : 'false'"><span x-text="navOpen ? '▲ 收合目錄' : '☰ 目錄（點此展開）'"></span></button>
+        <nav id="mainNav" class="max-w-6xl mx-auto px-5 flex flex-wrap gap-1.5 pb-2" :class="{'nav-collapsed': view!=='home' && !navOpen}" @click="if ($event.target.closest('button')) navOpen=false">
           <button @click="view='home'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='home' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
@@ -2029,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L151</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L152</footer>
     </div>
   </template>
 
@@ -3412,7 +3416,7 @@ const LAMINATE_WATCHER = 'rdrd320320@gmail.com';
 const SPED_REVIEWER = 'mr.chris.d92@gmail.com';    // 特教業務送審：老師送出的紀錄由這個帳號審核（已完成／退件）   // 護貝膜申請被確認時，另外通知這個管理員帳號
 function kgApp() {
   return {
-    view: 'home', formMode: 'borrow', adminTab: 'todo',
+    view: 'home', navOpen: false, formMode: 'borrow', adminTab: 'todo',
     recordFilter: 'all', recordSort: { key: null, dir: 1 }, recordsShowAll: false,
     shareLinkNotice: '', borrowLookupText: '', returnDateLookup: '', browseCategoryFilter: '',
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
@@ -4801,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L151</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L152</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
