@@ -2033,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L152</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L153</footer>
     </div>
   </template>
 
@@ -4805,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L152</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L153</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6913,6 +6913,7 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .pt-tag.now{background:#e0a800;color:#fff}
 #kb .pt-tag.fut{background:#e6eefa;color:#3b5f99}
 
+#kb textarea.in.mt-ag{resize:none;overflow-y:hidden;min-height:0}
 #kb .mt-lbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#kb .mt-lbar .sp{flex:1}
 #kb .mt-lbar .btn.sm{padding:2px 8px;font-size:12px}
 #kb .mt-view .li{display:flex;align-items:flex-start}#kb .mt-view .li .mk{flex:0 0 auto;min-width:1.7em;padding-right:.25em}#kb .mt-view .li .lt{flex:1}#kb .mt-view .lc{padding-left:1.95em}.l2{margin-left:1.9em}
@@ -10389,7 +10390,7 @@ function renderMeetingEditor(app){
     return h("div",{class:"mt-inph"}, arr.length ? h("div",{class:"mt-photos"}, arr.map((p,i)=>h("div",{class:"mt-ph"}, mtImg(p.id), h("input",{class:"in",value:p.cap,placeholder:"照片說明（選填）",oninput:e=>{ p.cap=e.target.value; mark(); }}),
         h("button",{class:"btn sm danger",onclick:()=>{ if (!confirm("移除這張照片？")) return; const [x]=arr.splice(i,1); mark(); S.db.collection(MT_PH).doc(x.id).delete().catch(()=>{}); render(); }},"移除")))) : null,
       h("div",null,h("button",{class:"btn sm",onclick:()=>pickImages(true, async fs=>{ for (let i=0;i<fs.length;i++){ st.textContent=`上傳中… ${i+1}/${fs.length}`; try{ const data=await shrinkToDataUrl(fs[i]); const ref=S.db.collection(MT_PH).doc(); await ref.set({ data, name:str(fs[i].name), createdAt:Date.now() }); MTC[ref.id]=data; arr.push({id:ref.id,cap:""}); mark(); }catch(e){ st.textContent="上傳失敗："+errText(e); return; } } st.textContent=""; render(); })},"📷 "+label),st)); };
-  const ta = (o, f, l, rows) => { const t = h("textarea",{class:"in",rows:String(rows),oninput:e=>{ o[f]=e.target.value; mark(); }},o[f]);
+  const ta = (o, f, l, rows) => { const t = h("textarea",{class:"in mt-ag",rows:String(rows),oninput:e=>{ o[f]=e.target.value; mark(); }},o[f]);
     mtListify(t, v=>{ o[f]=v; mark(); });
     return h("div",{class:"fl"}, h("div",{class:"mt-lbar"}, h("span",null,l), h("span",{class:"sp"}),
       h("button",{type:"button",class:"btn sm",title:"把選取的每一行加上 1. 2. 3. 編號（再按一次取消）",onmousedown:e=>e.preventDefault(),onclick:()=>mtListApply(t,"num")},"1. 編號"),
@@ -10479,6 +10480,15 @@ function renderMeetingEditor(app){
     h("div",{class:"f4"}, fld("列數",inp("signRows","5","number")), fld("欄數",inp("signCols","3","number")), fld("簽章欄文字",inp("signLabel","園長簽章：")), fld("簽章位置",h("select",{class:"in",onchange:e=>{ d.sealPos=e.target.value; mark(); }},[["end","最後面（簽到表下面）"],["body","會議內容後面（照片前面）"]].map(([v,l])=>h("option",{value:v,selected:(d.sealPos||"end")===v},l)))))));
   app.append(tb());
 }
+/* 會議紀錄的文字欄位：高度跟著內容自動長高／縮回，不出現內部捲軸 */
+function mtGrow(t){ if (!t || !t.isConnected || t.hidden) return; const y = window.scrollY, b = t.offsetHeight - t.clientHeight;
+  t.style.height = "auto"; t.style.height = (t.scrollHeight + b) + "px"; if (window.scrollY !== y) window.scrollTo(window.scrollX, y); }
+function mtGrowAll(){ document.querySelectorAll("textarea.mt-ag").forEach(mtGrow); }
+if (!window.__mtAgHook){ window.__mtAgHook = 1;
+  document.addEventListener("input", e=>{ if (e.target && e.target.matches && e.target.matches("textarea.mt-ag")) mtGrow(e.target); }, true);
+  let rt = 0; window.addEventListener("resize", ()=>{ clearTimeout(rt); rt = setTimeout(mtGrowAll, 120); });
+  new MutationObserver(ms=>{ if (ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1 && (n.matches("textarea.mt-ag") || n.querySelector("textarea.mt-ag"))))) requestAnimationFrame(mtGrowAll); }).observe(document.documentElement,{childList:true,subtree:true});
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mtGrowAll); }
 if (!window.__mtTaHook){ window.__mtTaHook = 1; document.addEventListener("focusin", e=>{ if (e.target && e.target.tagName==="TEXTAREA" && e.target.closest(".mt-item")) window.__mtLastTa = e.target; }); }
 function renderMeetingView(app){
   const M = S.mt, m0 = M.list.find(x=>x.id===M.view); if (!m0){ M.view=null; return renderMeeting(app); }
@@ -10669,7 +10679,7 @@ function mtListify(t, save){
     } else { t.value = v.slice(0, a) + "\n" + next + v.slice(a); t.selectionStart = t.selectionEnd = a + 1 + next.length; }
     t.dispatchEvent(new Event("input", { bubbles:true }));
   });
-  t.addEventListener("blur", ()=>{ const f = mtListFix(t.value); if (f!==t.value){ t.value = f; save(f); } });
+  t.addEventListener("blur", ()=>{ const f = mtListFix(t.value); if (f!==t.value){ t.value = f; save(f); mtGrow(t); } });
 }
 /* 清單層級：（一）、一、 是第一層；1. 是第二層；• 是第三層。比上一層「低」的符號會往右縮排，跟 Word 一樣 */
 const mtRank = mk => /^[(（]\s*[一二三四五六七八九十]+\s*[)）]$|^[一二三四五六七八九十]+\s*、$/.test(mk) ? 0 : /^[•●○◆◇■□▪▸►‧・\-*＊]$/.test(mk) ? 2 : 1;
