@@ -447,6 +447,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='sped' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🧩 特教業務
+            <span x-show="spedPending.length>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="spedPending.length" title="等待審核"></span>
           </button>
           
           
@@ -589,7 +590,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">線上填寫園所各式表格，A4 直式列印；也可下載空白表格 PDF</p>
           </button>
           <button type="button" x-show="currentUser" @click="view='sped'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧩</span></div>
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🧩</span><span x-show="spedPending.length>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待審 ${spedPending.length}`"></span><span x-show="!spedPending.length && spedReturned.length>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`退件 ${spedReturned.length}`"></span></div>
             <h3 class="font-heading font-black text-base mt-3">特教業務</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">六類及疑似發展遲緩幼兒輔導紀錄，線上填寫</p>
           </button>
@@ -2028,7 +2029,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L147</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L150</footer>
     </div>
   </template>
 
@@ -3407,7 +3408,8 @@ function setMode(m){mode=m;clsSel=null;cur=null;viewOnly=false;if(d&&root&&root.
 return{sync,setMode,_viewOnly:()=>viewOnly,_seedUpload:seedUpload,_seedList:seedList,_seedGo:seedImportSel,_impState:()=>impState,_shareOpen:shareOpen,_shareSave:shareSave,_shareState:()=>shareState,_seedImport:async c=>{await seedList(c);impState.sel=new Set(impState.seeds.filter(x=>!impState.have.has(x.sid)).map(x=>x.sid));await seedImportSel()},_seedToLog:s=>seedToLog(s,"wtest",[],[]),_strat:()=>({n:STRAT_EX.length,o:SOPTS}),_ph:x=>Object.assign(photos,x),_list:()=>listHtml(),_setlogs:x=>{logs=x},_edit:()=>{cur=logs[0];return editorHtml()},_doc:docHtml,_new:newLog,_css:PRINT_CSS,_setd:x=>{d=x}}})();
 </script>
 <script>
-const LAMINATE_WATCHER = 'rdrd320320@gmail.com';   // 護貝膜申請被確認時，另外通知這個管理員帳號
+const LAMINATE_WATCHER = 'rdrd320320@gmail.com';
+const SPED_REVIEWER = 'mr.chris.d92@gmail.com';    // 特教業務送審：老師送出的紀錄由這個帳號審核（已完成／退件）   // 護貝膜申請被確認時，另外通知這個管理員帳號
 function kgApp() {
   return {
     view: 'home', formMode: 'borrow', adminTab: 'todo',
@@ -3416,7 +3418,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -3747,6 +3749,32 @@ function kgApp() {
           });
           heMineFirst = false;
         }, e => console.warn('讀取我的衛教宣導失敗', e)));
+      }
+      { // 特教業務送審：審核者收到「送出」通知；送出的老師收到「已完成／退件」通知（系統通知，不傳 LINE）
+        const me = firebase.auth().currentUser, mm = ((me && me.email) || '').toLowerCase(), cols = ['spedDocs', 'spedAideDocs'];
+        if (me && mm === SPED_REVIEWER) { const pend = {}; let told = false;
+          cols.forEach(cn => { let first = true;
+            this.unsubs.push(this.db.collection(cn).where('rvSt', '==', 'submitted').onSnapshot(s => {
+              if (!first) s.docChanges().forEach(c => { if (c.type === 'added' && !c.doc.metadata.hasPendingWrites) { const x = c.doc.data(); this.notifyMe('特教業務送審', `${x.subName || x.ownerName || x.ownerEmail || ''} 送出了「${x.title || ''}」，等待審核`, '特教業務', 'sprv-' + c.doc.id + '-' + (x.subAt || '')); } });
+              pend[cn] = s.docs.map(d => d.id); this.spedPending = [].concat(...Object.values(pend));
+              if (first && !told && this.spedPending.length) { told = true; setTimeout(() => this.showToast(`🧩 特教業務有 ${this.spedPending.length} 份紀錄等待審核`, 8000), 1500); }
+              first = false;
+            }, e => console.warn('讀取特教送審失敗', cn, e)));
+          });
+        }
+        if (me) { const seen = new Set(), ret = {};
+          cols.forEach(cn => { let first = true;
+            this.unsubs.push(this.db.collection(cn).where('uid', '==', me.uid).onSnapshot(s => {
+              if (!first) s.docChanges().forEach(c => { const x = c.doc.data(), k = c.doc.id + '-' + x.rvAt;
+                if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || (x.rvSt !== 'done' && x.rvSt !== 'returned') || !x.rvAt || x.rvAt < Date.now() - 120000 || x.rvBy === mm || seen.has(k)) return;
+                seen.add(k); const t = x.rvSt === 'returned' ? '特教紀錄被退件' : '特教紀錄審核完成';
+                this.notifyMe(t, x.rvSt === 'returned' ? `「${x.title || ''}」退件原因：${x.rvNote || ''}` : `「${x.title || ''}」已審核完成`, '特教業務', 'sprv-' + k);
+              });
+              ret[cn] = s.docs.filter(d => d.data().rvSt === 'returned').map(d => d.id); this.spedReturned = [].concat(...Object.values(ret));
+              first = false;
+            }, () => {}));
+          });
+        }
       }
       if (this.isAdmin) {
         let memFirst = true;
@@ -4772,7 +4800,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L147</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L150</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -13903,8 +13931,8 @@ ${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background
 <div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${isAdm()?"🗂️ 全部的輔導紀錄":"🗂️ 我和本班的輔導紀錄"}</b>
 <button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.length}）</button>${isAdm()?`<button class="ffbtn" data-imp="1">📥 匯入紀錄檔</button>`:""}${filt?`<span style="font-size:13px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}<span style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:#7a6f57">排序：${SORTS.map(([k,n])=>`<button class="ffbtn ${srt===k?"on":""}" data-srt="${k}">${n}</button>`).join("")}</span></div>
 ${listErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(listErr)}</p>`:""}
-<div style="display:flex;flex-direction:column;gap:6px">${sortRows(rows).map(({x,g},i,a)=>`${g&&(i===0||a[i-1].g!==g)?`<div style="font-weight:800;color:#5b4a1f;background:#f6edd6;border-radius:8px;padding:3px 10px;margin-top:${i?6:0}px">${esc(g)}（${a.filter(r=>r.g===g).length}）</div>`:""}<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　記錄老師：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-drive="${x.id}" title="${x.driveAt?"上次上傳："+fmt(x.driveAt):"上傳 PDF 到特教業務雲端資料夾"}">${x.driveAt?"☁️ 已上傳 ✓":"☁️ 上傳雲端"}</button>${x.driveUrl?`<a class="ffbtn" href="${esc(x.driveUrl)}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`:""}<button class="ffbtn" data-copy="${x.id}">📄 複製</button>${isAdm()?`<button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button>`:""}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有輔導紀錄，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
+<div style="display:flex;flex-direction:column;gap:6px">${sortRows(rows).map(({x,g},i,a)=>`${g&&(i===0||a[i-1].g!==g)?`<div style="font-weight:800;color:#5b4a1f;background:#f6edd6;border-radius:8px;padding:3px 10px;margin-top:${i?6:0}px">${esc(g)}（${a.filter(r=>r.g===g).length}）</div>`:""}<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　記錄老師：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button>${rvBtns(x)}${x.driveUrl&&!x.rvDriveUrl?`<a class="ffbtn" href="${esc(x.driveUrl)}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`:""}<button class="ffbtn" data-copy="${x.id}">📄 複製</button>${isAdm()?`<button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button>`:""}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有輔導紀錄，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
 }
 
 /* ---------- 編輯畫面 ---------- */
@@ -13914,8 +13942,8 @@ function renderEdit(){
  root.innerHTML=`<style>${EDIT_CSS}</style>
 <div class="ffbar"><button class="ffbtn" data-back="1">← 回表格清單</button><span style="font-weight:800">${T.icon} ${esc(T.name)}</span>
 <input id="spTitle" value="${esc(cur.title)}" placeholder="這份紀錄的名稱（例如：小明 8月）">
-<button class="ffbtn on" data-save="1">💾 儲存</button>${T.col?"":`<button class="ffbtn" data-drive-cur="1">☁️ 上傳雲端</button>`}${canMng(cur.tpl)?`<button class="ffbtn" data-print-cur="1">🖨️ 列印（A4 ${T.portrait?"直式":"橫式"}）</button><button class="ffbtn" data-pdf-cur="1">⬇️ 下載 PDF</button>`:""}
-<span id="spSt" style="font-size:12px;color:#7a6f57">${esc(stMsg)}</span></div>
+<button class="ffbtn on" data-save="1">💾 儲存</button>${rvBarBtns()}${canMng(cur.tpl)?`<button class="ffbtn" data-print-cur="1">🖨️ 列印（A4 ${T.portrait?"直式":"橫式"}）</button><button class="ffbtn" data-pdf-cur="1">⬇️ 下載 PDF</button>`:""}
+<span id="spSt" style="font-size:12px;color:#7a6f57">${esc(stMsg)}</span></div>${rvBanner()}
 ${lk?`<div style="font-size:13px;color:#2f5597;background:#e8f0fb;border:1px solid #9db8e0;border-radius:10px;padding:5px 10px;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📥 這份是從${cur.tpl==="aideYc"?"育成":"治療師"}的檔案匯入的，內容照原檔顯示；特教助理員只需要填黃色底的${cur.tpl==="aideYc"?"「學校支持」":"「照片」和「備註」"}。</span>${cur.vals._file?`<button class="ffbtn" data-srcfile="${esc(cur.vals._file)}">📄 開啟原始檔</button>`:""}${isAdm()&&!cur.vals._pages?`<button class="ffbtn" data-unlock="1" title="管理員可以修改匯入的內容">🔓 解除鎖定</button>`:""}</div>`:`<div style="font-size:12px;color:#7a6f57;margin:0 0 4px 4px">黃色底的地方可以直接打字；點 ☐ 可以打勾。所有文字（包含項目名稱）都可以修改。</div>`}
 <div class="ffscroll"><div class="ffpage${T.portrait?" pt":""}"><style>${SHEET_CSS}</style>${build(cur.tpl,cur.vals,cur.photos,"edit",lk)}</div></div>`;
  fitPage();window.scrollTo(0,y);
@@ -14030,6 +14058,76 @@ async function uploadDrive(id,btn){
   D&&D.showToast&&D.showToast("已上傳到特教業務雲端資料夾 ✅");if(cur&&root)setSt("已上傳雲端 ✓")}
  catch(e){alert("上傳失敗："+(e.message||e))}
  finally{if(btn){btn.disabled=false;btn.textContent=lb}}}
+/* ---------- 送出審核：老師送出 → 審核者（mr.chris.d92）已完成／退件 → 已完成後列印、依類別上傳雲端 ---------- */
+const SP_REVIEWER="mr.chris.d92@gmail.com";
+const SP_RV_FOLDER="1PBjswprNXnldIYkx_rnXo-yKUWSoaSbU";
+const isRev=()=>String((me()||{}).email||"").toLowerCase()===SP_REVIEWER||!!(D&&D.isAdmin);
+/* 雲端子資料夾（依類別）：六類輔導紀錄 → 表格名稱；特教助理員 → 分頁名稱（育成、各治療師） */
+const rvCat=x=>x.tpl==="sped"||!TP[x.tpl]||!TP[x.tpl].col?((TP[x.tpl]||{}).name||"其他"):(String(x.cat||"").trim()||TP[x.tpl].name);
+const RV={submitted:["⏳ 待審核","#8a5a00","#fff4cc","#e6c65c"],done:["✅ 已完成","#2e6b2e","#e6f4e1","#9fcf94"],returned:["↩️ 退件","#b03a2e","#fdecea","#e6b3ac"]};
+function rvBadge(x){const r=x&&RV[x.rvSt];return r?` <span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`:""}
+function rvInfo(x){
+ if(!x||!x.rvSt)return "";
+ if(x.rvSt==="returned")return `<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span></div>`;
+ if(x.rvSt==="submitted")return `<div style="font-size:12px;color:#8a5a00;margin-top:2px">已送出審核：${esc(x.subName||x.subBy||"")} ${fmt(x.subAt)}</div>`;
+ return `<div style="font-size:12px;color:#2e6b2e;margin-top:2px">審核完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvDriveAt?`　｜　☁️ 已上傳雲端「${esc(rvCat(x))}」${fmt(x.rvDriveAt)}`:""}</div>`}
+function rvBtns(x){
+ let s="";const st=x.rvSt||"";
+ if(st===""||st==="returned")s+=`<button class="ffbtn on" data-rvsub="${x.id}">📨 ${st==="returned"?"修改完成，重新送出":"送出審核"}</button>`;
+ if(isRev()&&st==="submitted")s+=`<button class="ffbtn on" data-rvok="${x.id}">✅ 已完成</button><button class="ffbtn red" data-rvret="${x.id}">↩️ 退件</button>`;
+ if(isRev()&&st==="done")s+=`<button class="ffbtn" data-rvup="${x.id}" title="上傳到雲端資料夾「${esc(rvCat(x))}」">${x.rvDriveAt?"☁️ 已上傳 ✓":"☁️ 上傳雲端"}</button>${x.rvDriveUrl?`<a class="ffbtn" href="${esc(x.rvDriveUrl)}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`:""}`;
+ return s}
+function rvBarBtns(){const x=cur&&cur.id?findDoc(cur.id):null;if(!x)return `<button class="ffbtn" data-rvsub-cur="1">📨 送出審核</button>`;return rvBadge(x)+rvBtns(x)}
+function rvBanner(){const x=cur&&cur.id?findDoc(cur.id):null;if(!x||!x.rvSt)return "";
+ const r=RV[x.rvSt];return `<div style="font-size:13px;background:${r[2]};border:1px solid ${r[3]};border-radius:10px;padding:5px 10px;margin:0 0 6px">${rvInfo(x).replace(/margin-top:2px/,"margin:0")}</div>`}
+function rvPendHtml(){
+ if(!isRev())return "";
+ const L=docs.concat(aDocs).filter(x=>x.rvSt==="submitted").sort((a,b)=>(a.subAt||0)-(b.subAt||0));
+ return `<div class="ffcard" style="margin-bottom:10px;border-color:#e6c65c;background:#fffbea"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:15px">📥 待審核（${L.length}）</b><a href="https://drive.google.com/drive/folders/${SP_RV_FOLDER}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟審核完成的雲端資料夾</a></div>
+${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"")}</b> <span style="font-size:11px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(rvCat(x))}</span>${rvInfo(x)}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn" data-open="${x.id}">👀 檢視</button>${rvBtns(x)}</div></div>`).join("")}</div>`:`<div style="font-size:13px;color:#7a6f57">目前沒有待審核的紀錄。</div>`}
+<div style="font-size:12px;color:#7a6f57;margin-top:6px">按「✅ 已完成」會產生 PDF，依類別放進雲端資料夾的子資料夾（例如「${esc(TP.sped.name)}」「育成」「各治療師」，沒有就自動建立）；按「↩️ 退件」一定要寫原因，老師會在系統收到通知。</div></div>`}
+const rvToast=m=>{D&&D.showToast&&D.showToast(m)};
+function rvRefresh(){if(cur){collect();renderEdit()}else renderList()}
+async function rvSubmit(id){
+ if(cur&&(!id||cur.id===id)){await save(true);if(dirty)return alert("還有內容沒有儲存成功，請稍後再送出");id=cur.id}
+ const x=(id&&findDoc(id))||(cur&&id&&cur.id===id?{id,tpl:cur.tpl,title:cur.title}:null);if(!x)return alert("請先填寫內容，存檔後再送出");
+ if(!confirm(`把「${x.title||TP[x.tpl].name}」送出審核嗎？\n審核者（${SP_REVIEWER}）會在系統收到通知。`))return;
+ try{await db().collection(colOf(x.tpl)).doc(x.id).update({rvSt:"submitted",subAt:Date.now(),subBy:String((me()||{}).email||"").toLowerCase(),subName:myName(),rvNote:"",rvAt:0,rvBy:"",rvByName:""});
+  Object.assign(x,{rvSt:"submitted",subAt:Date.now(),subName:myName(),rvNote:""});rvToast("已送出審核 ✅ 審核者會在系統收到通知");rvRefresh()}
+ catch(e){alert("送出失敗："+perr(e))}}
+async function rvDecide(id,ok,btn){
+ if(!isRev())return;const x=findDoc(id);if(!x)return;
+ if(cur&&cur.id===id&&dirty){await save(true)}
+ let note="";
+ if(!ok){const r=prompt(`退件「${x.title||TP[x.tpl].name}」\n退回給：${x.subName||x.ownerName||x.ownerEmail||""}\n\n請輸入退件原因（必填，老師會在系統看到）：`,"");if(r===null)return;note=r.trim();if(!note)return alert("退件一定要寫原因，請再按一次「退件」並填寫原因。")}
+ else if(!confirm(`確認「${x.title||TP[x.tpl].name}」已完成？\n按「確定」後會產生 PDF，上傳到雲端資料夾的「${rvCat(x)}」。`))return;
+ const by=String((me()||{}).email||"").toLowerCase(),at=Date.now();
+ try{await db().collection(colOf(x.tpl)).doc(id).update({rvSt:ok?"done":"returned",rvNote:note,rvAt:at,rvBy:by,rvByName:myName()});
+  Object.assign(x,{rvSt:ok?"done":"returned",rvNote:note,rvAt:at,rvBy:by,rvByName:myName()});rvToast(ok?"已標示「已完成」✅":"已退件，老師會在系統收到通知");rvRefresh()}
+ catch(e){return alert((ok?"標示已完成":"退件")+"失敗："+perr(e))}
+ if(ok)await rvUpload(id,btn)}
+async function rvUpload(id,btn){
+ if(!isRev())return;const x=findDoc(id);if(!x)return;
+ if(!window.PdfUtil||!window.__driveUrl)return alert("已標示完成，但管理員尚未設定雲端硬碟上傳網址（管理者後台 → ☁️ 雲端硬碟上傳設定），所以沒有上傳。");
+ const lb=btn&&btn.isConnected?btn.textContent:"";if(lb){btn.disabled=true;btn.textContent="產生 PDF 中…"}
+ try{let ph={};try{ph=await loadPhotos(id)}catch(e){}
+  const data=cur&&cur.id===id?cur.vals:(x.data||{}),title=cur&&cur.id===id?(cur.title||x.title):x.title;
+  const blob=await makePdf(x.tpl,data,ph,title,true);if(lb)btn.textContent="上傳中…";rvToast("上傳雲端中…");
+  const nm=String(title||TP[x.tpl].name).replace(/[\\/:*?"<>|]/g,"_")+".pdf";
+  const j=await PdfUtil.upload(blob,{filename:nm,subfolder:rvCat(x),folderId:SP_RV_FOLDER});
+  const url=(j&&(j.url||j.fileUrl))||"",at=Date.now();
+  await db().collection(colOf(x.tpl)).doc(id).update({rvDriveUrl:url,rvDriveAt:at,rvDriveBy:String((me()||{}).email||"").toLowerCase()});
+  Object.assign(x,{rvDriveUrl:url,rvDriveAt:at});rvToast(`已上傳到雲端「${rvCat(x)}」資料夾 ✅`);rvRefresh()}
+ catch(e){alert("上傳雲端失敗："+(e.message||e)+"\n（紀錄已標示完成，可以稍後按「☁️ 上傳雲端」再試一次）")}
+ finally{if(lb&&btn.isConnected){btn.disabled=false;btn.textContent=lb}}}
+function rvClick(ds,b){
+ if(ds.rvsub)return rvSubmit(ds.rvsub),true;
+ if(ds.rvsubCur!=null)return rvSubmit(""),true;
+ if(ds.rvok)return rvDecide(ds.rvok,true,b),true;
+ if(ds.rvret)return rvDecide(ds.rvret,false,b),true;
+ if(ds.rvup)return rvUpload(ds.rvup,b),true;
+ return false}
 function importJson(){
  const inp=document.createElement("input");inp.type="file";inp.accept=".json,application/json";
  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
@@ -14074,14 +14172,14 @@ const canF=f=>canAide();
 function aSubscribe(){if(aUnsub||!me())return;aUnsub=db().collection("config").doc("spedAides").onSnapshot(d=>{aides=((d.exists&&d.data().emails)||[]).map(x=>String(x).toLowerCase());if(tab!=="forms"&&!canAide())tab="forms";if(tab!=="forms")fSubscribe();if(!cur)renderList()},()=>{aides=[]})}
 async function setAides(list){try{await db().collection("config").doc("spedAides").set({emails:list,updatedAt:Date.now(),updatedBy:myMail()});D&&D.showToast&&D.showToast("已更新特教助理員帳號 ✅")}catch(e){alert("儲存失敗："+perr(e))}}
 function fSubscribe(){if(!canAide())return;
- if(!adUnsub&&me())adUnsub=db().collection("spedAideDocs").onSnapshot(s=>{aDocs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!cur&&tab!=="forms")renderList()},()=>{});
+ if(!adUnsub&&me())adUnsub=db().collection("spedAideDocs").onSnapshot(s=>{aDocs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!cur)renderList()},()=>{});
  const u=me();if(!u||(fUnsub&&fUid===u.uid))return;if(fUnsub)fUnsub();fUid=u.uid;
  fUnsub=db().collection(SF_COL).onSnapshot(s=>{files=s.docs.map(x=>({id:x.id,...x.data()}));fErr="";if(!cur&&tab!=="forms")renderList()},
   e=>{fErr=(e&&e.code==="permission-denied")?"讀取不到檔案：請管理員到 Firebase 主控台發布最新的「firestore.rules」權限規則（新增了 spedFiles）。":"讀取檔案發生問題（"+(e.code||e.message)+"）";if(!cur&&tab!=="forms")renderList()});
 }
 function tabsHtml(){
  const b=(id,label)=>`<button class="ffbtn${tab===id?" on":""}" data-tab="${id}" style="font-size:14px;padding:6px 14px">${label}</button>`;
- return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}</div>`}
+ return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}</div>${rvPendHtml()}`}
 function catsOf(area){const A=AREAS[area],s=new Set(A.cats);fExtra.forEach(c=>s.add(c));files.filter(f=>f.area===area&&f.cat).forEach(f=>s.add(f.cat));return [...s]}
 function renderFiles(area){
  if(!canAide()){tab="forms";return renderList()}
@@ -14124,8 +14222,8 @@ function formsBox(c){
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><b style="font-size:15px">${T.icon} 線上表格：${esc(T.name)}</b><span style="font-size:12px;color:#7a6f57">${T.portrait?"A4 直式":"A4 橫式"}，格式與原本的紀錄表相同，填寫會自動儲存</span>
 <span style="flex:1"></span><button class="ffbtn on" data-aimp="1" title="${T.id==="aideYc"?"育成寄來的入班支持紀錄單（PDF 或 Word）":"治療師寄來的輔導紀錄表（Word 檔）"}">📥 上傳${T.id==="aideYc"?"育成":"治療師"}檔案匯入</button><button class="ffbtn" data-anew="1">＋ 空白填寫</button><button class="ffbtn" data-ablank="1">🖨️ 印空白表</button></div>
 <div style="font-size:12px;color:#5a6b52;margin:-2px 0 6px">${T.id==="aideYc"?"把育成寄來的入班支持紀錄單（PDF 或 Word）上傳，系統會轉成線上表格，原始紀錄單照原樣保留；特教助理員只要填「學校支持」。":"把治療師寄來的輔導紀錄表（Word 檔）上傳，系統會自動填入日期、姓名、服務內容、建議事項和照片；特教助理員只要補「照片」和「備註」。"}</div>
-${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${T.icon} ${esc(x.title||T.name)}</b><br><span style="font-size:12px;color:#7a6f57">最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　${esc(x.ownerName)}`:""}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:8px 0;font-size:13px">還沒有填寫的表格，按「＋ 填寫新的」開始</p>`}</div>`}
+${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${T.icon} ${esc(x.title||T.name)}</b><br><span style="font-size:12px;color:#7a6f57">最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　${esc(x.ownerName)}`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button>${rvBtns(x)}<button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:8px 0;font-size:13px">還沒有填寫的表格，按「＋ 填寫新的」開始</p>`}</div>`}
 function fSt(m){fBusy=m;const e=root&&root.querySelector("#spFSt");if(e)e.textContent=m}
 const toB64=b=>new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]||"");fr.onerror=()=>bad(new Error("讀不到檔案"));fr.readAsDataURL(b)});
 async function putChunks(ref,b64,label){
@@ -14323,6 +14421,7 @@ function onFileClick(ds){
 function onClick(e){
  const b=e.target.closest("button,[data-c]");if(!b||!root.contains(b))return;const ds=b.dataset;
  if(ds.c!=null&&!cur)return;
+ if(rvClick(ds,b))return;
  if(!cur&&onFileClick(ds))return;
  if(cur&&ds.unlock!=null){if(isAdm()){collect();cur.unlock=true;renderEdit()}return}
  if(ds.srcfile){fSubscribe();return openFile(ds.srcfile,false)}
@@ -14370,7 +14469,7 @@ function mount(){
 }
 function sync(d,on){
  D=d;const adm=d.isAdmin;if(!on)return;mount();if(!me())return;
- subscribe();aSubscribe();if(tab!=="forms")fSubscribe();if(!cur)renderList();void adm;
+ subscribe();aSubscribe();if(tab!=="forms"||isRev())fSubscribe();if(!cur)renderList();void adm;
 }
 window.SpedForm={sync,build,TPL};
 })();
