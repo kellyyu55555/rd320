@@ -2033,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L153</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L154</footer>
     </div>
   </template>
 
@@ -4805,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L153</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L154</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -14240,10 +14240,11 @@ function importJson(){
  const inp=document.createElement("input");inp.type="file";inp.accept=".json,application/json";
  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:(j.docs||[]);if(!arr.length)throw new Error("檔案裡沒有紀錄");
-   const have=new Set(docs.map(x=>x.title));const u=me();let n=0,skip=0;
-   for(const x of arr){if(!x||!x.data)continue;const t=x.title||defTitle("sped",x.data);if(have.has(t)){skip++;continue}
-    await db().collection("spedDocs").add({cls:clsKey(x.data),tpl:"sped",title:t,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:String(x.data.tch||myName()),data:x.data,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||"",imported:true});n++}
-   alert(`匯入完成：新增 ${n} 份`+(skip?`，略過 ${skip} 份（清單裡已經有同名的紀錄）`:""))}
+   const kOf=d=>d&&String(d.name||"").trim()?[clsKey(d),String(d.name).trim(),String(d.mon||"").trim().replace(/月$/,"")].join("|"):"";
+   const have=new Set(docs.map(x=>x.title)),haveK=new Set(docs.filter(x=>x.tpl==="sped").map(x=>kOf(x.data)).filter(Boolean));const u=me();let n=0,skip=0;
+   for(const x of arr){if(!x||!x.data)continue;const t=x.title||defTitle("sped",x.data),k=kOf(x.data);if(have.has(t)||(k&&haveK.has(k))){skip++;continue}have.add(t);if(k)haveK.add(k);
+    await db().collection("spedDocs").add({cls:clsKey(x.data),tpl:"sped",title:t,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:String(x.ownerName||x.data.tch||myName()),data:x.data,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||"",imported:true});n++}
+   alert(`匯入完成：新增 ${n} 份`+(skip?`，略過 ${skip} 份（同一位幼兒同一個月已經有紀錄）`:""))}
   catch(e){alert("匯入失敗："+(e.code==="permission-denied"?"沒有權限（請先發布 firestore.rules）":(e.message||e)))}};
  inp.click()}
 async function pdfDoc(id){const x=findDoc(id);if(!x)return;let ph={};try{ph=await loadPhotos(id)}catch(e){}makePdf(x.tpl,x.data||{},ph,x.title)}
