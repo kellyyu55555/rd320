@@ -440,6 +440,12 @@ service cloud.firestore {
       }
     }
 
+    // 特教業務 → 六類輔導紀錄的幼兒名單（結案／新增幼兒）：老師與特教業務管理員都可以看、修改（不能刪除）
+    match /spedKids/{id} {
+      allow read: if isSpedAdmin() || isMember();
+      allow create, update: if isSpedAdmin() || isMember();
+    }
+
     // 特教業務 → 特教助理員（育成、治療師早療輔導紀錄）的上傳檔案（切塊存放）：
     //   只有特教助理員本人（config/spedAides 的 emails，小寫）與特教業務管理員／系統管理者可以檢視、上傳、編輯、刪除
     function isSpedAide() {
