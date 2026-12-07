@@ -2033,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L154</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L155</footer>
     </div>
   </template>
 
@@ -4805,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L154</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L155</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -13937,15 +13937,13 @@ function sortRows(rows){
 /* ---------- 清單畫面 ---------- */
 function fmt(t){if(!t)return"";const d=new Date(t);return `${d.getFullYear()-1911}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
 function renderList(){
- if(!root)return;if(tab!=="forms")return renderFiles(tab);const u=me()||{};
+ if(!root)return;if(tab==="iep")return renderIep();if(tab!=="forms")return renderFiles(tab);const u=me()||{};
  const cb=clsBarHtml(),rows=docs.filter(x=>(!filt||x.tpl===filt)&&(!clsF||x.tpl!=="sped"||sCls(x)===clsF));
  root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}${cb}${dueHtml()}
 <div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:16px">🧩 特教業務表格</b><a href="https://drive.google.com/drive/folders/1Om9g6C9NB0-mE3Rz4Oerpz37ZKkpHTk2" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟特教業務雲端資料夾</a><span style="font-size:12px;color:#7a6f57">老師填寫、自動儲存；${isAdm()?"您是特教業務管理員，可以看全部、刪除、列印與下載 PDF（A4 橫式）":"刪除、列印與下載 PDF 由特教業務管理員處理"}。</span></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">
 ${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button>${isAdm()?`<button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button>`:""}<button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
 </div></div>
-<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">📎 學前IEP參考格式（20260126）</b><a class="ffbtn on" href="/sped/iep-preschool-20260126.doc" download="學前IEP參考格式20260126.doc" style="text-decoration:none">⬇️ 下載原始 Word 檔</a></div>
-<div style="font-size:12px;color:#7a6f57;margin-top:4px">這是教育局的原始檔案，內容、文字與格式都沒有更動（共 16 頁）。請下載後用 Word 開啟、填寫並列印，印出來會和原檔一模一樣；不要用瀏覽器預覽列印，以免跑版。</div></div>
 <div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${clsF?"🗂️ "+esc(clsF)+" 的輔導紀錄":isAdm()?"🗂️ 全部的輔導紀錄":"🗂️ 我和本班的輔導紀錄"}</b>
 <button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.filter(x=>!clsF||x.tpl!=="sped"||sCls(x)===clsF).length}）</button>${isAdm()?`<button class="ffbtn" data-imp="1">📥 匯入紀錄檔</button>`:""}${filt?`<span style="font-size:13px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}<span style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:#7a6f57">排序：${SORTS.map(([k,n])=>`<button class="ffbtn ${srt===k?"on":""}" data-srt="${k}">${n}</button>`).join("")}</span></div>
 ${listErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(listErr)}</p>`:""}
@@ -14267,7 +14265,7 @@ const AREAS={
 let fExtra=[];
 let aDocs=[],adUnsub=null;
 let tab="forms",files=[],fUnsub=null,fUid=null,fErr="",fCat="",fBusy="",fEdit=null,fUp={cat:"",note:""};
-try{const t=localStorage.getItem("spTab");if(t==="forms"||AREAS[t])tab=t}catch(e){}
+try{const t=localStorage.getItem("spTab");if(t==="forms"||t==="iep"||AREAS[t])tab=t}catch(e){}
 const MIME={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",heic:"image/heic",txt:"text/plain",odt:"application/vnd.oasis.opendocument.text"};
 const extOf=n=>(String(n||"").match(/\.([a-z0-9]+)$/i)||[,""])[1].toLowerCase();
 const baseOf=n=>String(n||"").replace(/\.[a-z0-9]+$/i,"");
@@ -14279,7 +14277,7 @@ const myMail=()=>String((me()||{}).email||"").toLowerCase();
 const isAide=()=>aides.includes(myMail());
 const canAide=()=>isAdm()||isAide();
 const canF=f=>canAide();
-function aSubscribe(){if(aUnsub||!me())return;aUnsub=db().collection("config").doc("spedAides").onSnapshot(d=>{aides=((d.exists&&d.data().emails)||[]).map(x=>String(x).toLowerCase());if(tab!=="forms"&&!canAide())tab="forms";if(tab!=="forms")fSubscribe();if(!cur)renderList()},()=>{aides=[]})}
+function aSubscribe(){if(aUnsub||!me())return;aUnsub=db().collection("config").doc("spedAides").onSnapshot(d=>{aides=((d.exists&&d.data().emails)||[]).map(x=>String(x).toLowerCase());if(tab!=="forms"&&tab!=="iep"&&!canAide())tab="forms";if(tab!=="forms")fSubscribe();if(!cur)renderList()},()=>{aides=[]})}
 async function setAides(list){try{await db().collection("config").doc("spedAides").set({emails:list,updatedAt:Date.now(),updatedBy:myMail()});D&&D.showToast&&D.showToast("已更新特教助理員帳號 ✅")}catch(e){alert("儲存失敗："+perr(e))}}
 function fSubscribe(){if(!canAide())return;
  if(!adUnsub&&me())adUnsub=db().collection("spedAideDocs").onSnapshot(s=>{aDocs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!cur)renderList()},()=>{});
@@ -14289,8 +14287,13 @@ function fSubscribe(){if(!canAide())return;
 }
 function tabsHtml(){
  const b=(id,label)=>`<button class="ffbtn${tab===id?" on":""}" data-tab="${id}" style="font-size:14px;padding:6px 14px">${label}</button>`;
- return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}</div>${rvPendHtml()}`}
+ return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}${b("iep","📎 學前IEP格式")}</div>${rvPendHtml()}`}
 function catsOf(area){const A=AREAS[area],s=new Set(A.cats);fExtra.forEach(c=>s.add(c));files.filter(f=>f.area===area&&f.cat).forEach(f=>s.add(f.cat));return [...s]}
+function renderIep(){
+ root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}
+<div class="ffcard"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">📎 學前IEP參考格式（20260126）</b><a class="ffbtn on" href="/sped/iep-preschool-20260126.doc" download="學前IEP參考格式20260126.doc" style="text-decoration:none">⬇️ 下載原始 Word 檔</a></div>
+<div style="font-size:12px;color:#7a6f57;margin-top:4px">這是教育局的原始檔案，內容、文字與格式都沒有更動（共 16 頁）。請下載後用 Word 開啟、填寫並列印，印出來會和原檔一模一樣；不要用瀏覽器預覽列印，以免跑版。</div></div>`;
+}
 function renderFiles(area){
  if(!canAide()){tab="forms";return renderList()}
  const A=AREAS[area],cats=catsOf(area),all=files.filter(f=>f.area===area&&f.done!==false);
@@ -14506,7 +14509,7 @@ function importZip(){
   catch(e){fSt("");alert("匯入失敗："+perr(e))}};
  inp.click()}
 function onFileClick(ds){
- if(ds.tab!=null){if(ds.tab!=="forms"&&!canAide())return true;tab=ds.tab;fEdit=null;try{localStorage.setItem("spTab",tab)}catch(e){}if(tab!=="forms")fSubscribe();renderList();return true}
+ if(ds.tab!=null){if(ds.tab!=="forms"&&ds.tab!=="iep"&&!canAide())return true;tab=ds.tab;fEdit=null;try{localStorage.setItem("spTab",tab)}catch(e){}if(tab!=="forms"&&tab!=="iep")fSubscribe();renderList();return true}
  if(tab==="forms")return false;
  if(ds.aideadd){if(!isAdm())return true;const m=String(fUp.aide||"").trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){alert("請輸入正確的 Email");return true}if(!aides.includes(m))setAides(aides.concat(m));fUp.aide="";return true}
  if(ds.aidedel){if(!isAdm())return true;if(confirm(`移除特教助理員帳號「${ds.aidedel}」？`))setAides(aides.filter(x=>x!==ds.aidedel));return true}
