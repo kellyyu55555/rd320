@@ -2033,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L156</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L157</footer>
     </div>
   </template>
 
@@ -4805,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L156</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L157</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -14196,7 +14196,7 @@ function dueHtml(){
  if(adm&&bad.length){const m=new Map();bad.forEach(r=>{const w=r.who||"未填記錄老師";m.set(w,(m.get(w)||[]).concat(r))});
   who=`<div style="font-size:13px;background:${late?"#fdecea":"#fff4cc"};border:1px solid ${late?"#e6b3ac":"#e6c65c"};border-radius:10px;padding:5px 10px;margin:6px 0"><b>${late?"⚠️ 逾期還沒送審":"⏳ 還沒送審"}的老師：</b>${[...m].map(([w,a])=>`<b>${esc(w)}</b>（${a.map(r=>esc(r.cls+" "+r.name)).join("、")}）`).join("；")}</div>`}
  const list=(adm?rows:bad).map(r=>`<div class="ffrow" style="padding:5px 10px"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:12px;color:#7a6f57">記錄老師：${esc(r.who||"")}${r.doc&&r.doc.rvSt==="returned"&&r.doc.rvNote?`　｜　退件原因：${esc(r.doc.rvNote)}`:""}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap">${r.doc?`<button class="ffbtn" data-open="${r.doc.id}">✏️ 打開</button>${r.st!=="ok"?`<button class="ffbtn on" data-rvsub="${r.doc.id}">📨 送出審核</button>`:""}`:`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${t.mon} 月</button>`}<button class="ffbtn" data-kidclose="${esc(r.k)}" title="這位幼兒結案，之後不用再寫輔導紀錄（已寫的紀錄會保留）">📁 結案</button></div></div>`).join("");
+<div style="display:flex;gap:6px;flex-wrap:wrap">${r.doc?`<button class="ffbtn" data-open="${r.doc.id}">✏️ 打開</button>${r.st!=="ok"?`<button class="ffbtn on" data-rvsub="${r.doc.id}">📨 送出審核</button>`:""}`:`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${t.mon} 月</button>`}<button class="ffbtn" data-kidclose="${esc(r.k)}" title="這位幼兒結案，之後不用再寫輔導紀錄（已寫的紀錄會保留）">📁 結案</button>${isAdm()?`<button class="ffbtn red" data-kiddel="${esc(r.k)}" title="管理員：把這位幼兒從名單刪除，連同本學年度的輔導紀錄一起刪除">🗑 刪除</button>`:""}</div></div>`).join("");
  return `<div class="ffcard" style="margin-bottom:10px;border-color:${late?"#e6b3ac":"#e3d5b5"}"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${head}</div>${who}
 ${list?`<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${list}</div>`:`<div style="font-size:13px;color:#2e6b2e;margin-top:4px">🎉 ${t.mon} 月的輔導紀錄都送出審核了。</div>`}${kp}</div>`}
 /* 幼兒名單（可收合）：每位幼兒的狀態＋結案／取消結案；新增幼兒從某月起接著寫 */
@@ -14207,7 +14207,7 @@ function kidPanel(t){
  const chip=st=>{const r=DST[st];return `<span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`};
  const info=r=>{const e=r.kid||{},a=[];if(e.from)a.push(`${e.from} 月起要寫`);if(r.recs.length)a.push(`已寫 ${r.recs.length} 份`);if(e.closed)a.push(`${e.closed} 月起結案${e.closedBy?"（"+esc(e.closedBy)+"）":""}`);return a.join("　｜　")};
  const li=all.map(r=>`<div class="ffrow" style="padding:4px 10px${r.st==="closed"?";opacity:.75":""}"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:12px;color:#7a6f57">${info(r)}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap">${r.st==="closed"?`<button class="ffbtn" data-kidopen="${esc(r.k)}">↩️ 取消結案</button>`:`${r.st==="future"?`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${(r.kid&&r.kid.from)||""} 月</button>`:""}<button class="ffbtn" data-kidclose="${esc(r.k)}">📁 結案</button>`}</div></div>`).join("");
+<div style="display:flex;gap:6px;flex-wrap:wrap">${r.st==="closed"?`<button class="ffbtn" data-kidopen="${esc(r.k)}">↩️ 取消結案</button>`:`${r.st==="future"?`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${(r.kid&&r.kid.from)||""} 月</button>`:""}<button class="ffbtn" data-kidclose="${esc(r.k)}">📁 結案</button>`}${isAdm()?`<button class="ffbtn red" data-kiddel="${esc(r.k)}" title="管理員：把這位幼兒從名單刪除，連同本學年度的輔導紀錄一起刪除">🗑 刪除</button>`:""}</div></div>`).join("");
  return tog+`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${li||`<div style="font-size:13px;color:#7a6f57">${clsF?"這個班":""}還沒有幼兒，按「＋ 新增幼兒」加入。</div>`}</div>`}
 const askMon=(msg,def)=>{const r=prompt(msg,String(def));if(r===null)return 0;const m=parseInt(String(r).replace(/[^\d]/g,""),10);if(!(m>=1&&m<=12)){alert("請輸入 1～12 的月份");return 0}return m};
 const kidErr=e=>alert("儲存幼兒名單失敗："+(e&&e.code==="permission-denied"?"沒有權限（請管理員先到 Firebase 發布最新的 firestore.rules）":(e&&e.message)||e));
@@ -14219,6 +14219,15 @@ async function kidClose(k){
 async function kidReopen(k){
  const t=dueTarget(),r=dueRows(t,true).find(z=>z.k===k);if(!r||!confirm(`取消「${r.cls} ${r.name}」的結案？\n取消後會恢復每月繳交提醒。`))return;
  try{await db().collection("spedKids").doc(kidId(t.sy,r.cls,r.name)).set({closed:null,updatedAt:Date.now(),updatedBy:(me()||{}).email||""},{merge:true});D.showToast&&D.showToast("已取消結案")}catch(e){kidErr(e)}}
+/* 管理員：刪除幼兒（名單＋本學年度這位幼兒的所有輔導紀錄與照片），刪除後無法復原 */
+async function kidDel(k){
+ if(!isAdm())return alert("只有特教業務管理員可以刪除");
+ const t=dueTarget(),r=dueRows(t,true).find(z=>z.k===k);if(!r)return;const n=r.recs.length;
+ if(!confirm(`確定要刪除「${r.cls} ${r.name}」嗎？\n\n${n?`會一起刪除這位幼兒本學年度的 ${n} 份輔導紀錄（${[...new Set(r.recs.map(sMon).filter(Boolean))].sort((a,b)=>monOrd(a)-monOrd(b)).map(m=>m+"月").join("、")}）。`:"這位幼兒還沒有輔導紀錄。"}\n刪除後無法復原。\n（只是不用再寫的話，請改按「📁 結案」，紀錄會保留。）`))return;
+ try{for(const x of r.recs){const ref=db().collection("spedDocs").doc(x.id);const ps=await ref.collection("photos").get();for(const p of ps.docs)await p.ref.delete();await ref.delete()}
+  if(r.kid)await db().collection("spedKids").doc(r.kid.id).delete();
+  D.showToast&&D.showToast(`已刪除 ${r.name}${n?`（${n} 份紀錄）`:""}`)}
+ catch(e){alert("刪除失敗："+(e&&e.code==="permission-denied"?"沒有權限（請先到 Firebase 發布最新的 firestore.rules）":(e&&e.message)||e))}}
 async function kidAdd(){
  const t=dueTarget(),cs=allCls();let c=clsF;
  if(!c){const d=(myCls[0]&&clsKey({cls:myCls[0]}))||cs[0]||"";const r=prompt(`新增幼兒：哪一班？${cs.length?"\n（目前有："+cs.join("、")+"）":""}`,d);if(r===null)return;c=clsKey({cls:r});if(!c)return alert("請輸入班級")}
@@ -14590,6 +14599,7 @@ function onClick(e){
  if(!cur&&ds.kidadd)return kidAdd();
  if(!cur&&ds.kidclose)return kidClose(ds.kidclose);
  if(!cur&&ds.kidopen)return kidReopen(ds.kidopen);
+ if(!cur&&ds.kiddel)return kidDel(ds.kiddel);
  if(ds.mic!=null){if(!cur)return;if(micOn&&(ds.mic==="1"||ds.mic===micKey))return micStop();return micStart(ds.mic==="1"?"":ds.mic)}
  const gt=ds.blank||(ds.print||ds.del||ds.pdf?(findDoc(ds.print||ds.del||ds.pdf)||{}).tpl:"")||((ds.printCur!=null||ds.pdfCur!=null)&&cur?cur.tpl:"");
  if((ds.blank||ds.print||ds.del||ds.pdf||ds.printCur!=null||ds.pdfCur!=null)&&!canMng(gt))return alert("只有特教業務管理員可以列印、下載或刪除");
