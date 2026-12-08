@@ -19,11 +19,15 @@
   /* 全系統檢視帳號：可以看到系統所有功能與資料（含管理員、本人專用頁面），但只能看、不能新增／修改／刪除。
      特教業務原本就有編輯權限，維持可編輯。登入後頂端有按鈕可切回一般模式（做自己的工作時用）。 */
   window.VIEW_ALL_EMAILS = ["babyanitacvc@gmail.com"];
+  // 行事曆管理帳號：不論是不是「檢視全系統」模式，行事曆都跟管理者一樣（新增、修改、刪除、開放／改回草稿、老師行事曆）
+  window.CAL_ADMINS = ["babyanitacvc@gmail.com"];
   (function () {
     // 'off'：不限制；'all'：檢視全系統（全部唯讀）；'owner'：本身是管理員，只有本人專用頁面唯讀
     window.__viewAllMode = 'off';
     // 檢視模式下仍可寫入：登入紀錄、個人設定、自己的老師資料，以及原本就有權限的特教業務
     const OK_ALL = /^(loginLogs|users|teacherDir|weeklyPrefs|obsPrefs|spedDocs|spedFiles|spedAideDocs)\/|^config\/spedAides$/;
+    // 行事曆：檢視全系統帳號擁有完整權限（新增、修改、刪除、開放／改回草稿、老師行事曆整理、上傳雲端）
+    const CAL_OK = /^(calendars|calendarDrafts|teacherCalendar)\//;
     const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|meetingNotices|workPlans|officialDocs|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
     let lastToast = 0;
     function say() {
@@ -37,8 +41,8 @@
       const m = window.__viewAllMode;
       if (m === 'off') return false;
       if (m === 'owner') return path == null ? false : OWNER_COLS.test(path);
-      if (path != null && OK_ALL.test(path)) return false;
-      try { if (path == null && window.__kgApp && window.__kgApp.view === 'sped') return false; } catch (e) {}
+      if (path != null && (OK_ALL.test(path) || CAL_OK.test(path))) return false;
+      try { if (path == null && window.__kgApp && (window.__kgApp.view === 'sped' || window.__kgApp.view === 'calendar')) return false; } catch (e) {}
       return true;
     }
     function err() { say(); const e = new Error('檢視全系統模式，不能修改'); e.code = '唯讀檢視模式，不能修改'; return e; }
@@ -453,6 +457,12 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             🧩 特教業務
             <span x-show="spedPending.length>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="spedPending.length" title="等待審核"></span>
           </button>
+          <button x-show="currentUser && !restrictedPW" @click="view='worksheet'"
+            class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
+            :class="view==='worksheet' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
+            🖍️ 學習單
+            <span x-show="(isAdmin ? worksheetPending.length : worksheetReturned.length)>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="isAdmin ? worksheetPending.length : worksheetReturned.length" :title="isAdmin ? '等待檢視' : '被退件，請修改'"></span>
+          </button>
           
           
           
@@ -469,7 +479,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             :class="view==='students' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             👧 全園幼生名冊
           </button><button style="outline:2px solid #d9a93a;outline-offset:-2px;" x-show="isAdmin" @click="view='admin'"
-            x-effect="if (!titleTimer) document.title = (isAdmin && (adminPendingCount+weeklyPendingCount+healthPending.length)>0 ? `(${adminPendingCount+weeklyPendingCount+healthPending.length}) ` : '') + baseTitle"
+            x-effect="if (!titleTimer) document.title = (isAdmin && (adminPendingCount+weeklyPendingCount+healthPending.length+worksheetPending.length)>0 ? `(${adminPendingCount+weeklyPendingCount+healthPending.length+worksheetPending.length}) ` : '') + baseTitle"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='admin' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             📋 管理者後台
@@ -508,7 +518,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
-        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到，但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯）。要做自己的工作，請按右上角「切回一般」。</div>
+        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
         <section x-show="view==='home'" class="space-y-5">
@@ -567,6 +577,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📅</span></div>
             <h3 class="font-heading font-black text-base mt-3">行事曆</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">本學期每月節慶、行政、教保活動、健康安全與社區活動</p>
+          </button>
+          <button type="button" x-show="!restrictedPW" @click="view='worksheet'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🖍️</span><span x-show="(isAdmin ? worksheetPending.length : worksheetReturned.length)>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="isAdmin ? `待檢視 ${worksheetPending.length}` : `退件 ${worksheetReturned.length}`"></span></div>
+            <h3 class="font-heading font-black text-base mt-3">學習單</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">依類別（語文區、數學區、社區踏查、其他）與年齡層上傳學習單 PDF 或連結給管理員檢視</p>
           </button>
             </div>
           </div>
@@ -1018,6 +1033,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         <!-- ============ 特教業務 ============ -->
         <section x-show="view==='sped' && currentUser" x-effect="window.SpedForm && SpedForm.sync($data, view==='sped' && !!currentUser)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="spRoot" x-ignore></div></div>
+        </section>
+
+        <!-- ============ 學習單 ============ -->
+        <section x-show="view==='worksheet' && currentUser && !restrictedPW" x-effect="window.WorksheetUI && WorksheetUI.sync($data, view==='worksheet' && !!currentUser && !restrictedPW)" class="space-y-4">
+          <div class="paper-card rounded-3xl p-6 shadow-card"><div id="wsRoot" x-ignore></div></div>
         </section>
 
         <!-- ============ 各式表格（空白表格 PDF） ============ -->
@@ -2033,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L157</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L166</footer>
     </div>
   </template>
 
@@ -3142,7 +3162,7 @@ const reasonLine2=l=>(l.kind==="ext"&&l.ext&&String(l.ext.note||"").trim()?`<div
 const badge=l=>{const s=STAT[l.status||'draft']||STAT.draft;return `<span style="font-size:12px;font-weight:700;color:${s[1]};border:1px solid ${s[1]};border-radius:999px;padding:0 8px;margin-left:6px">${s[0]}</span>`};
 const clsOpts=v=>{v=String(v||"").trim();const adm=!!(d&&d.isAdmin),mine=adm?[]:pairCls();if(!adm&&!mine.length)return `<option value="${esc(v)}" selected>${v?esc(v):"（管理員還沒設定您的班級）"}</option>`;const L0=adm?allClsList():[...new Set(mine)].sort((a,b)=>a.localeCompare(b,"zh-Hant"));if(v&&!L0.includes(v))L0.unshift(v);return `<option value="" ${v?"":"selected"}>（請選擇班級）</option>`+L0.map(c=>`<option value="${esc(c)}" ${c===v?"selected":""}>${esc(c)}</option>`).join("")+(adm?`<option value="__other">其他（自己輸入）…</option>`:"")};const allClsList=()=>{let f={};try{f=FD()||{}}catch(e){}return [...new Set([...(d.classes||[]),...Object.keys(f),...logs.map(l=>l.cls),"梔子花班","風鈴草班","山茶花班","幸運草班","仙草花班","兩歲專班"].map(x=>String(x||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"))};const FD=()=>window.__driveFolders||{};
 const folderLink=c=>FD()[c]?`<a class="wkb" href="${esc(FD()[c])}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">📂 開啟「${esc(c)}」雲端硬碟</a>`:"";
-const folderBar=cs=>{const a=cs.filter(c=>FD()[c]).map(folderLink).join("");return a?`<div class="wkbar"><span style="font-size:13px;font-weight:700">☁️ 班級雲端硬碟：</span>${a}</div>`:""};
+const folderBar=cs=>{const L=cs.filter(c=>FD()[c]);if(!L.length)return"";const a=L.length>1?`<select id="wkfdsel" style="border:1px solid #cdbf9e;border-radius:8px;padding:5px 8px;font-size:14px;max-width:100%"><option value="">📂 選擇班級，開啟該班雲端硬碟…</option>${L.map(c=>`<option value="${esc(c)}">📂 開啟「${esc(c)}」雲端硬碟</option>`).join("")}</select>`:L.map(folderLink).join("");return `<div class="wkbar"><span style="font-size:13px;font-weight:700">☁️ 班級雲端硬碟：</span>${a}</div>`};
 const nmN=x=>{const t=String(x||"").replace(/\s+/g,"").replace(/老師$/,"");return (d.fixName&&d.fixName(t))||t};const pairCls=()=>{const me=nmN(tName());if(!me)return[];return [...new Set((d.pairObjs||[]).filter(p=>{const t=nmN(p.t);return t&&(t===me||(me.length>=2&&t.length>=2&&(t.includes(me)||me.includes(t))))}).map(p=>String(p.c||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"))};const myClasses=()=>[...new Set([...logs.filter(l=>l.uid===(d.currentUser||{}).uid).map(l=>l.cls),prefs&&prefs.cls].filter(Boolean))];
 const tm=ts=>ts?new Date(ts).toLocaleString("zh-TW",{hour12:false}):"";
 const tms=ts=>{const v=ts&&ts.seconds?ts.seconds*1000:+ts;if(!v)return "";const t=new Date(v),p=n=>String(n).padStart(2,"0");return `${t.getFullYear()-1911}.${p(t.getMonth()+1)}.${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`};
@@ -3247,12 +3267,12 @@ window.WkAdmImp={
   admImp=null;alert("已匯入 "+n+" 份週誌給「"+t.name+"」"+(skip?"（"+skip+" 份之前已匯入，略過）":"")+"。");render()}};
 function allHtml(){const DD=dedupLogs(),logs=DD.arr,subN=l=>["submitted","reviewed","returned"].includes(l.status)?Math.max(l.submitCount||0,DD.cnt[[l.kind||"",l.cls,l.dateFrom,l.dateTo].join("|")]||1):0;const kw=q.trim(),by={};const dk=l=>[l.kind||"",l.cls,l.dateFrom,l.dateTo].join("|"),dc={};logs.forEach(l=>{dc[dk(l)]=(dc[dk(l)]||0)+1});logs.forEach(l=>{const c=l.cls||"（未填班級）";(by[c]=by[c]||[]).push(l)});const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,"zh-Hant"));
  const okS=l=>stF==="all"||(stF==="submitted"?l.status==="submitted":l.status!=="submitted"),okQ=l=>!kw||[l.cls,l.teachers,l.ownerName,l.ownerEmail,l.submittedByName,l.dateFrom].some(v=>String(v||"").includes(kw));
- const sc=a=>a.filter(l=>l.status==="submitted").length,rcn=a=>a.filter(l=>l.status==="reviewed").length,chip=(k,label,a)=>`<button class="wkb ${clsSel===k?"on":""}" data-cls="${esc(k)}">${esc(label)}（已閱 ${rcn(a)}｜待閱 ${sc(a)}）</button>`;
+ const sc=a=>a.filter(l=>l.status==="submitted").length,rcn=a=>a.filter(l=>l.status==="reviewed").length,chip=(k,label,a)=>`<option value="${esc(k)}" ${clsSel===k?"selected":""}>${esc(label)}（已閱 ${rcn(a)}｜待閱 ${sc(a)}）</option>`;
  let rows=(clsSel==null?logs.filter(l=>l.status==="submitted").filter(okS):(clsSel==="*"?logs:(by[clsSel]||[])).filter(l=>l.status==="reviewed")).filter(okQ).sort((a,b)=>String(clsSel==null?b.submittedAt:b.dateFrom).localeCompare(String(clsSel==null?a.submittedAt:a.dateFrom)));
  if(clsSel==null)rows=rows.slice(0,10);
  return `<div class="wk" style="font-family:inherit">${tabs()}${admImpCard()}<div class="wkbar"><b style="font-size:18px">🗂️ 全部老師週誌</b>${DD.n?`<label style="font-size:13px;cursor:pointer"><input type="checkbox" id="wkshowold" ${showOld?"checked":""}> 顯示重複送出的舊版本（${DD.n} 份已隱藏）</label>`:""}<select id="wksf" style="${clsSel==null?"":"display:none;"}border:1px solid #cdbf9e;border-radius:8px;padding:5px 8px;font-size:13px"><option value="all" ${stF==="all"?"selected":""}>全部狀態</option><option value="submitted" ${stF==="submitted"?"selected":""}>只看已送出</option><option value="draft" ${stF==="draft"?"selected":""}>只看草稿</option></select><input type="text" id="wkq" value="${esc(q)}" placeholder="搜尋老師、帳號、日期" style="border:1px solid #cdbf9e;border-radius:8px;padding:5px 10px;font-size:13px"></div>
  ${root.dataset.err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取週誌（${esc(root.dataset.err)}）。請確認 Firestore 規則已加入 weeklyLogs。</p>`:""}
- ${folderBar(Object.keys(FD()))}<p style="font-size:13px;font-weight:700;margin:4px 0">點選班級，查看該班已閱的週誌：</p><div class="wkbar">${chip("*","全部班級",logs)}${names.map(n=>chip(n,n,by[n])).join("")}</div>
+ ${folderBar(Object.keys(FD()))}<div class="wkbar"><span style="font-size:13px;font-weight:700">選擇班級，查看該班已閱的週誌：</span><select id="wkclssel" style="border:1px solid #cdbf9e;border-radius:8px;padding:5px 8px;font-size:14px;max-width:100%"><option value="" ${clsSel==null?"selected":""}>（未選班級：顯示最新送出的週誌）</option>${chip("*","全部班級",logs)}${names.map(n=>chip(n,n,by[n])).join("")}</select></div>
  <p style="font-size:14px;font-weight:700;margin:10px 0 6px">${clsSel==null?"📥 最新送出的週誌（最多 10 份）":clsSel==="*"?"📁 全部班級的已閱週誌":`📁 ${esc(clsSel)} 的已閱週誌`}（${rows.length}）</p>
  ${rows.map(l=>`<div class="wkcard"><div>${ownLine(l)}<b>${esc(l.cls||"（未填班級）")}</b>${(()=>{const w=calcWeeks(l.dateFrom,l.dateTo)||l.weeks||"";return w?` <span style="background:#fff1d6;color:#8a5a00;border:1px solid #e8c36a;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700">📅 ${esc(w)}${l.kind==="ext"?" 班刊":" 週誌"}</span>`:""})()}　${badge(l)}${extBadge(l)}${subN(l)>1?` <span style="background:#e8f0fb;color:#1f3d7a;border:1px solid #9db8e0;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700">🔁 第${subN(l)}次送出</span>`:""}<br><span style="font-size:12px;color:#7a6f57">${roc(l.dateFrom)}－${roc(l.dateTo)}　｜　送出者：<b style="color:#2f5597">${esc(who(l))}</b>${l.submittedAt?`　｜　送出：${tm(l.submittedAt)}`:""}</span>${reasonLine2(l)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${l.status==='submitted'||l.status==='reviewed'?`<button class="wkb" data-return="${l.id}" style="color:#d35400">↩ 退件</button>`:""}${l.status==='submitted'?`<button class="wkb on" data-reviewed="${l.id}">✔ 標記已閱</button>`:""}<button class="wkb" data-open="${l.id}">檢視／編輯</button>${l.kind==="ext"?extBtns(l):`<button class="wkb" data-updf="${l.id}">☁️ 上傳PDF</button><button class="wkb" data-print="${l.id}">🖨️ 列印</button>`}<button class="wkb" data-rm="${l.id}" style="color:#c0392b">🗑 刪除</button></div></div>`).join("")||`<p style="color:#9a917a;text-align:center;padding:24px 0">${clsSel==null?"沒有符合條件的週誌":"這個班級還沒有「標記已閱」的週誌"}</p>`}</div>`}
 function mineHtml(){const adm=false,kw=q.trim();const rows=logs.filter(l=>l.uid===(d.currentUser||{}).uid||(l.sharedWith||[]).includes(myEmail())||l._cls).filter(l=>!kw||[l.cls,l.teachers,l.ownerName,l.dateFrom].some(v=>String(v||"").includes(kw))).sort((a,b)=>String(b.dateFrom).localeCompare(String(a.dateFrom)));
@@ -3307,7 +3327,7 @@ function bind(){
   const rk=t.dataset&&t.dataset.rk;if(rk&&cur){setPath(cur,rk,t.textContent.replace(/\s/g,"")?RTM+rtClean(t.innerHTML):"");later();return}
   const k=t.dataset&&t.dataset.k;if(!k||!cur||t.type==="checkbox"||t.tagName==="SELECT")return;setPath(cur,k,t.value);if(t.tagName==="TEXTAREA")grow(t);
   if(k==="t1"||k==="t2")cur.teachers=tch(cur);if(k==="dateFrom"){cur.sem=semOf(t.value);const s=root.querySelector('[data-k="sem"]');if(s)s.value=cur.sem}if(k==="dateFrom"||k==="dateTo"){cur.weeks=calcWeeks(cur.dateFrom,cur.dateTo);const wk=root.querySelector('[data-k="weeks"]');if(wk)wk.value=cur.weeks}later()});
- root.addEventListener("change",async e=>{const t=e.target;if(t.id==="wkdup"){try{localStorage.setItem("wkDuplex",t.checked?"1":"0")}catch(e0){}return}if(t.id==="wksf"){stF=t.value;render();return}
+ root.addEventListener("change",async e=>{const t=e.target;if(t.id==="wkdup"){try{localStorage.setItem("wkDuplex",t.checked?"1":"0")}catch(e0){}return}if(t.id==="wksf"){stF=t.value;render();return}if(t.id==="wkclssel"){clsSel=t.value===""?null:t.value;render();return}if(t.id==="wkfdsel"){const u=t.value&&FD()[t.value];t.value="";if(u)window.open(u,"_blank","noopener");return}
   if(t.id==="wkshowold"){showOld=t.checked;render();return}
   if(t.dataset&&t.dataset.impck!==undefined&&t.hasAttribute("data-impck")){if(impState){if(t.checked)impState.sel.add(t.dataset.impck);else impState.sel.delete(t.dataset.impck)}return}
   if(t.dataset&&t.dataset.shck!==undefined&&t.hasAttribute("data-shck")){if(shareState){if(t.checked)shareState.sel.add(t.dataset.shck);else shareState.sel.delete(t.dataset.shck)}return}
@@ -3422,7 +3442,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    spedPending: [], spedReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -3509,7 +3529,8 @@ function kgApp() {
             let off = false; try { off = localStorage.getItem('viewAllOff') === '1'; } catch (e3) {}
             if (this.canViewAll && !off) {
               window.__viewAllMode = this.isAdmin ? 'owner' : 'all';
-              this.isViewAll = true; this.isOwner = true;
+              // 本人專用（巡堂紀錄、會議紀錄、園務計畫、公文、經費審核）不開放給檢視全系統帳號
+              this.isViewAll = true;
               if (!this.isAdmin) { this.isAdmin = true; this.isEditor = false; }
             }
           }
@@ -3778,6 +3799,30 @@ function kgApp() {
               first = false;
             }, () => {}));
           });
+        }
+      }
+      { // 學習單：管理員收到「送出」通知與待檢視數字；送出的老師收到「已完成／退件」通知（LINE 由管理員按鈕時另外傳）
+        const me = firebase.auth().currentUser, mm = ((me && me.email) || '').toLowerCase();
+        if (me && !this.restrictedPW) {
+          if (this.isAdmin) { let first = true, told = false;
+            this.unsubs.push(this.db.collection('worksheets').where('status', '==', 'submitted').onSnapshot(s => {
+              if (!first) s.docChanges().forEach(c => { if (c.type === 'added' && !c.doc.metadata.hasPendingWrites) { const x = c.doc.data(); this.notifyMe('學習單已送出', `${x.subName || x.ownerName || x.ownerEmail || ''} 送出了【${x.cat || ''}】「${x.title || ''}」，等待檢視`, '學習單', 'ws-' + c.doc.id + '-' + (x.subAt || '')); } });
+              this.worksheetPending = s.docs.map(d => d.id);
+              if (first && !told && this.worksheetPending.length) { told = true; setTimeout(() => this.showToast(`🖍️ 有 ${this.worksheetPending.length} 份學習單等待檢視`, 8000), 2500); }
+              first = false;
+            }, e => console.warn('讀取學習單送出狀態失敗', e)));
+          }
+          const seen = new Set(); let first = true;
+          this.unsubs.push(this.db.collection('worksheets').where('uid', '==', me.uid).onSnapshot(s => {
+            if (!first) s.docChanges().forEach(c => { const x = c.doc.data(), k = c.doc.id + '-' + x.rvAt;
+              if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || (x.status !== 'done' && x.status !== 'returned') || !x.rvAt || x.rvAt < Date.now() - 120000 || x.rvBy === mm || seen.has(k)) return;
+              seen.add(k);
+              this.notifyMe(x.status === 'returned' ? '學習單被退件' : '學習單已完成檢視', x.status === 'returned' ? `【${x.cat || ''}】「${x.title || ''}」退件原因：${x.rvNote || ''}` : `【${x.cat || ''}】「${x.title || ''}」管理員已檢視完成${x.rvNote ? '：' + x.rvNote : ''}`, '學習單', 'wsrv-' + k);
+            });
+            const ret = s.docs.filter(d => d.data().status === 'returned');
+            if (first && ret.length && !this.isAdmin) setTimeout(() => this.showToast(`🖍️ 您有 ${ret.length} 份學習單被退件，請到「學習單」修改後重新送出`, 9000), 3000);
+            this.worksheetReturned = ret.map(d => d.id); first = false;
+          }, () => {}));
         }
       }
       if (firebase.auth().currentUser && window.SpedForm && SpedForm.remind) setTimeout(() => { try { SpedForm.remind(this); } catch (e) { console.warn('特教繳交提醒失敗', e); } }, 2500); // 六類輔導紀錄：每月 5 號前送出上個月的紀錄（系統通知）
@@ -4805,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L157</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L166</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7089,7 +7134,7 @@ function renderTabs(){
 
 /* ---------- render ---------- */
 function render(){
-  const canE = () => !!S.realAdmin || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
+  const canE = () => !!S.realAdmin || (!!S.calAdmin && S.view==="calendar") || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
   S.isAdmin = canE();
   if (!S.isAdmin && S.view==="activities") S.view="walk";
   S.isAdmin = canE();
@@ -8298,7 +8343,7 @@ function renderCalendar(app){
     str(cur.note) ? h("p",{class:"note"},orgFix(cur.note)) : null,
     h("h1",null,str(cur.title)),
     h("div",{class:"cal-upd"}, cur.updatedAt ? h("span",null,`🕒 最後更新：${calTime(cur.updatedAt)}${str(cur.updatedBy)?"（"+str(cur.updatedBy)+"）":""}`) : h("span",null,"🕒 尚無更新紀錄"),
-      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄")),
+      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄"), S.isAdmin ? calUndoBtn(cur) : null),
     driveLink(cur),
     months.length ? h("div",{class:"subtabs",style:"margin:10px 0 0"}, months.map((m,i)=>
       h("button",{class:"kchip","aria-pressed":String(str(m.month)===nowM), onclick:()=>{ const t=document.getElementById("kb-m"+i); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); }}, str(m.month)+(str(m.month)===nowM?"（本月）":"")+(calIsNew(m.upd)?" 🆕":"")))) : null,
@@ -8307,6 +8352,7 @@ function renderCalendar(app){
       uploadBtn(cur._col, cur),
       S.isAdmin ? h("button",{class:"btn",onclick:()=>editCalendar(cur.id)},"編輯標題") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calDupReport(cur)},"🔍 檢查重複") : null,
+      S.isAdmin ? h("button",{class:"btn",onclick:()=>calRenumber(cur)},"🔢 重新排週次") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>copyDoc(CALD_COL,cur,"title","行事曆（複製後是草稿）",id=>{ S.cal.sel=id; })},"複製") : null,
       S.isAdmin ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份行事曆？",`「${str(cur.title)}」整份刪除後無法復原。`,"刪除",()=>S.db.doc(cur._col+"/"+cur.id).delete().then(()=>toast("已刪除")))},"刪除") : null)));
   if (!months.length) app.append(h("div",{class:"notice"},"這份行事曆還沒有月份。"));
@@ -8404,8 +8450,8 @@ function tcWant(src){
   return o;
 }
 /* 哪些來源的資料可以拿來同步：要讀到伺服器最新資料，而且這個帳號能寫入老師行事曆 */
-const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || !!(S.d && S.d.isOwner));
-const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
+const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || S.calAdmin || !!(S.d && S.d.isOwner));
+const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor || S.calAdmin)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
 function tcSyncSoon(){ if (!S.tc) return; clearTimeout(S.tc._t); S.tc._t = setTimeout(()=>tcSync().catch(e=>console.warn("老師行事曆同步失敗", e)), 1500); }
 async function tcSync(force){
   if (!tcCanSync() || S.tc.busy) return 0;
@@ -8642,6 +8688,81 @@ function calLogView(cal){
       : h("p",{style:"margin:0"},"目前還沒有更新紀錄（從這一版開始記錄）。")),
     h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn primary",onclick:closeModal},"關閉"))));
 }
+/* ---------- 行事曆週次：第 1 週開始日之前的日期算「預備週」，之後從第 1 週往後排 ---------- */
+const calMon = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay()+6)%7)); x.setHours(0,0,0,0); return x; };
+const calYmd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const calPd = v => { const m0 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(v)); return m0 ? new Date(+m0[1], +m0[2]-1, +m0[3]) : null; };
+function calWeekStr(a, b, st){
+  const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
+  const w = d => Math.round((calMon(d) - calMon(st)) / 604800000) + 1;
+  const w1 = w(a), w2 = w(b), rg = `（${md(a)}–${md(b)}）`;
+  if (w2 < 1) return "預備週" + rg;
+  if (w1 < 1) return `預備週、第1${w2>1?"–"+w2:""}週` + rg;
+  return `第${w1}${w2!==w1?"–"+w2:""}週` + rg;
+}
+/* 找出每個月份的起訖日期：有存日期就用，沒有就從「週次」裡的（MM/DD–MM/DD）推算年份 */
+function calMonthRange(m, cal, prevEnd){
+  let a = calPd(m.from), b = calPd(m.to);
+  if (!a){
+    const r = /(\d{1,2})\s*\/\s*(\d{1,2})\s*[–\-~～至]\s*(\d{1,2})\s*\/\s*(\d{1,2})/.exec(str(m.weeks).normalize("NFKC"));
+    if (!r) return null;
+    const t = str(cal.title), y0 = +(t.match(/(\d{3})學年/)||[])[1] || (new Date().getFullYear()-1912);
+    const sem2 = /第二學期|下學期/.test(t);
+    const yOf = mo => y0 + 1911 + (sem2 || mo < 8 ? 1 : 0);
+    a = new Date(yOf(+r[1]), +r[1]-1, +r[2]); b = new Date(yOf(+r[3]), +r[3]-1, +r[4]);
+    if (b < a) b = new Date(b.getFullYear()+1, b.getMonth(), b.getDate());
+  }
+  if (!b || b < a) b = new Date(a.getFullYear(), a.getMonth()+1, 0);
+  return { a, b };
+}
+function calRenumber(cur){
+  const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
+  const rs = months.map(m=>calMonthRange(m, cur));
+  const first = rs.find(Boolean);
+  if (!first){ toast("找不到月份的日期，請先在各月份點選起始日"); return; }
+  /* 預設：第一個月份的第一週當「預備週」，下一週開始算第 1 週 */
+  const def = new Date(calMon(first.a)); def.setDate(def.getDate()+7);
+  const ds = h("input",{class:"in",type:"date",value:calYmd(def)});
+  const box = h("div",{class:"cal-rn"});
+  const calc = () => { const st = calPd(ds.value); return months.map((m,i)=>({ m, nw: st && rs[i] ? calWeekStr(rs[i].a, rs[i].b, st) : str(m.weeks) })); };
+  const show = () => { box.replaceChildren(h("table",{class:"cal-rn-t",style:"width:100%;border-collapse:collapse;font-size:14px"},
+    h("tr",null,h("th",{style:"text-align:left"},"月份"),h("th",{style:"text-align:left"},"原本"),h("th",{style:"text-align:left"},"重新排序後")),
+    calc().map(x=>h("tr",null,h("td",null,str(x.m.month)),h("td",{style:"color:#888"},str(x.m.weeks)||"—"),h("td",{style:x.nw!==str(x.m.weeks)?"font-weight:700;color:#2f6b4f":""},x.nw||"—"))))); };
+  ds.addEventListener("change", show); show();
+  const ok = h("button",{class:"btn primary",onclick:async()=>{
+    if (!calPd(ds.value)){ toast("請選第 1 週開始日"); return; }
+    const rows = calc(), ch = rows.filter(x=>x.nw!==str(x.m.weeks)).map(x=>`${str(x.m.month)}：${str(x.m.weeks)||"（空白）"} → ${x.nw}`);
+    const live0 = calFind(cur.id) || cur;
+    const next = (Array.isArray(live0.months)?live0.months:[]).map(m=>{ const i = months.findIndex(x=>str(x.month)===str(m && m.month)); return i>=0 ? Object.assign({}, m, { weeks: rows[i].nw }) : m; });
+    calUndoPush(live0, "重新排週次");
+    ok.disabled = true;
+    try{ await S.db.doc(live0._col+"/"+live0.id).update(Object.assign({ months: next, startDate: ds.value }, calStamp(live0, { act:"重新排週次", changed: ch.length ? ch : ["第 1 週開始日："+ds.value] })));
+      closeModal(); toast("週次已重新排序（可按「返回上一步」復原）"); render(); }
+    catch(e){ ok.disabled = false; toast(errText(e)); }
+  }},"套用");
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"🔢 重新排週次")),
+    h("div",{class:"mb f"},
+      h("p",{class:"note",style:"margin:0"},"選「第 1 週開始日」，在這之前的日期會標成「預備週」，之後從第 1 週往後排。列印也會跟著改。"),
+      h("label",{class:"fl"},"第 1 週開始日（星期一）",ds), box),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),ok)));
+}
+/* ---------- 行事曆「返回上一步」：記住每次修改前的整份月份內容（重新整理頁面後就清空） ---------- */
+function calUndoPush(cal, label){
+  if (!cal || !cal.id) return;
+  const U = S.calUndo || (S.calUndo = []);
+  U.push({ id: cal.id, col: cal._col, label: str(label)||"修改", at: Date.now(), months: JSON.parse(JSON.stringify(Array.isArray(cal.months)?cal.months:[])), startDate: str(cal.startDate) });
+  if (U.length > 50) U.shift();
+}
+function calUndoBtn(cur){
+  const U = (S.calUndo||[]), last = [...U].reverse().find(x=>x.id===cur.id);
+  if (!last) return null;
+  return h("button",{class:"btn",title:"復原：「"+last.label+"」（"+calTime(last.at)+"）",onclick:()=>confirmBox("返回上一步？",`會把這份行事曆恢復成「${last.label}」之前的樣子（${calTime(last.at)}）。`,"返回上一步",async()=>{
+    const live0 = calFind(cur.id) || cur;
+    const upd = Object.assign({ months: last.months }, last.startDate ? { startDate: last.startDate } : {}, calStamp(live0, { act:"返回上一步", changed:["復原「"+last.label+"」"] }));
+    await S.db.doc(live0._col+"/"+live0.id).update(upd);
+    const i = S.calUndo.lastIndexOf(last); if (i>=0) S.calUndo.splice(i,1);
+    toast("已返回上一步"); render(); })},"↶ 返回上一步");
+}
 /* ---------- 行事曆防呆：找出重複的活動或事務 ---------- */
 const CAL_DATE_RE = /\d{1,2}\s*[\/月.．]\s*\d{1,2}\s*日?|\d{1,2}\s*日|[（(]\s*[一二三四五六日]\s*[)）]|週[一二三四五六日]|星期[一二三四五六日]/g;
 const calNorm = t => str(t).normalize("NFKC").toLowerCase().replace(/[\s ]+/g,"").replace(/[、，,。.．:：;；!！?？~～\-－—–_＿|｜/／\\()（）\[\]【】「」『』〈〉《》"'“”‘’・·•*＊#＃]/g,"");
@@ -8753,17 +8874,15 @@ function editMonth(calId, idx){
     const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
     f.month.value = (a.getMonth()+1) + "月" + (b.getMonth()!==a.getMonth() ? "–" + (b.getMonth()+1) + "月" : "");
     if (st){
-      const w = d => Math.floor((mon(d) - mon(st)) / 604800000) + 1;
-      const w1 = Math.max(1, w(a)), w2 = Math.max(1, w(b));
-      f.weeks.value = `第${w1}${w2!==w1?"–"+w2:""}週（${md(a)}–${md(b)}）`;
-      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始）。` + (a < mon(st) ? "　⚠️ 起始日在第 1 週之前" : "");
+      f.weeks.value = calWeekStr(a, b, st);
+      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始），在這之前的日期算「預備週」。`;
     } else { f.weeks.value = `${md(a)}–${md(b)}`; wkInfo.textContent = "填上「第 1 週開始日」就會自動算週次。"; }
   };
   d0.addEventListener("change", ()=>{ d1.value = ""; calcWeeks(); });
   d1.addEventListener("change", calcWeeks); ds.addEventListener("change", calcWeeks);
   const tas = {}; CAL_CATS.forEach(([k])=>{ tas[k]=calRichEd(arr(m[k])); });
   const err = h("div",{class:"err"});
-  const write = async (next, entry) => S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(cal, entry) : {}));
+  const write = async (next, entry) => { calUndoPush(calFind(calId)||cal, entry ? str(entry.act)+(str(entry.month)?"："+str(entry.month):"") : "修改"); return S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(calFind(calId)||cal, entry) : {})); };
   /* 防呆：邊打字邊檢查重複，重複的那一行會標黃色 */
   const others = months.filter((_,i)=>i!==idx);
   const dupBox = h("div",{class:"cal-dup",hidden:true});
@@ -8790,26 +8909,65 @@ function editMonth(calId, idx){
   const live = () => { dupOK = false; clearTimeout(dupT); dupT = setTimeout(()=>runCheck(false), 400); };
   CAL_CATS.forEach(([k])=>tas[k].addEventListener("input", live)); f.month.addEventListener("input", live); d0.addEventListener("change", live); d1.addEventListener("change", live);
   setTimeout(()=>runCheck(false), 0);
-  const save = h("button",{class:"btn primary",onclick:async()=>{
-    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
-    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
-    err.textContent = "";
-    const data = chk.data;
-    if (ds.value && ds.value!==str(cal.startDate)){ try{ await S.db.doc(cal._col+"/"+calId).update({ startDate: ds.value }); cal.startDate = ds.value; }catch(_){} }
-    /* 更新紀錄：比對修改前後，記下新增、刪除、修改的地方；新增的項目標示「新」 */
-    const old = idx>=0 ? m : {}, df = calDiff(old, data), now = Date.now();
+  /* 即時自動儲存＋返回上一步：停止輸入 1.2 秒後自動存（不用按儲存）；同一次編輯在更新紀錄只記一筆 */
+  const isNew = idx < 0, sid = Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  let pos = idx, lastM = str(m.month), dirty = false, busy = false, again = false, at = null, ht = null, undoPushed = false;
+  const st = h("span",{class:"sch-st"},"☁️ 修改會自動儲存");
+  const setSt = (t,k) => { st.textContent = t; st.className = "sch-st "+(k||""); };
+  const persist = async (data) => {
+    const live0 = calFind(calId) || cal;
+    const cur = (Array.isArray(live0.months)?live0.months:[]).map(x=>Object.assign({},x));
+    const old = isNew ? {} : m, df = calDiff(old, data), now = Date.now();
     const keep = new Set(CAL_CATS.flatMap(([k])=>data[k].map(calKey)));
     const news = calNews(old).filter(x=>x && keep.has(x.k) && calIsNew(x.at));
     CAL_CATS.forEach(([k])=>{ const a = arr(old[k]).map(calKey); data[k].forEach(t=>{ const kk = calKey(t); if (!a.includes(kk) && !news.some(x=>x.k===kk)) news.push({ k:kk, at:now }); }); });
-    data.news = idx>=0 ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
-    const touched = df.added.length || df.removed.length || df.changed.length || idx<0;
-    data.upd = touched ? now : num(old.upd);
-    if (idx>=0) months[idx]=data; else months.push(data);
-    const entry = touched ? { act: idx>=0 ? "修改月份" : "新增月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed } : null;
-    save.disabled=true; try{ await write(months, entry); closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
-  }},"儲存");
-  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後無法復原。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除")))},"刪除月份") : null;
-  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
+    data.news = !isNew ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
+    const changedAny = df.added.length || df.removed.length || df.changed.length || isNew;
+    data.upd = changedAny ? now : num(old.upd);
+    /* 找到這個月份目前的位置（別人可能剛調整過順序） */
+    if (pos >= 0 && !(cur[pos] && [str(m.month), lastM].includes(str(cur[pos].month)))) pos = cur.findIndex(x=>x && [str(m.month), lastM].includes(str(x.month)) && str(x.month));
+    if (pos >= 0 && pos < cur.length) cur[pos] = data; else { cur.push(data); pos = cur.length-1; }
+    if (!undoPushed){ calUndoPush(live0, (isNew ? "新增月份" : "修改月份")+"："+(str(m.month)||data.month)); undoPushed = true; }
+    const upd = { months: cur };
+    if (ds.value && ds.value!==str(live0.startDate)) upd.startDate = ds.value;
+    if (changedAny){
+      const by = calWho(), entry = { at: now, by, sid, act: isNew ? "新增月份" : "修改月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed };
+      upd.changeLog = (Array.isArray(live0.changeLog) ? live0.changeLog : []).filter(e=>!(e && e.sid===sid)).concat([entry]).slice(-80);
+      upd.updatedAt = now; upd.updatedBy = by;
+    }
+    await S.db.doc(cal._col+"/"+calId).update(upd); lastM = str(data.month);
+  };
+  const autoSave = async () => {
+    clearTimeout(at); if (!dirty) return true;
+    if (busy){ again = true; return false; }
+    if (!f.month.value.trim()){ setSt("✏️ 填好月份後才會自動儲存","wait"); return false; }
+    busy = true; setSt("💾 儲存中…","wait"); const snap = JSON.stringify(raw());
+    try{ await persist(readData());
+      if (JSON.stringify(raw())===snap) dirty = false;
+      const t = new Date(), p = n => String(n).padStart(2,"0");
+      setSt(dirty ? "✏️ 編輯中…" : `✓ 已自動儲存 ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`, dirty?"wait":"ok");
+    }catch(e){ setSt("⚠️ 自動儲存失敗："+errText(e),"bad"); busy = false; return false; }
+    busy = false; if (again){ again = false; if (dirty) return autoSave(); } return true; };
+  /* 返回上一步／下一步：記住每一步的內容 */
+  const raw = () => { const d = { month:f.month.value, weeks:f.weeks.value, from:d0.value, to:d1.value, ds:ds.value }; CAL_CATS.forEach(([k])=>d[k]=tas[k].innerHTML); return d; };
+  let hs = [JSON.stringify(raw())], hi = 0;
+  const ub = h("button",{type:"button",class:"btn sm",title:"返回上一步（Ctrl+Z）",onclick:()=>go(-1)},"↶ 上一步");
+  const rb = h("button",{type:"button",class:"btn sm",title:"重做（Ctrl+Y）",onclick:()=>go(1)},"↷ 下一步");
+  const ubtn = () => { ub.disabled = hi<=0; rb.disabled = hi>=hs.length-1; };
+  const commit = () => { const s0 = JSON.stringify(raw()); if (hs[hi]===s0){ ubtn(); return; } hs = hs.slice(0,hi+1); hs.push(s0); if (hs.length>150) hs.shift(); hi = hs.length-1; ubtn(); };
+  const load = o => { f.month.value=o.month; f.weeks.value=o.weeks; d0.value=o.from; d1.value=o.to; ds.value=o.ds; CAL_CATS.forEach(([k])=>{ tas[k].innerHTML = o[k] || "<div><br></div>"; }); };
+  const go = dir => { clearTimeout(ht); commit(); const ni = hi+dir; if (ni<0||ni>=hs.length){ toast(dir<0?"沒有更早的步驟可以返回":"沒有可以重做的步驟"); return; }
+    hi = ni; load(JSON.parse(hs[hi])); ubtn(); touched(true); runCheck(false); toast(dir<0?"已返回上一步":"已重做"); };
+  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
+  const save = h("button",{class:"btn primary",onclick:async()=>{
+    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
+    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
+    err.textContent = ""; clearTimeout(at);
+    save.disabled=true; try{ while (busy) await new Promise(r=>setTimeout(r,100)); await persist(chk.data); dirty = false; closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
+  }},"完成");
+  const freshen = () => { const lv = calFind(calId); if (lv && Array.isArray(lv.months) && lv.months.length===months.length) lv.months.forEach((x,i)=>{ months[i]=Object.assign({},x); }); };
+  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>{ clearTimeout(at); dirty = false; freshen(); confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後，可以在行事曆頁面按「↶ 返回上一步」救回來。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除（可按「返回上一步」復原）"))); }},"刪除月份") : null;
+  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ if (dirty && !(await autoSave())) return; freshen(); const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
   openModal(h("div",null, h("div",{class:"mh"},h("h2",null,idx>=0?"編輯月份":"新增月份")),
     h("div",{class:"mb f"},
       h("div",{class:"cal-dates"}, h("div",{class:"cal-dl"},"📅 點選日期，自動算出月份和週次"),
@@ -8817,7 +8975,14 @@ function editMonth(calId, idx){
       h("div",{class:"f2"},h("label",{class:"fl"},"月份",f.month),h("label",{class:"fl"},"週次／日期（可自行修改）",f.weeks)),
       calRichBar(),
       CAL_CATS.map(([k,l])=>h("div",{class:"fl"},h("span",null,l+" ",h("small",null,"（一行一項，按 Enter 換下一項）")),tas[k])), dupBox, err),
-    h("div",{class:"mf"},del,up,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),save)));
+    h("div",{class:"mf"},del,up,ub,rb,st,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"),save)));
+  ubtn();
+  const mb = $("#kb-layer").querySelector(".modal");
+  mb.addEventListener("input", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("change", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".cal-dup-btns button, .cal-sw"); if (b) setTimeout(()=>touched(),0); });
+  mb.addEventListener("keydown", e=>{ if (!(e.ctrlKey||e.metaKey)) return; const t=e.target; if (t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA")) return; const k=(e.key||"").toLowerCase(); if (k==="z"&&!e.shiftKey){ e.preventDefault(); go(-1); } else if (k==="y"||(k==="z"&&e.shiftKey)){ e.preventDefault(); go(1); } });
+  S._modalFlush = () => { if (dirty) autoSave(); };
 }
 
 /* ---------- 作息表（自動縮成一頁 A4）與行事曆列印 ---------- */
@@ -8860,20 +9025,27 @@ window.addEventListener("load",function(){fit();setTimeout(function(){window.foc
 }
 function printSchedule(cur){ openPrint(scheduleHtml(cur, false)); }
 
+// 列印時週次與日期分兩行：「第1–4週」／「（02/01–02/28）」，各自不斷行
+function calWeeksHtml(w){
+  const t = str(w).trim(); if (!t) return "<small></small>";
+  const m = t.match(/^(.+?)\s*([（(].*)$/);
+  const wk = m ? m[1].trim().split(/(?<=、)/).map(x=>`<i>${esc(x)}</i>`).join("") : "";
+  return m ? `<small><span>${wk}</span><span>${esc(m[2].trim())}</span></small>` : `<small>${esc(t)}</small>`;
+}
 function calendarHtml(cur, pdf){
   const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
   const ul = a => arr(a).map(t=>`<div>${calRich(t)}</div>`).join("") || "&nbsp;";
   const css = PRINT_BASE + `@page{size:A4 landscape;margin:10mm}
 .wrap{font-size:10pt;line-height:1.4}@media screen{.wrap{max-width:277mm;margin:0 auto;padding:8mm 0}}
 th{background:#f2f2f2;font-weight:bold;text-align:center;vertical-align:middle}td{vertical-align:top}
-td.m{text-align:center;vertical-align:middle;font-weight:bold}td.m small{display:block;font-weight:normal;font-size:.8em;margin-top:3px}
+td.m{text-align:center;vertical-align:middle;font-weight:bold}td.m small{display:block;font-weight:normal;font-size:.8em;margin-top:3px}td.m small span{display:block;white-space:nowrap}td.m small span i{display:inline-block;white-space:nowrap;font-style:normal}td.m small span:first-child{white-space:normal}
 tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}td div{margin:1px 0}`;
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(cur.title)}</title><style>${css}${pdf?".wrap{max-width:none!important;padding:0!important}":""}</style></head><body>
 ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>列印設定：紙張 A4、方向「橫向」，勾選「背景圖形」。</span></div>'}
 <div class="wrap"><div class="hd"><div>${esc(orgFix(cur.note))}</div><div class="t">${esc(cur.title)}</div></div>
-<table><colgroup><col style="width:9%"><col style="width:11%"><col style="width:17%"><col style="width:24%"><col style="width:19%"><col style="width:20%"></colgroup>
+<table><colgroup><col style="width:10%"><col style="width:11%"><col style="width:17%"><col style="width:23%"><col style="width:19%"><col style="width:20%"></colgroup>
 <thead><tr><th>月份</th>${CAL_CATS.map(([,l])=>`<th>${esc(l)}</th>`).join("")}</tr></thead>
-<tbody>${months.map(m=>`<tr><td class="m">${esc(m.month)}<small>${esc(m.weeks)}</small></td>${CAL_CATS.map(([k])=>`<td>${ul(m[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+<tbody>${months.map(m=>`<tr><td class="m">${esc(m.month)}${calWeeksHtml(m.weeks)}</td>${CAL_CATS.map(([k])=>`<td>${ul(m[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
 ${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script>'}</body></html>`;
 }
 function printCalendar(cur){ openPrint(calendarHtml(cur, false)); }
@@ -10943,9 +11115,110 @@ function odNorm(d0){
   p.rows = (Array.isArray(p.rows)?p.rows:[]).map(odRow); p.speakers = (Array.isArray(p.speakers)?p.speakers:[]).map(odSpk);
   d.plan = p;
   ["docType","address","handler","phone","email","recipient","issueDate","docNo","speed","secret","attach","subject","explain","original","copy","principal"].forEach(k=>d[k]=str(d[k]));
+  if (d.tpl==="training") odTplApply(d);
   return d;
 }
 const odTitle = d => { const s = str(d.subject).replace(/\*\*/g,""); const m = s.match(/「([^」]+)」/); return (m ? m[1] : s).slice(0,60) || "（未填主旨）"; };
+
+/* ---------- 研習公文固定範本：只編輯紅框欄位（發文日期、字號、研習名稱、研習日期時間、參與人數、學年度、目的、時數），其他文字固定 ---------- */
+const OD_T0 = { name:"", date:"", start:"13:30", end:"16:30", hours:"", people:"仁德12位教保人員", year:"", goal:"" };
+const odHrsAuto = t => { const m = s => { const x = str(s).match(/^(\d{1,2}):(\d{2})$/); return x ? +x[1]*60 + +x[2] : null; }; const a=m(t.start), b=m(t.end); if (a==null||b==null||b<=a) return ""; const v=Math.round((b-a)/30)/2; return String(v); };
+const odHrsCn = v => /^\d+$/.test(v) && +v>=1 && +v<=20 ? odCn(+v) : v;
+const odAp = t => { const x = str(t).match(/^(\d{1,2}):/); return x ? (+x[1] >= 12 ? "下午" : "上午") : ""; };
+const odTplYear = t => { const dt = odYmd(t.date); return str(t.year).trim() || (dt ? String(dt.y - (+dt.m < 8 ? 1 : 0)) : ""); };
+function odTplApply(d){
+  const t = d.t = Object.assign({}, OD_T0, d.t||{}); Object.keys(OD_T0).forEach(k=>t[k]=str(t[k]));
+  const dt = odYmd(t.date), nm = t.name.trim() || "○○○", yr = odTplYear(t) || "　", hrs = str(t.hours).trim() || odHrsAuto(t) || "　";
+  const ap = odAp(t.start), tm = t.start && t.end ? `${ap}${t.start}-${t.end}` : "", ppl = t.people.trim().replace(/。$/,"") || "　";
+  Object.assign(d, { docType:"函", address:"桃園市八德區仁德路320號", handler:"游雅真", phone:"03-3681667", email:"rende8181@gmail.com",
+    recipient:"桃園市政府教育局幼兒教育科", speed:"", secret:"", attach:"", original:"桃園市政府教育局", copy:"" });
+  d.subject = `檢送本園辦理${yr}學年度自行辦理「教保研習—**${nm}**」研習計畫一份，請鑒核。`;
+  d.explain = ["依據幼兒園教保專業知能研習實施辦法辦理。",
+    `研習日期：${dt ? `${dt.y}.${dt.m}.${dt.d}` : "　"} ${tm}共${odHrsCn(hrs)}小時。`,
+    "辦理地點：仁德非營利幼兒園二樓活動室。",
+    `參與人數：${ppl}。`,
+    `檢附教保研習**${nm}**研習實施計畫乙份。`].join("\n");
+  const p = d.plan; p.on = true; p.handler = "游雅真"; p.principalLabel = "園長：";
+  p.head = `桃園市${yr}學年度專業教保研習(自辦研習)`;
+  p.title = `「教保研習-${nm}」實施計畫`;
+  p.body = ["一、依據:", "(一) 幼兒教育及照顧法；幼兒園教保專業知能研習實施辦法。", "二、目的:", t.goal.trim() || "　",
+    "三、承辦單位：桃園市仁德非營利幼兒園", "四、桃園市仁德非營利幼兒園", "　 （桃園市八德區仁德路320號）",
+    "五、參加對象：校內研習(本園之園長、教保服務人員)。",
+    `六、辦理日期：${dt ? `${dt.y} 年 ${dt.m} 月 ${dt.d}日(星期${dt.w})` : "　年　月　日"} ${tm.replace("-","~")}`,
+    `七、研習時數：全程參與者核予 ${hrs} 小時教保研習時數。`].join("\n");
+  p.schedHead = `桃園市${yr}學年度教保自辦研習`;
+  p.schedTitle = `「研習主題：${nm}」`;
+  p.schedDate = dt ? `${dt.y}年${+dt.m}月${+dt.d}日` : "";
+  return d;
+}
+/* 舊的研習公文轉成固定範本：從原本的文字找出紅框欄位 */
+function odToTpl(d){
+  const p = d.plan, sj = str(d.subject).replace(/\*\*/g,""), ex = str(d.explain), bd = str(p.body);
+  const t = Object.assign({}, OD_T0);
+  t.name = ((sj.match(/「教保研習[—\-－]\s*([^」]+)」/)||[])[1] || odTitle(d)).trim();
+  const dm = ex.match(/(\d{2,3})\.(\d{1,2})\.(\d{1,2})/); if (dm) t.date = `${+dm[1]+1911}-${dm[2].padStart(2,"0")}-${dm[3].padStart(2,"0")}`;
+  const tm = (ex.match(/(\d{1,2}:\d{2})\s*[-~～]\s*(\d{1,2}:\d{2})/) || bd.match(/(\d{1,2}:\d{2})\s*[-~～]\s*(\d{1,2}:\d{2})/)); if (tm){ t.start = tm[1].padStart(5,"0"); t.end = tm[2].padStart(5,"0"); }
+  const pm = ex.match(/參與人數[：:]\s*([^\n]*)/); if (pm) t.people = pm[1].trim().replace(/[。\s]+$/,"");
+  const ym = str(p.head).match(/(\d+)學年度/); if (ym) t.year = ym[1];
+  const hm = bd.match(/核予\s*([\d.]+)\s*小時/); if (hm && hm[1] !== odHrsAuto(t)) t.hours = hm[1];
+  const gm = bd.match(/二、目的[:：]?\s*\n([\s\S]*?)\n\s*三、/); if (gm) t.goal = gm[1].trim();
+  if (t.year && t.year === odTplYear(Object.assign({}, t, {year:""}))) t.year = "";
+  d.t = t; d.tpl = "training"; return odTplApply(d);
+}
+function renderOdTplEditor(app, tb){
+  const O = S.od, d = O.draft, t = d.t, p = d.plan, mark = () => { O.dirty = true; };
+  const inp = (o, f, l, ph, extra) => h("label",{class:"fl"},l,h("input",Object.assign({class:"in",value:o[f]||"",placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }}, extra||{})));
+  const ta = (o, f, l, rows, ph) => h("label",{class:"fl"},l,h("textarea",{class:"in",rows:String(rows||2),placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }},o[f]||""));
+  const tin = (f, l, ph, type) => h("label",{class:"fl"},l,h("input",{class:"in",type:type||"text",value:t[f]||"",placeholder:ph||"",
+    [type==="date"||type==="time"?"onchange":"oninput"]:e=>{ t[f]=e.target.value; mark(); if (type==="date"||type==="time") render(); }}));
+  app.append(tb());
+  app.append(h("p",{class:"note",style:"margin:6px 0"},"📌 研習公文固定範本：只要填下面的欄位，其他文字（受文者、說明、依據、承辦單位、參加對象…）都固定，列印時自動帶入。"));
+  const noIn = h("input",{class:"in",value:d.docNo,oninput:e=>{ d.docNo=e.target.value; mark(); }});
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"函　發文"),
+    h("div",{class:"f4"},
+      h("label",{class:"fl"},"發文日期（文末日期同步）",h("input",{class:"in",type:"date",value:d.issueDate,onchange:e=>{ const old=odAutoNo(d.issueDate,O.list,O.edit); d.issueDate=e.target.value; if (!d.docNo || d.docNo===old){ d.docNo=odAutoNo(d.issueDate,O.list,O.edit); noIn.value=d.docNo; } mark(); }})),
+      h("label",{class:"fl"},"發文字號",h("div",{style:"display:flex;gap:4px"},noIn,h("button",{class:"btn sm",title:"依發文日期自動編號",onclick:()=>{ d.docNo=odAutoNo(d.issueDate,O.list,O.edit); noIn.value=d.docNo; mark(); }},"自動"))),
+      h("label",{class:"fl"},"狀態",h("label",{class:"wp-ck"+(d.done?" on":"")},h("input",{type:"checkbox",checked:d.done?true:null,onchange:e=>{ d.done=e.target.checked; mark(); render(); }}),"已發文")))));
+  const autoY = odTplYear(Object.assign({}, t, {year:""})), autoH = odHrsAuto(t);
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"研習內容"),
+    h("label",{class:"fl"},"研習名稱（主旨、說明五、實施計畫名稱、研習主題同步）",h("input",{class:"in",value:t.name,placeholder:"例：拼豆融入幼兒園主題課程與學習區應用",oninput:e=>{ t.name=e.target.value; mark(); }})),
+    h("div",{class:"f4",style:"margin-top:8px"},
+      tin("date","研習日期（說明二、辦理日期同步）","","date"), tin("start","開始時間","","time"), tin("end","結束時間","","time"),
+      tin("hours","研習時數（小時）", autoH ? `自動：${autoH}` : "例：3")),
+    h("div",{class:"f4",style:"margin-top:8px"},
+      tin("people","參與人數","例：仁德12位教保人員"), tin("year","學年度", autoY ? `自動：${autoY}` : "例：115")),
+    h("div",{style:"margin-top:8px"}, h("label",{class:"fl"},"二、目的",h("textarea",{class:"in",rows:"5",placeholder:"為提升教保服務人員…",oninput:e=>{ t.goal=e.target.value; mark(); }},t.goal)))));
+  const ps = h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"研習課程表與講座（第三頁起，每次研習不同）"),
+    h("div",{class:"f4"}, h("label",{class:"fl"},"研習類別",h("select",{class:"in",onchange:e=>{ p.cat=e.target.value; mark(); }}, OD_CATS.map(([k])=>h("option",{value:k,selected:p.cat===k},k))))));
+  ps.append(...odRowsUI(p, inp, ta, mark));
+  app.append(ps);
+  app.append(h("div",{style:"margin:6px 0;text-align:right"},h("button",{class:"btn sm",onclick:()=>{ if (!confirm("改成自由編輯後，所有文字都可以修改，但不會再自動帶入。確定嗎？")) return; d.tpl=""; mark(); render(); }},"改成自由編輯（全部欄位）")));
+  app.append(tb());
+}
+function odRowsUI(p, inp, ta, mark){
+  const ps = [];
+  const rt = h("div",{class:"od-rows"});
+    p.rows.forEach((r,i)=>{
+      const mv = k => { const j=i+k; if (j<0||j>=p.rows.length) return; const t=p.rows[i]; p.rows[i]=p.rows[j]; p.rows[j]=t; mark(); render(); };
+      rt.append(h("div",{class:"wp-row"},
+        h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
+          h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
+          h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
+        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
+        ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
+    });
+    ps.push(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
+      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
+    ps.push(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
+    p.speakers.forEach((s,i)=>ps.push(h("div",{class:"wp-row"},
+      h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
+      inp(s,"name","講座／助講姓名"), ta(s,"bg","學經歷或背景（照原樣列印）",6,"學歷：…\n經歷：…\n現職：…\n專長：…"))));
+    ps.push(h("button",{class:"btn",onclick:()=>{ p.speakers.push(odSpk({ name:(p.rows.find(r=>r.speaker&&r.speaker!=="幼兒園行政人員")||{}).speaker||"" })); mark(); render(); }},"＋ 新增講座"));
+  return ps;
+}
 
 function renderOfficial(app){
   const O = S.od;
@@ -10965,7 +11238,7 @@ function renderOfficial(app){
     h("div",{class:"abs",style:"display:flex;gap:6px;flex-wrap:wrap"},
       h("button",{class:"btn",onclick:()=>odImport()},"📥 匯入檔案"),
       h("button",{class:"btn",onclick:()=>odNew(false)},"＋ 空白公文"),
-      h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文"))));
+      h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文（固定範本）"))));
   app.append(h("div",{class:"mt-sortbar"},
     h("span",null,`共 ${list.length} 份`),
     h("label",null,"年度：",h("select",{class:"in",onchange:e=>{ O.year=e.target.value; render(); }},
@@ -10996,11 +11269,10 @@ function odNew(training){
   const d = odNorm(last ? { address:last.address, handler:last.handler, phone:last.phone, email:last.email, principal:last.principal, recipient:last.recipient } : {});
   d.docNo = odAutoNo(d.issueDate, O.list);
   if (training){
-    d.recipient = d.recipient || "桃園市政府教育局"; d.original = "桃園市政府教育局";
-    d.plan.on = true; d.plan.handler = d.handler;
+    d.tpl = "training"; d.t = Object.assign({}, OD_T0);
     d.plan.rows = [odRow({time:"13:20-13:30",content:"報到",speaker:"幼兒園行政人員"}), odRow({})];
     d.plan.speakers = [odSpk({})];
-    O.helper = { open:true };
+    odTplApply(d);
   }
   O.draft = d; O.edit = "__new"; O.dirty = false; O.view = null; render();
 }
@@ -11062,7 +11334,11 @@ function renderOfficialEditor(app){
     h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"),
     h("button",{class:"btn",onclick:()=>printOfficial(d)},"🖨 預覽列印"),
     h("button",{class:"btn primary",onclick:e=>odSave(e.currentTarget)},"💾 儲存"));
+  if (d.tpl==="training") return renderOdTplEditor(app, tb);
   app.append(tb());
+  if (p.on) app.append(h("div",{class:"as-form mt-form",style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap"},
+    h("span",{style:"flex:1;min-width:200px"},"這是研習公文嗎？套用固定範本後，只要編輯發文日期、研習名稱、日期時間、人數、目的等欄位，其他文字固定。"),
+    h("button",{class:"btn primary",onclick:()=>{ if (!confirm("套用研習公文固定範本？\n會從目前內容抓出研習名稱、日期、時間、人數、目的等，其他文字改成範本的固定文字（課程表和講座資料保留）。")) return; odToTpl(d); mark(); render(); toast("已套用範本，請檢查欄位"); }},"套用研習範本")));
 
   /* 研習小幫手 */
   const H = O.helper = O.helper || { open:false };
@@ -11110,23 +11386,7 @@ function renderOfficialEditor(app){
       h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"研習課程表（沒有課程時不印）"),
       h("div",{class:"f4"}, inp(p,"schedHead","課程表上標","例：桃園市115學年度教保自辦研習"), inp(p,"schedTitle","研習主題","例：「研習主題：○○」"), inp(p,"schedDate","研習日期","例：116年1月25日"),
         h("label",{class:"fl"},"研習類別",h("select",{class:"in",onchange:e=>{ p.cat=e.target.value; mark(); }}, OD_CATS.map(([k])=>h("option",{value:k,selected:p.cat===k},k))))));
-    const rt = h("div",{class:"od-rows"});
-    p.rows.forEach((r,i)=>{
-      const mv = k => { const j=i+k; if (j<0||j>=p.rows.length) return; const t=p.rows[i]; p.rows[i]=p.rows[j]; p.rows[j]=t; mark(); render(); };
-      rt.append(h("div",{class:"wp-row"},
-        h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
-          h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
-          h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
-        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
-        ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
-    });
-    ps.append(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
-      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
-    ps.append(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
-    p.speakers.forEach((s,i)=>ps.append(h("div",{class:"wp-row"},
-      h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
-      inp(s,"name","講座／助講姓名"), ta(s,"bg","學經歷或背景（照原樣列印）",6,"學歷：…\n經歷：…\n現職：…\n專長：…"))));
-    ps.append(h("button",{class:"btn",onclick:()=>{ p.speakers.push(odSpk({ name:(p.rows.find(r=>r.speaker&&r.speaker!=="幼兒園行政人員")||{}).speaker||"" })); mark(); render(); }},"＋ 新增講座"));
+    ps.append(...odRowsUI(p, inp, ta, mark));
   }
   app.append(ps);
   app.append(tb());
@@ -11199,7 +11459,9 @@ ${str(d.original).trim()?`<div class="cc">正本：${T(d.original)}</div>`:""}${
 <div class="dl">${x?`<span>中</span><span>華</span><span>民</span><span>國</span><span>${x.y}</span><span>年</span><span>${x.m}</span><span>月</span><span>${x.d}</span><span>日</span>`:""}</div>
 </div>`;
 }
+const OD_FONT = `"標楷體","DFKai-SB","BiauKai","BiauKaiTC","TW-Kai","TW-Kai-98_1","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","LXGW WenKai TC",serif`;
 const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
+html,body,body *{font-family:${OD_FONT} !important}
 .pg{font-size:13pt;line-height:1.55}.pg.plan{page-break-before:always;break-before:page}
 .lh{text-align:center;font-size:19pt;font-weight:bold;letter-spacing:1px;margin:4px 0 6px}.lh small{font-size:10pt;font-weight:bold}
 .meta{margin-left:58%;font-size:11.5pt;line-height:1.7;margin-bottom:14px}
@@ -11224,15 +11486,15 @@ const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
 .pf{display:flex;justify-content:space-between;font-size:13pt;margin-top:22px;padding-right:6%}`;
 function odDocHtml(d, withBar){
   d = odNorm(d);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap"><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
 }
 function printOfficial(d){ openPrint(odDocHtml(d, true)); }
 function odWord(d){
   d = odNorm(d);
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title>
-<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body{font-family:"標楷體","DFKai-SB",serif}
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body,p,div,span,b,td,th,small{font-family:"標楷體";mso-ascii-font-family:"標楷體";mso-hansi-font-family:"標楷體";mso-fareast-font-family:"標楷體";mso-bidi-font-family:"標楷體"}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;white-space:pre-wrap}
-${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
+${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/html,body,body \*\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
 .pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}.pf span{margin-right:120pt}</style></head>
 <body><div class="WordSection1">${odLetterHtml(d).replace('<div class="seal"></div>','<p style="height:90pt">&nbsp;</p>')}${odPlanHtml(d).replace(/<div class="pbody">([\s\S]*?)<\/div>/, (m, t)=>`<div class="pbody">${t.split("\n").map(l=>`<p style="margin:0;line-height:2">${l||"&nbsp;"}</p>`).join("")}</div>`)}</div></body></html>`;
   const blob = new Blob(["﻿", html], { type:"application/msword" });
@@ -13281,7 +13543,7 @@ function sync(d, view){
   }
   if (key !== subKey){
     unsubs.forEach(f=>{ try{ f(); }catch(_){} }); unsubs = [];
-    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.failed = ""; S.stale = false;
+    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.calAdmin = (window.CAL_ADMINS||[]).includes(String(d.currentUser.email||"").trim().toLowerCase()); S.failed = ""; S.stale = false;
     if (!d.restrictedPW){   // 限制帳號只讀活動計畫（其他資料規則不開放，訂閱會被拒絕）
     for (const [kind,cfg] of Object.entries(KINDS)){
       const k = S.k[kind]; k.gotP = k.gotC = false;
@@ -13294,7 +13556,7 @@ function sync(d, view){
     unsubs.push(subscribe(d.db.collection(SCH_COL),S.sch,"got",snap=>{ S.sch.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     unsubs.push(subscribe(d.db.collection(CAL_COL),S.cal,"got",snap=>{ S.cal.list=snap.docs.map(x=>({id:x.id,...x.data()})); if (S.tc && !snap.metadata.fromCache){ S.tc.calLive = true; tcSyncSoon(); } }));
     S.cal.drafts = []; S.cal.gotD = false;
-    if (S.realAdmin || S.isEditor) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
+    if (S.realAdmin || S.isEditor || S.calAdmin) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     else S.cal.gotD = true;
     S.patrol = { list:[], got:false, open:null, edit:false, draft:null };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("patrolRecords"),S.patrol,"got",snap=>{ S.patrol.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
@@ -13372,7 +13634,8 @@ function fitOnePage(root,pageMm,widthMm,zoom){
 <script>
 /* ===== 各式表格：線上填寫表格（填寫、儲存、複製、刪除、A4 直式列印） =====
    資料：formDocs/{id} { tpl, title, uid, ownerEmail, ownerName, data:{...}, createdAt, updatedAt }
-   照片：formDocs/{id}/photos/{key} { data: dataURL } */
+   照片：formDocs/{id}/photos/{key} { data: dataURL }
+   權限：ADM_ONLY 的表格只有管理員看得到；其他表格老師看得到自己填的＋自己班級（teacherDir 的 classes，存在 cls）的 */
 (function(){
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const HEAD="桃園市仁德非營利幼兒園(委託社團法人臺灣宛靜文教協會辦理)";
@@ -13529,6 +13792,11 @@ const EDIT_CSS=`
 #ffRoot .ffbar input{border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px;min-width:12rem;flex:1}
 #ffRoot .ffcard{border:1px solid #e3d5b5;border-radius:16px;background:#fffdf8;padding:12px}
 #ffRoot .ffrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:8px 12px}
+#ffRoot .ffgrp{border:1px solid #e3d5b5;border-radius:14px;background:#fffdf6;padding:6px}
+#ffRoot .ffghd{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:6px 8px;font:inherit;font-size:14px;color:inherit;cursor:pointer;text-align:left;border-radius:10px}
+#ffRoot .ffghd:hover{background:#f6efdc}
+#ffRoot .ffcar{width:14px;color:#6b8a5a}
+#ffRoot .ffcnt{font-size:12px;font-weight:700;color:#fff;background:#6b8a5a;border-radius:10px;padding:1px 8px}
 @media (max-width:820px){#ffRoot .ffpage{transform-origin:top left}}
 `;
 
@@ -13557,17 +13825,35 @@ const count=s=>String(s||"").replace(/\s/g,"").length;
 
 /* ---------- 狀態 ---------- */
 let D=null,root=null,docs=[],unsub=null,subUid=null,subAdm=null,listErr="";
+const ADM_ONLY=["injury","newstaff","supplies"]; /* 只有管理員看得到、能填寫 */
+const isAO=t=>ADM_ONLY.includes(t);
+let myCls=[],myClsAt=0,allCls=[],backfilled=false;
 let cur=null; // {id,tpl,title,vals,photos,uid,ownerName}
 let dirty=false,saving=false,timer=null,stMsg="",filt="";
+const openG=new Set(); /* 已填清單：展開中的表格類型（預設全部收合） */
 const db=()=>firebase.firestore(),me=()=>firebase.auth().currentUser;
 const isAdm=()=>!!(D&&D.isAdmin);
 function myName(){const u=me()||{};return (D&&D.myName)||u.displayName||u.email||""}
 
-function subscribe(){
- const u=me();if(!u)return;const adm=isAdm();if(unsub&&subUid===u.uid&&subAdm===adm)return;
- if(unsub)unsub();subUid=u.uid;subAdm=adm;
- const q=adm?db().collection("formDocs"):db().collection("formDocs").where("uid","==",u.uid);
- unsub=q.onSnapshot(s=>{docs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));listErr="";if(!cur)renderList()},e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()});
+const visTpl=()=>isAdm()?TPL:TPL.filter(t=>!isAO(t.id));
+const clsOpts=()=>isAdm()?allCls:myCls;
+async function subscribe(){
+ const u=me();if(!u)return;const adm=isAdm();
+ if(Date.now()-myClsAt>300000){myClsAt=Date.now();
+  try{if(adm){const sn=await db().collection("teacherDir").get();allCls=[...new Set(sn.docs.flatMap(x=>(x.data().classes||[]).map(String)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant-TW"))}
+   else{const t=await db().collection("teacherDir").doc(String(u.email||"").toLowerCase()).get();myCls=((t.exists&&t.data().classes)||[]).map(String).filter(Boolean)}}catch(e){}}
+ const key=u.uid+"|"+adm+"|"+myCls.join(",");if(unsub&&subUid===key)return;
+ if(unsub)unsub();subUid=key;subAdm=adm;
+ const err=e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()};
+ const col=db().collection("formDocs"),parts={};
+ const done=()=>{const m=new Map();Object.values(parts).forEach(sn=>sn.docs.forEach(x=>m.set(x.id,{id:x.id,...x.data()})));
+  docs=[...m.values()].filter(x=>adm||!isAO(x.tpl)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));listErr="";
+  /* 舊資料補班級：老師只有一個班時，把自己以前填的表格標上班級，讓同班老師看得到 */
+  if(!adm&&!backfilled&&myCls.length===1&&parts.mine){backfilled=true;docs.filter(x=>x.uid===u.uid&&!x.cls).forEach(x=>col.doc(x.id).update({cls:myCls[0]}).catch(()=>{}))}
+  if(!cur)renderList()};
+ const qs=adm?[["all",col]]:[["mine",col.where("uid","==",u.uid)]].concat(myCls.map(c=>["c:"+c,col.where("cls","==",c)]));
+ const us=qs.map(([k,q])=>q.onSnapshot(sn=>{parts[k]=sn;done()},err));
+ unsub=()=>us.forEach(f=>f());
 }
 
 /* ---------- 清單畫面 ---------- */
@@ -13575,16 +13861,19 @@ function fmt(t){if(!t)return"";const d=new Date(t);return `${d.getFullYear()-191
 function renderList(){
  if(!root)return;const u=me()||{};
  const rows=docs.filter(x=>!filt||x.tpl===filt);
+ /* 依表格類型分組，順序照上面的表格卡片 */
+ const gm=new Map();rows.forEach(x=>{if(!gm.has(x.tpl))gm.set(x.tpl,[]);gm.get(x.tpl).push(x)});
+ const ord=TPL.map(t=>t.id),groups=[...gm.entries()].sort((p,q)=>{const i=ord.indexOf(p[0]),j=ord.indexOf(q[0]);return (i<0?999:i)-(j<0?999:j)});
  root.innerHTML=`<style>${EDIT_CSS}</style>
 <div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:16px">📝 線上表格（直接在系統裡填寫）</b><span style="font-size:12px;color:#7a6f57">填好會自動儲存；列印一律是 A4 直式。</span></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">
-${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button><button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button><button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
+${visTpl().map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}${isAdm()&&isAO(t.id)?`<span style="font-size:11px;font-weight:700;color:#a0522d;background:#fbeee0;border-radius:8px;padding:1px 6px;margin-left:6px">只有管理員看得到</span>`:""}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button><button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button><button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
 </div></div>
-<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${isAdm()?"🗂️ 全部已填的表格":"🗂️ 我填的表格"}</b>
+<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${isAdm()?"🗂️ 全部已填的表格":"🗂️ 我和我班上的表格"}</b>
 <button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.length}）</button>${filt?`<span style="font-size:13px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}</div>
 ${listErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(listErr)}</p>`:""}
-<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${isAdm()&&x.uid!==u.uid?`　｜　填寫人：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有已填的表格，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
+<div style="display:flex;flex-direction:column;gap:8px">${groups.map(([t,list])=>{const T=TP[t]||{},op=!!filt||openG.has(t);return `<div class="ffgrp"><button class="ffghd" data-grp="${esc(t)}"><span class="ffcar">${op?"▾":"▸"}</span><b>${T.icon||"📄"} ${esc(T.name||"其他表格")}</b><span class="ffcnt">${list.length} 份</span><span style="margin-left:auto;font-size:12px;color:#9a917a">${op?"收合":"點開查看"}</span></button>${op?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${list.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.cls?`　｜　班級：${esc(x.cls)}`:""}${x.uid!==u.uid?`　｜　填寫人：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button>${isAdm()||!isAO(x.tpl)?`<button class="ffbtn" data-copy="${x.id}">📄 複製</button>`:""}${isAdm()||x.uid===u.uid?`<button class="ffbtn red" data-del="${x.id}">🗑 刪除</button>`:""}</div></div>`).join("")}</div>`:""}</div>`}).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有已填的表格，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
 }
 
 /* ---------- 編輯畫面 ---------- */
@@ -13594,14 +13883,24 @@ function renderEdit(){
  root.innerHTML=`<style>${EDIT_CSS}</style>
 <div class="ffbar"><button class="ffbtn" data-back="1">← 回表格清單</button><span style="font-weight:800">${T.icon} ${esc(T.name)}</span>
 <input id="ffTitle" value="${esc(cur.title)}" placeholder="這份表格的名稱（方便在清單找到）">
+${clsSel()}
 <button class="ffbtn on" data-save="1">💾 儲存</button><button class="ffbtn" data-print-cur="1">🖨️ 列印（A4 直式）</button>
 <span id="ffSt" style="font-size:12px;color:#7a6f57">${esc(stMsg)}</span></div>
 <div style="font-size:12px;color:#7a6f57;margin:0 0 4px 4px">黃色底的地方可以直接打字；點 ☐ 可以打勾。所有文字（包含項目名稱）都可以修改。</div>
 <div class="ffscroll"><div class="ffpage"><style>${SHEET_CSS}</style>${build(cur.tpl,cur.vals,cur.photos,"edit")}</div></div>`;
  window.scrollTo(0,y);
 }
+/* 班級：決定同班哪些老師看得到（只有管理員表格不分班級） */
+function clsSel(){
+ if(isAO(cur.tpl))return `<span style="font-size:12px;font-weight:700;color:#a0522d">🔒 只有管理員看得到</span>`;
+ const o=clsOpts().slice();if(cur.cls&&!o.includes(cur.cls))o.unshift(cur.cls);
+ if(!o.length)return "";
+ const mine=cur.uid===(me()||{}).uid||isAdm();
+ if(!mine||(o.length===1&&cur.cls===o[0]&&!isAdm()))return `<span style="font-size:12px;color:#7a6f57">班級：<b>${esc(cur.cls||"")}</b></span>`;
+ return `<label style="font-size:12px;color:#7a6f57">班級：<select id="ffCls" style="border:1px solid #e3d5b5;border-radius:8px;padding:3px 6px;font-size:13px">${isAdm()?`<option value=""${cur.cls?"":" selected"}>（不分班級）</option>`:""}${o.map(c=>`<option${c===cur.cls?" selected":""}>${esc(c)}</option>`).join("")}</select></label>`}
 function collect(){
  if(!root||!cur)return;
+ const cs=root.querySelector("#ffCls");if(cs)cur.cls=cs.value;
  root.querySelectorAll("[data-k]").forEach(el=>{let v=el.innerText.replace(/ /g," ");v=el.classList.contains("fb")?v.replace(/\n$/,""):v.replace(/\n+$/,"");cur.vals[el.dataset.k]=v});
  root.querySelectorAll("[data-c]").forEach(el=>{cur.vals[el.dataset.c]=el.dataset.on==="1"});
  const ti=root.querySelector("#ffTitle");if(ti)cur.title=ti.value.trim();
@@ -13616,7 +13915,7 @@ function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=s
 
 async function ensureDoc(){
  if(cur.id)return;const u=me();
- const ref=await db().collection("formDocs").add({tpl:cur.tpl,title:cur.title||TP[cur.tpl].name,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),data:cur.vals,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
+ const ref=await db().collection("formDocs").add({tpl:cur.tpl,title:cur.title||TP[cur.tpl].name,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),cls:isAO(cur.tpl)?"":(cur.cls||""),data:cur.vals,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
  cur.id=ref.id;cur.uid=u.uid;
 }
 async function save(auto){
@@ -13626,7 +13925,7 @@ async function save(auto){
  try{
   if(!cur.title)cur.title=defTitle(cur.tpl,cur.vals);
   if(!cur.id)await ensureDoc();
-  else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
+  else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,...(isAO(cur.tpl)?{}:{cls:cur.cls||""}),updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
   dirty=false;setSt("已儲存 ✓ "+fmt(Date.now()).split(" ")[1]);
   const ti=root&&root.querySelector("#ffTitle");if(ti&&!ti.value)ti.value=cur.title;
  }catch(e){setSt("❌ 儲存失敗");if(!auto)alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請管理員更新 firestore.rules）":(e.message||e)))}
@@ -13637,11 +13936,11 @@ function defTitle(tpl,v){const T=TP[tpl],d=new Date();const who=v.name||v.cls||v
 async function loadPhotos(id){const s=await db().collection("formDocs").doc(id).collection("photos").get();const o={};s.forEach(x=>{o[x.id]=x.data().data});return o}
 async function openDoc(id){
  const x=docs.find(z=>z.id===id);if(!x)return;
- cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid};
+ cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid,cls:x.cls||""};
  dirty=false;stMsg="讀取照片中…";renderEdit();window.scrollTo(0,0);
  try{cur.photos=await loadPhotos(id);stMsg="";collect();renderEdit()}catch(e){setSt("照片讀取失敗")}
 }
-function newDoc(tpl){cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
+function newDoc(tpl){if(isAO(tpl)&&!isAdm())return;cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid,cls:isAO(tpl)||isAdm()?"":(myCls[0]||"")};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
 async function back(){
  if(dirty){await save(true);if(dirty&&!confirm("還有內容沒有儲存成功，確定要離開嗎？"))return}
  cur=null;renderList();window.scrollTo(0,0)}
@@ -13667,8 +13966,9 @@ function printHtml(tpl,vals,photos,title){
 async function printDoc(id){const x=docs.find(z=>z.id===id);if(!x)return;let ph={};try{ph=await loadPhotos(id)}catch(e){}printHtml(x.tpl,x.data||{},ph,x.title)}
 
 async function copyDoc(id){
- const x=docs.find(z=>z.id===id);if(!x)return;const u=me();
- try{const ref=await db().collection("formDocs").add({tpl:x.tpl,title:(x.title||TP[x.tpl].name)+"（複製）",uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),data:x.data||{},createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
+ const x=docs.find(z=>z.id===id);if(!x)return;const u=me();if(isAO(x.tpl)&&!isAdm())return;
+ const cls=isAO(x.tpl)?"":(isAdm()||myCls.includes(x.cls)?(x.cls||""):(myCls[0]||""));
+ try{const ref=await db().collection("formDocs").add({tpl:x.tpl,title:(x.title||TP[x.tpl].name)+"（複製）",uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),cls,data:x.data||{},createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
   const ph=await loadPhotos(id);for(const k of Object.keys(ph))await ref.collection("photos").doc(k).set({data:ph[k],at:Date.now()});
   D.showToast&&D.showToast("已複製一份 ✅")}catch(e){alert("複製失敗："+(e.message||e))}}
 async function delDoc(id){
@@ -13684,6 +13984,7 @@ function onClick(e){
  if(ds.new)return newDoc(ds.new);
  if(ds.blank)return printHtml(ds.blank,{},{},TP[ds.blank].name);
  if(ds.filt!=null){filt=ds.filt;return renderList()}
+ if(ds.grp!=null){if(filt){filt="";openG.delete(ds.grp)}else if(openG.has(ds.grp))openG.delete(ds.grp);else openG.add(ds.grp);return renderList()}
  if(ds.open)return openDoc(ds.open);
  if(ds.print)return printDoc(ds.print);
  if(ds.copy)return copyDoc(ds.copy);
@@ -13703,6 +14004,7 @@ function onClick(e){
 }
 function onInput(e){
  if(!cur)return;const el=e.target;
+ if(el.id==="ffCls"){touch();return}
  if(el.id==="ffTitle"){touch();return}
  if(el.dataset&&el.dataset.k){const w=root.querySelector(`[data-wc="${CSS.escape(el.dataset.k)}"]`);if(w)w.textContent="字數："+count(el.innerText)+" 字";touch()}
 }
@@ -13710,7 +14012,7 @@ function onPaste(e){const el=e.target.closest&&e.target.closest("[contenteditabl
 
 function mount(){
  root=document.getElementById("ffRoot");if(!root||root.dataset.m)return;root.dataset.m="1";
- root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("paste",onPaste);
+ root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("change",e=>{if(e.target.id==="ffCls")onInput(e)});root.addEventListener("paste",onPaste);
  window.addEventListener("beforeunload",e=>{if(cur&&dirty){save(true);e.preventDefault();e.returnValue=""}});
 }
 function sync(d,on){
@@ -14648,6 +14950,235 @@ function sync(d,on){
  subscribe();aSubscribe();if(tab!=="forms"||isRev())fSubscribe();if(!cur)renderList();void adm;
 }
 window.SpedForm={sync,build,TPL,remind,_due:()=>({rows:dueRows(),t:dueTarget()}),_setDocs:x=>{docs=x}};
+})();
+</script>
+
+<script>
+/* ===== 學習單：老師依類別上傳學習單（PDF 檔或連結）給管理員檢視 → 管理員「已完成／退件」（系統通知＋LINE，比照週誌）
+   → 已完成的 PDF 由管理員上傳雲端（依類別放進子資料夾；資料夾網址存在 settings/worksheets，管理員在本頁設定）
+   資料：worksheets/{id}；PDF 切塊存在 worksheets/{id}/chunks（和特教業務檔案庫相同做法） ===== */
+(function(){
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CATS=["語文區","數學區","社區踏查","其他"];
+const CAT_IC={"語文區":"📖","數學區":"🔢","社區踏查":"🌿","其他":"🗂️"};
+const AGES=["大班","中班","小班","兩歲專班"];
+const fk=(c,a)=>c+"|"+a; /* 雲端資料夾：每個「類別｜年齡層」各自一個網址，存在 settings/worksheets 的 folders */
+const COL="worksheets",CHUNK=700000,MAX=20*1024*1024;
+const ST={draft:["⏫ 上傳中","#6b5a45","#f3ede2","#d8ccb5"],submitted:["⏳ 待檢視","#8a5a00","#fff4cc","#e6c65c"],done:["✅ 已完成","#2e6b2e","#e6f4e1","#9fcf94"],returned:["↩️ 退件","#b03a2e","#fdecea","#e6b3ac"]};
+let D=null,root=null,list=[],unsub=null,subKey="",err="",cat="",age="",stF="",q="",form=null,busy="",folder="",folders={},folderIn={},fUnsub=null,fOpen=false;
+let lineOk=false;try{lineOk=localStorage.getItem("wsLineOk")==="1"}catch(e){}
+const db=()=>firebase.firestore(),me=()=>firebase.auth().currentUser;
+const isAdm=()=>!!(D&&D.isAdmin);
+const myMail=()=>String((me()||{}).email||"").toLowerCase();
+const myName=()=>String((D&&D.myName)||(me()||{}).displayName||myMail()||"");
+const fmt=t=>t?new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+const safeUrl=u=>{u=String(u||"").trim();return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:""};
+const perr=e=>e&&e.code==="permission-denied"?"沒有權限（請管理員到 Firebase 發布最新的 firestore.rules，加入 worksheets）":(e&&(e.message||e.code))||String(e);
+const owner=x=>String(x.ownerName||x.ownerEmail||"");
+const fsize=b=>b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round((b||0)/1024))+" KB";
+const fileName=x=>[x.cls,x.age,x.cat,x.title,owner(x)].map(s=>String(s||"").trim()).filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g,"_")+".pdf";
+const lineTip=r=>{if(!r)return"LINE 通知失敗（沒有回應）";if(r.noBinding)return"這位老師尚未綁定 LINE，所以沒有傳 LINE（請她在「🏠 目錄」右下角按「🔔 綁定 LINE」）。";if((r.errors||[]).some(x=>x&&x.status===429)||/monthly limit/.test(String(r.detail||"")+String(r.error||"")))return"本月 LINE 訊息額度已用完，老師開啟系統仍會看到通知與說明。";if(r.error)return"LINE 通知沒有送出："+r.error;if(r.sent>0)return"已傳 LINE 通知給老師 ✅";return"LINE 通知沒有送出"};
+const toB64=b=>new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]||"");fr.onerror=()=>bad(new Error("讀不到檔案"));fr.readAsDataURL(b)});
+function say(m){busy=m;const e=root&&root.querySelector("#wsSt");if(e)e.textContent=m}
+function toast(m){try{D&&D.showToast&&D.showToast(m)}catch(e){}}
+
+/* ---------- 資料 ---------- */
+function subscribe(){
+ const u=me();if(!u)return;const k=u.uid+"|"+(isAdm()?"a":"t");if(k===subKey&&unsub)return;
+ if(unsub)unsub();subKey=k;err="";
+ const ref=isAdm()?db().collection(COL):db().collection(COL).where("uid","==",u.uid);
+ unsub=ref.onSnapshot(s=>{err="";list=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{err=perr(e);render()});
+ /* 雲端資料夾網址只有管理員讀得到（firestore.rules 也擋住非管理員） */
+ if(isAdm()&&!fUnsub)fUnsub=db().collection("settings").doc("worksheets").onSnapshot(d=>{const x=d.exists?d.data():{};folder=x.folder||"";folders=x.folders||{};render()},()=>{});
+}
+async function putChunks(ref,b64,label){
+ const n=Math.max(1,Math.ceil(b64.length/CHUNK));
+ for(let i=0;i<n;i++){say(`上傳中…「${label}」${Math.round(i/n*100)}%`);await ref.collection("chunks").doc(String(i)).set({d:b64.slice(i*CHUNK,(i+1)*CHUNK)})}
+ return n}
+async function delChunks(ref,from){const s=await ref.collection("chunks").get();for(const c of s.docs)if(from==null||+c.id>=from)await c.ref.delete()}
+async function fileBlob(x){
+ const s=await db().collection(COL).doc(x.id).collection("chunks").get();
+ const b64=s.docs.sort((a,b)=>(+a.id)-(+b.id)).map(c=>c.data().d||"").join("");
+ const bin=atob(b64),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+ return new Blob([arr],{type:"application/pdf"})}
+async function openWs(id,dl){
+ const x=list.find(z=>z.id===id);if(!x)return;
+ if(x.kind==="link"){const u=safeUrl(x.url);if(u)window.open(u,"_blank","noopener");else alert("這份學習單的連結不正確");return}
+ if(!x.chunks||x.done===false)return alert("這份學習單的檔案還沒上傳完成");
+ const w=dl?null:window.open("","_blank");if(w)try{w.document.write('<p style="font:16px sans-serif;padding:20px">讀取中，請稍候…</p>')}catch(_){}
+ try{say("讀取檔案中…");const b=await fileBlob(x),u=URL.createObjectURL(b);say("");
+  if(dl){const a=document.createElement("a");a.href=u;a.download=fileName(x);document.body.appendChild(a);a.click();a.remove()}
+  else if(w)w.location.href=u;else window.open(u,"_blank");
+  setTimeout(()=>URL.revokeObjectURL(u),120000)}
+ catch(e){say("");if(w)try{w.close()}catch(_){}alert("讀取失敗："+perr(e))}}
+
+/* ---------- 老師：上傳／修改後送出 ---------- */
+function defAge(){try{const a=localStorage.getItem("wsAge");if(AGES.includes(a))return a}catch(e){}return ""}
+function defCls(){try{const c=localStorage.getItem("wsCls");if(c)return c}catch(e){}return ""}
+function newForm(){form={id:null,cat:cat||CATS[0],age:age||defAge(),title:"",cls:defCls(),note:"",kind:"pdf",url:"",file:null,oldName:""};render();setTimeout(()=>{const e=root.querySelector('[data-f="title"]');if(e)e.focus()},30)}
+function editForm(id){const x=list.find(z=>z.id===id);if(!x)return;form={id:x.id,cat:x.cat||CATS[0],age:x.age||"",title:x.title||"",cls:x.cls||"",note:x.note||"",kind:x.kind==="link"?"link":"pdf",url:x.url||"",file:null,oldName:x.kind==="pdf"&&x.chunks?(x.name||"已上傳的 PDF"):""};render();try{root.scrollIntoView({block:"start"})}catch(e){}}
+async function submitForm(){
+ const F=form;if(!F)return;const u=me();if(!u)return;
+ const title=F.title.trim(),cls=F.cls.trim(),note=F.note.trim();
+ if(!CATS.includes(F.cat))return alert("請選擇類別");
+ if(!AGES.includes(F.age))return alert("請選擇年齡層（大班、中班、小班、兩歲專班）");
+ if(!title)return alert("請輸入學習單名稱");
+ if(F.kind==="link"){if(!safeUrl(F.url))return alert("請貼上學習單的連結（要以 https:// 開頭）")}
+ else{if(!F.file&&!F.oldName)return alert("請選擇要上傳的 PDF 檔");
+  if(F.file){if(!/\.pdf$/i.test(F.file.name)&&F.file.type!=="application/pdf")return alert("請選擇 PDF 檔案");if(F.file.size>MAX)return alert("PDF 超過 20MB，請先壓縮或減少頁數再上傳")}}
+ const old=F.id?list.find(z=>z.id===F.id):null;
+ if(old&&old.status==="done")return alert("這份學習單管理員已經檢視完成，不能再修改");
+ if(!confirm(`確定要把【${F.cat}・${F.age}】「${title}」送給管理員檢視嗎？\n送出後管理員會收到通知；退件時您會收到通知，修改後可以再送出。`))return;
+ try{cls&&localStorage.setItem("wsCls",cls);localStorage.setItem("wsAge",F.age)}catch(e){}
+ const ref=F.id?db().collection(COL).doc(F.id):db().collection(COL).doc(),now=Date.now();
+ const base={cat:F.cat,age:F.age,title,cls,note,kind:F.kind,url:F.kind==="link"?safeUrl(F.url):"",updatedAt:now};
+ try{
+  if(!old)await ref.set({...base,name:"",size:0,chunks:0,done:false,status:"draft",uid:u.uid,ownerEmail:myMail(),ownerName:myName(),createdAt:now,submitCount:0});
+  else await ref.update({...base,done:false});
+  let fx={};
+  if(F.kind==="pdf"&&F.file){const b64=await toB64(F.file),n=await putChunks(ref,b64,F.file.name);if(old)await delChunks(ref,n);fx={name:F.file.name,size:F.file.size,chunks:n}}
+  else if(F.kind==="link"&&old&&old.chunks){await delChunks(ref);fx={name:"",size:0,chunks:0}}
+  await ref.update({...fx,done:true,status:"submitted",subAt:Date.now(),subName:myName(),subEmail:myMail(),submitCount:((old&&old.submitCount)||0)+1});
+  form=null;say("");toast("已送出給管理員 ✅");render()}
+ catch(e){say("");alert("送出失敗："+perr(e));if(!old){try{await delChunks(ref);await ref.delete()}catch(_){}}}}
+async function delWs(id){
+ const x=list.find(z=>z.id===id);if(!x)return;
+ if(!confirm(`確定要刪除「${x.title||""}」嗎？\n刪除後無法復原${x.driveUrl?"（雲端硬碟裡已上傳的檔案不會被刪除）":""}。`))return;
+ try{const ref=db().collection(COL).doc(id);await delChunks(ref);await ref.delete();toast("已刪除")}catch(e){alert("刪除失敗："+perr(e))}}
+
+/* ---------- 管理員：已完成／退件（比照週誌：退件一定傳 LINE；已完成可選擇是否傳 LINE） ---------- */
+async function review(id,kind){
+ const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ const head=`【${x.cat||""}${x.age?"・"+x.age:""}】${x.title||""}${x.cls?"（"+x.cls+"）":""}`;
+ let note=prompt(kind==="ok"?`「${head}」檢視完成\n\n給老師的說明（可空白）：`:`退回「${head}」\n退回給：${owner(x)}\n\n請輸入退件原因（老師會收到通知）：`,"");
+ if(note===null)return;note=note.trim();if(kind==="ret"&&!note)return alert("退件請寫下退件原因");
+ const mn=myName()||"管理員",upd={status:kind==="ok"?"done":"returned",rvAt:Date.now(),rvBy:myMail(),rvByName:mn,rvNote:note};
+ try{await db().collection(COL).doc(id).update(upd)}catch(e){return alert("操作失敗："+perr(e))}
+ const toE=x.subEmail||x.ownerEmail,msg=kind==="ok"?`✅ 學習單已檢視完成\n${owner(x)} 老師您好\n${head}\n管理員已檢視完成${note?"\n\n管理員說明：\n"+note:""}`:`↩️ 學習單被退回，請修改\n退回給：${owner(x)}\n退回者：${mn}\n${head}\n原因：${note}\n請至系統「🖍️ 學習單」修改後重新送出`;
+ let tip=kind==="ok"&&!lineOk?"（已完成預設不傳 LINE，老師開啟系統就會收到通知。）":"找不到老師的 Email，沒有傳 LINE。";
+ if((kind==="ret"||lineOk)&&toE&&D&&D.notifyLineTo){try{tip=lineTip(await D.notifyLineTo(toE,msg))}catch(e){tip="LINE 通知失敗："+(e.message||e)}}
+ alert((kind==="ok"?"已將這份學習單標記「已完成」":"已退回這份學習單給「"+owner(x)+"」")+"\n"+tip)}
+async function undoReview(id){
+ const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ if(!confirm(`把「${x.title||""}」改回「待檢視」嗎？`))return;
+ try{await db().collection(COL).doc(id).update({status:"submitted"})}catch(e){alert("操作失敗："+perr(e))}}
+
+/* ---------- 管理員：上傳雲端（依類別放進子資料夾） ---------- */
+async function saveFolder(){
+ const nf={...folders};for(const k of Object.keys(folderIn)){const v=String(folderIn[k]||"").trim();if(v&&!(window.PdfUtil&&PdfUtil.folderId(v))){const [c,a]=k.split("|");return alert(`「${c}・${a}」的網址不是雲端硬碟資料夾網址。\n請貼上 https://drive.google.com/drive/folders/… 這種網址。`)}if(v)nf[k]=v;else delete nf[k]}
+ try{await db().collection("settings").doc("worksheets").set({folders:nf,updatedAt:Date.now(),updatedBy:myMail()},{merge:true});folderIn={};toast("已儲存學習單雲端資料夾 ✅")}catch(e){alert("儲存失敗："+perr(e))}}
+const wsFid=x=>{const f=window.PdfUtil?PdfUtil.folderId(folders[fk(x.cat||"其他",x.age||"")]||""):"";return f?{fid:f,sub:""}:{fid:"",sub:""}};
+async function upDrive(id,btn){
+ const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ if(x.kind==="link")return alert("這份學習單是連結，不需要上傳檔案；連結已保存在系統裡。");
+ if(!window.PdfUtil)return alert("上傳元件尚未載入，請重新整理頁面");
+ if(!window.__driveUrl)return alert("管理員尚未設定雲端硬碟上傳網址（管理者後台 → ☁️ 雲端硬碟上傳設定）");
+ if(!x.age)return alert("這份學習單沒有選年齡層，不知道要上傳到哪個資料夾。\n請老師修改後選擇年齡層，或由管理員退件請老師補上。");
+ const {fid,sub}=wsFid(x);if(!fid)return alert(`還沒有設定「${x.cat||"其他"}・${x.age}」的雲端資料夾。\n請在本頁上方「☁️ 學習單雲端資料夾」貼上這一格的資料夾網址後按「儲存」。`);
+ if(x.driveUrl&&!confirm("這份學習單已經上傳過了，要再上傳一次嗎？"))return;
+ const lb=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent="上傳中…"}
+ try{const b=await fileBlob(x);const j=await PdfUtil.upload(b,{filename:fileName(x),subfolder:sub,folderId:fid});
+  await db().collection(COL).doc(id).update({driveUrl:(j&&(j.url||j.fileUrl))||"",driveAt:Date.now(),driveBy:myMail()});
+  toast(`已上傳到雲端「${x.cat||"其他"}・${x.age}」資料夾 ✅`)}
+ catch(e){alert("上傳失敗："+(e.message||e))}
+ finally{if(btn){btn.disabled=false;btn.textContent=lb}}}
+
+/* ---------- 畫面 ---------- */
+function badge(x){const r=ST[x.status||"draft"]||ST.draft;return ` <span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`}
+function info(x){
+ let s=`<span style="font-size:12px;color:#7a6f57">${x.cls?esc(x.cls)+"　｜　":""}${isAdm()?"送出者：<b style=\"color:#2f5597\">"+esc(owner(x))+"</b>　｜　":""}${x.kind==="link"?"🔗 連結":"📕 PDF"+(x.size?"（"+fsize(x.size)+"）":"")}${x.subAt?"　｜　送出："+fmt(x.subAt):""}${x.submitCount>1?"（第"+x.submitCount+"次）":""}</span>`;
+ if(x.note)s+=`<div style="font-size:12px;color:#5a4632;margin-top:2px">💬 ${esc(x.note)}</div>`;
+ if(x.status==="returned")s+=`<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span>${isAdm()?"":"　請按「✏️ 修改後重新送出」"}</div>`;
+ if(x.status==="done")s+=`<div style="font-size:12px;color:#2e6b2e;margin-top:2px">檢視完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvNote?"　｜　說明："+esc(x.rvNote):""}${x.driveAt?"　｜　☁️ 已上傳雲端「"+esc(x.cat||"")+(x.age?"・"+esc(x.age):"")+"」"+fmt(x.driveAt):""}</div>`;
+ return s}
+function btns(x){
+ const mine=x.uid===(me()||{}).uid,st=x.status||"draft";let s=`<button class="ffbtn" data-wsopen="${x.id}">${x.kind==="link"?"🔗 開啟連結":"📕 開啟 PDF"}</button>`;
+ if(x.kind!=="link"&&x.chunks)s+=`<button class="ffbtn" data-wsdl="${x.id}">⬇️ 下載</button>`;
+ if(isAdm()&&st==="submitted")s+=`<button class="ffbtn on" data-wsok="${x.id}">✅ 已完成</button><button class="ffbtn red" data-wsret="${x.id}">↩️ 退件</button>`;
+ if(isAdm()&&st==="done"){if(x.kind!=="link")s+=`<button class="ffbtn${x.driveAt?"":" on"}" data-wsup="${x.id}" title="上傳到「${esc(x.cat||"其他")}${x.age?"・"+esc(x.age):""}」的雲端資料夾">${x.driveAt?"☁️ 已上傳 ✓":"☁️ 上傳雲端"}</button>`;if(safeUrl(x.driveUrl))s+=`<a class="ffbtn" href="${esc(safeUrl(x.driveUrl))}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`;s+=`<button class="ffbtn" data-wsundo="${x.id}" title="改回待檢視">↺</button>`}
+ if(isAdm()&&st==="returned")s+=`<button class="ffbtn" data-wsundo="${x.id}" title="改回待檢視">↺ 改回待檢視</button>`;
+ if(mine&&st!=="done")s+=`<button class="ffbtn${st==="returned"?" on":""}" data-wsedit="${x.id}">✏️ ${st==="returned"?"修改後重新送出":"修改"}</button>`;
+ if((mine&&st!=="done")||isAdm())s+=`<button class="ffbtn red" data-wsdel="${x.id}">🗑 刪除</button>`;
+ return s}
+function formHtml(){
+ const F=form,cl=[...new Set(["幸運草班","梔子花班","仙草花班","風鈴草班","山茶花班","兩歲專班",...((D&&D.classes)||[])])];
+ const inp="border:1px solid #cdbf9e;border-radius:8px;padding:6px 10px;font-size:14px;background:#fffdf8";
+ return `<div class="ffcard" style="background:#f2f7fb;border-color:#b9d3ea"><b style="font-size:16px">${F.id?"✏️ 修改學習單":"＋ 上傳學習單"}</b>
+<div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:8px;font-size:14px">
+<span style="font-weight:700">類別</span><div style="display:flex;gap:6px;flex-wrap:wrap">${CATS.map(c=>`<label style="cursor:pointer;padding:4px 10px;border-radius:999px;border:1px solid ${F.cat===c?"#2F6271":"#cdbf9e"};background:${F.cat===c?"#2F6271":"#fffdf5"};color:${F.cat===c?"#fff":"#5a4632"};font-weight:700"><input type="radio" name="wscat" data-f="cat" value="${c}" ${F.cat===c?"checked":""} style="display:none">${CAT_IC[c]} ${c}</label>`).join("")}</div>
+<span style="font-weight:700">年齡層</span><div style="display:flex;gap:6px;flex-wrap:wrap">${AGES.map(a=>`<label style="cursor:pointer;padding:4px 10px;border-radius:999px;border:1px solid ${F.age===a?"#a0522d":"#cdbf9e"};background:${F.age===a?"#a0522d":"#fffdf5"};color:${F.age===a?"#fff":"#5a4632"};font-weight:700"><input type="radio" name="wsage" data-f="age" value="${a}" ${F.age===a?"checked":""} style="display:none">${a}</label>`).join("")}${F.age?"":`<span style="font-size:12px;color:#b03a2e;align-self:center">請選擇年齡層</span>`}</div>
+<span style="font-weight:700">名稱</span><input data-f="title" value="${esc(F.title)}" placeholder="例如：認識注音符號ㄅㄆㄇ" style="${inp}">
+<span style="font-weight:700">班級</span><div><input data-f="cls" list="wsClsList" value="${esc(F.cls)}" placeholder="選擇或輸入班級" style="${inp};max-width:14rem"><datalist id="wsClsList">${cl.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
+<span style="font-weight:700">檔案</span><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="cursor:pointer"><input type="radio" name="wskind" data-f="kind" value="pdf" ${F.kind==="pdf"?"checked":""}> 📕 上傳 PDF</label><label style="cursor:pointer;margin-left:8px"><input type="radio" name="wskind" data-f="kind" value="link" ${F.kind==="link"?"checked":""}> 🔗 貼上連結</label></div>
+<span></span><div>${F.kind==="pdf"?`<input type="file" id="wsFile" accept=".pdf,application/pdf" style="font-size:13px"><div style="font-size:12px;color:#7a6f57;margin-top:2px">${F.file?"已選擇："+esc(F.file.name)+"（"+fsize(F.file.size)+"）":F.oldName?"目前的檔案："+esc(F.oldName)+"（不換檔就不用選）":"PDF 檔，20MB 以內"}</div>`:`<input data-f="url" value="${esc(F.url)}" placeholder="https://（Canva、Google 雲端硬碟等分享連結）" style="${inp};width:100%;box-sizing:border-box"><div style="font-size:12px;color:#7a6f57;margin-top:2px">請確認連結已開放「知道連結的任何人」可以檢視</div>`}</div>
+<span style="font-weight:700">備註</span><input data-f="note" value="${esc(F.note)}" placeholder="想跟管理員說的話（可空白）" style="${inp}">
+</div>
+<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="ffbtn on" data-wssubmit="1" style="font-size:14px;padding:5px 14px">📨 送出給管理員</button><button class="ffbtn" data-wscancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
+function render(){
+ if(!root)return;
+ const adm=isAdm(),me0=me();if(!me0){root.innerHTML="";return}
+ const qq=q.trim().toLowerCase();
+ const rows=list.filter(x=>x.done!==false||x.uid===me0.uid).filter(x=>!cat||x.cat===cat).filter(x=>!age||x.age===age).filter(x=>!stF||x.status===stF)
+  .filter(x=>!qq||[x.title,x.cls,x.note,x.ownerName,x.ownerEmail].join(" ").toLowerCase().includes(qq))
+  .sort((a,b)=>{const p=s=>adm?(s==="submitted"?0:1):(s==="returned"?0:1);return p(a.status)-p(b.status)||((b.subAt||b.updatedAt||0)-(a.subAt||a.updatedAt||0))});
+ const cnt=c=>list.filter(x=>x.done!==false&&(!c||x.cat===c)).length,pend=c=>list.filter(x=>x.status==="submitted"&&(!c||x.cat===c)).length;
+ const chip=(c,lb)=>`<button class="ffbtn${cat===c?" on":""}" data-wscat="${c}" style="font-size:13px;padding:4px 12px">${lb}（${cnt(c)}）${adm&&pend(c)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 6px">${pend(c)}</span>`:""}</button>`;
+ const inCat=x=>x.done!==false&&(!cat||x.cat===cat),acnt=a=>list.filter(x=>inCat(x)&&(!a||x.age===a)).length,apend=a=>list.filter(x=>x.status==="submitted"&&(!cat||x.cat===cat)&&(!a||x.age===a)).length;
+ const achip=(a,lb)=>`<button class="ffbtn" data-wsage="${a}" style="font-size:12px;padding:3px 10px;${age===a?"background:#a0522d;color:#fff;border-color:#a0522d":""}">${lb}（${acnt(a)}）${adm&&apend(a)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 5px">${apend(a)}</span>`:""}</button>`;
+ const fid=k=>window.PdfUtil?PdfUtil.folderId(folderIn[k]!=null?folderIn[k]:(folders[k]||"")):"",nSet=CATS.reduce((n,c)=>n+AGES.filter(a=>fid(fk(c,a))).length,0);
+ const fGrid=`<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:4px"><tr><th style="text-align:left;padding:3px 4px">類別＼年齡層</th>${AGES.map(a=>`<th style="text-align:left;padding:3px 4px">${a}</th>`).join("")}</tr>${CATS.map((c,ci)=>`<tr><th style="text-align:left;padding:3px 4px;white-space:nowrap">${CAT_IC[c]} ${c}</th>${AGES.map((a,ai)=>{const k=fk(c,a),v=folderIn[k]!=null?folderIn[k]:(folders[k]||""),f=fid(k);return `<td style="padding:3px 4px;vertical-align:top"><input id="wsF${ci}_${ai}" data-fk="${esc(k)}" value="${esc(v)}" placeholder="貼上資料夾網址" style="width:100%;box-sizing:border-box;border:1px solid ${v&&!f?"#e6b3ac":"#cdbf9e"};border-radius:6px;padding:3px 6px;font-size:12px">${f?`<a href="https://drive.google.com/drive/folders/${esc(f)}" target="_blank" rel="noopener" style="font-size:11px;color:#2f5597">開啟資料夾</a>`:""}</td>`}).join("")}</tr>`).join("")}</table>`;
+ /* 重畫時保留游標位置（打字時資料更新不會跳掉） */
+ const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f&&ae.type!=="radio"?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
+ root.innerHTML=`<style>#wsRoot .ffbtn{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632}#wsRoot .ffbtn:hover{background:#f5ecd6}#wsRoot .ffbtn:disabled{opacity:.6;cursor:wait}#wsRoot .ffbtn.on{background:#6f8f5f;color:#fff;border-color:#6f8f5f}#wsRoot .ffbtn.red{color:#c0392b;border-color:#e6b3ac}#wsRoot .ffcard{border:1px solid #e3d5b5;border-radius:16px;background:#fffdf8;padding:12px;margin-bottom:8px}#wsRoot .ffrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:8px 12px}</style><div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">🖍️ 學習單${adm?"（管理員檢視）":""}</b>${form?"":`<button class="ffbtn on" data-wsnew="1" style="font-size:14px;padding:5px 14px">＋ 上傳學習單</button>`}</div>
+<div style="font-size:12px;color:#5a6b52;margin-top:4px">${adm?"老師依類別送出的學習單會出現在這裡。檢視後按「✅ 已完成」或「↩️ 退件」，老師會收到通知（退件一定會傳 LINE）；已完成的 PDF 可以按「☁️ 上傳雲端」，自動放進該「類別・年齡層」設定的雲端資料夾。":"選擇類別和年齡層（大班、中班、小班、兩歲專班），上傳學習單的 PDF 檔或貼上連結，送給管理員檢視。管理員檢視完成或退件時，您會收到通知；被退件的學習單修改後可以再送出。"}</div>
+${adm?`<div style="margin-top:8px;font-size:13px;background:#f6f1e4;border:1px dashed #cdbf9e;border-radius:10px;padding:6px 10px"><details ${fOpen?"open":""} id="wsFDet"><summary style="cursor:pointer"><b>☁️ 學習單雲端資料夾</b> <span style="font-size:11px;font-weight:800;color:#8e4fb8;background:#f3e8fb;border:1px solid #d9bfee;border-radius:999px;padding:0 7px">🔒 只有管理員看得到</span>（每個類別、每個年齡層各一個網址；已設定 ${nSet} / ${CATS.length*AGES.length} 格）</summary>${fGrid}<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="ffbtn on" data-wsfsave="1">儲存網址</button><span style="font-size:11px;color:#7a6f57">按「☁️ 上傳雲端」時，檔案會直接放進該學習單「類別・年齡層」那一格的資料夾。網址可以之後再補。</span></div></details><label style="cursor:pointer;display:block;font-size:12px;margin-top:4px"><input type="checkbox" id="wsLineOk" ${lineOk?"checked":""}> 按「已完成」時也傳 LINE 通知老師（預設不傳，節省 LINE 每月額度；退件一定會傳）</label></div>`:""}
+</div>
+${form?formHtml():""}
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px">${chip("","全部")}${CATS.map(c=>chip(c,CAT_IC[c]+" "+c)).join("")}<span style="flex-basis:100%;height:0"></span><span style="font-size:12px;font-weight:700;color:#7a4a2a">${cat?esc(cat)+"・":""}年齡層：</span>${achip("","全部")}${AGES.map(a=>achip(a,a)).join("")}<span style="flex:1"></span><select id="wsStF" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px"><option value="">全部狀態</option>${["submitted","returned","done"].map(s=>`<option value="${s}" ${stF===s?"selected":""}>${ST[s][0]}</option>`).join("")}</select><input id="wsQ" value="${esc(q)}" placeholder="搜尋名稱、班級、老師" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 10px;font-size:13px"></div>
+<div id="wsSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
+${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取學習單（${esc(err)}）</p>`:""}
+<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${CAT_IC[x.cat]||"🗂️"} <span style="color:#2F6271">${esc(x.cat||"其他")}</span>${x.age?`<span style="color:#a0522d">・${esc(x.age)}</span>`:""}｜${esc(x.title||"（未命名）")}</b>${badge(x)}<br>${info(x)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${btns(x)}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:16px 0;font-size:13px">${adm?"目前沒有符合條件的學習單":"還沒有上傳學習單，按「＋ 上傳學習單」開始"}</p>`}</div>`;
+ if(keep){const n=root.querySelector(keep);if(n&&n.type!=="file"){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(_){}}}
+}
+
+/* ---------- 事件 ---------- */
+function onClick(e){
+ const b=e.target.closest("button");if(!b||!root.contains(b))return;const ds=b.dataset;
+ if(ds.wsnew)return newForm();
+ if(ds.wscancel){form=null;return render()}
+ if(ds.wssubmit)return submitForm();
+ if(ds.wscat!=null){cat=ds.wscat;if(form&&!form.id&&cat)form.cat=cat;return render()}
+ if(ds.wsage!=null){age=ds.wsage;if(form&&!form.id&&age)form.age=age;return render()}
+ if(ds.wsopen)return openWs(ds.wsopen,false);
+ if(ds.wsdl)return openWs(ds.wsdl,true);
+ if(ds.wsedit)return editForm(ds.wsedit);
+ if(ds.wsdel)return delWs(ds.wsdel);
+ if(ds.wsok)return review(ds.wsok,"ok");
+ if(ds.wsret)return review(ds.wsret,"ret");
+ if(ds.wsundo)return undoReview(ds.wsundo);
+ if(ds.wsup)return upDrive(ds.wsup,b);
+ if(ds.wsfsave)return saveFolder();
+}
+function onInput(e){
+ const t=e.target;
+ if(t.id==="wsQ"){q=t.value;return render()}
+ if(t.dataset&&t.dataset.fk){folderIn[t.dataset.fk]=t.value;return}
+ if(form&&t.dataset&&t.dataset.f&&t.type!=="radio")form[t.dataset.f]=t.value;
+}
+function onChange(e){
+ const t=e.target;
+ if(t.id==="wsStF"){stF=t.value;return render()}
+ if(t.id==="wsLineOk"){lineOk=t.checked;try{localStorage.setItem("wsLineOk",lineOk?"1":"0")}catch(_){}return}
+ if(t.id==="wsFile"&&form){form.file=(t.files&&t.files[0])||null;return render()}
+ if(form&&t.dataset&&t.dataset.f&&t.type==="radio"){form[t.dataset.f]=t.value;return render()}
+}
+function mount(){
+ root=document.getElementById("wsRoot");if(!root||root.dataset.m)return;root.dataset.m="1";
+ root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("change",onChange);
+ root.addEventListener("toggle",e=>{if(e.target.id==="wsFDet")fOpen=e.target.open},true);
+}
+function sync(d,on){D=d;if(!on)return;mount();if(!me())return;subscribe();render()}
+window.WorksheetUI={sync,CATS};
 })();
 </script>
 
