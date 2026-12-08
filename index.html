@@ -445,6 +445,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='calendar' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             📅 行事曆
+            <span x-show="(calRvPending.length || calRvReturned.length)>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="calRvPending.length || calRvReturned.length" :title="calRvPending.length ? '行事曆修改等待檢視' : '行事曆被退件，請修改'"></span>
           </button>
           <button x-show="currentUser" @click="view='forms'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
@@ -574,7 +575,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">3-5歲班與兩歲專班的一日作息、核心素養與學習重點；主教／副教協同教學與班級照顧流程</p>
           </button>
           <button type="button" x-show="!restrictedPW" @click="view='calendar'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📅</span></div>
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">📅</span><span x-show="calRvPending.length>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待檢視 ${calRvPending.length}`"></span><span x-show="!calRvPending.length && calRvReturned.length>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`退件 ${calRvReturned.length}`"></span></div>
             <h3 class="font-heading font-black text-base mt-3">行事曆</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">本學期每月節慶、行政、教保活動、健康安全與社區活動</p>
           </button>
@@ -2053,7 +2054,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L164</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L165</footer>
     </div>
   </template>
 
@@ -3442,7 +3443,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -3502,7 +3503,7 @@ function kgApp() {
       try { this.storage.setMaxUploadRetryTime(20000); this.storage.setMaxOperationRetryTime(20000); } catch (e) {}
 
       this.auth.onAuthStateChanged(async (user) => {
-        this.unsubs.forEach(fn => fn()); this.unsubs = [];
+        this.unsubs.forEach(fn => fn()); this.unsubs = []; this.calRvPending = []; this.calRvReturned = [];
         this.currentUser = user; this.isAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false; this.canViewAll = false; window.__viewAllMode = 'off';
         this.openGroups = {}; this.itemSearchText = ''; // 每次登入／登出都重置，讓各學習區預設為收合
         this.clearIdleTimer();
@@ -3823,6 +3824,39 @@ function kgApp() {
             if (first && ret.length && !this.isAdmin) setTimeout(() => this.showToast(`🖍️ 您有 ${ret.length} 份學習單被退件，請到「學習單」修改後重新送出`, 9000), 3000);
             this.worksheetReturned = ret.map(d => d.id); first = false;
           }, () => {}));
+        }
+      }
+      { // 行事曆檢視：非管理員（行事曆管理帳號、編輯者）修改後 → 管理員收到「待檢視」通知；管理員按「已完成／退件」→ 修改的人收到通知（系統通知，不傳 LINE）
+        const me = firebase.auth().currentUser, mm = ((me && me.email) || '').toLowerCase();
+        const calAdm = (window.CAL_ADMINS || []).includes(mm), rev = this.isAdmin && !this.isViewAll && !calAdm;
+        if (me && !this.restrictedPW && (this.isAdmin || this.isEditor || calAdm)) {
+          const cols = ['calendars', 'calendarDrafts'], pend = {}, mine = {}, seen = new Set();
+          const tidy = o => Object.keys(o).filter(k => o[k]).sort();
+          cols.forEach(col => {
+            if (rev) { let first = true;
+              this.unsubs.push(this.db.collection(col).where('rvSt', '==', 'pending').onSnapshot(s => {
+                if (!first) s.docChanges().forEach(c => { if (c.type === 'added' && !c.doc.metadata.hasPendingWrites) { const x = c.doc.data(), k = 'calp-' + c.doc.id + '-' + (x.rvEdAt || ''); if (seen.has(k) || !(x.rvEdAt > Date.now() - 600000)) return; seen.add(k); this.notifyMe('行事曆待檢視', `${x.rvEdBy || x.rvEdEmail || ''} 修改了「${x.title || '行事曆'}」，等待管理員檢視`, '行事曆', k); } });
+                s.docs.forEach(d => pend[col + '/' + d.id] = d.id); Object.keys(pend).forEach(k => { if (k.startsWith(col + '/') && !s.docs.some(d => col + '/' + d.id === k)) delete pend[k]; });
+                const was = this.calRvPending.length; this.calRvPending = tidy(pend);
+                if (first && !was && this.calRvPending.length) setTimeout(() => this.showToast(`📅 有 ${this.calRvPending.length} 份行事曆修改等待檢視`, 8000), 3500);
+                first = false;
+              }, e => console.warn('讀取行事曆檢視狀態失敗', e)));
+            }
+            if (!rev) { let first = true;
+              this.unsubs.push(this.db.collection(col).where('rvEdEmail', '==', mm).onSnapshot(s => {
+                if (!first) s.docChanges().forEach(c => { const x = c.doc.data(), k = 'calr-' + c.doc.id + '-' + x.rvAt;
+                  if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || (x.rvSt !== 'done' && x.rvSt !== 'returned') || !x.rvAt || x.rvAt < Date.now() - 120000 || x.rvBy === mm || seen.has(k)) return;
+                  seen.add(k);
+                  this.notifyMe(x.rvSt === 'returned' ? '行事曆被退件' : '行事曆已完成檢視', x.rvSt === 'returned' ? `「${x.title || '行事曆'}」退件原因：${x.rvNote || ''}` : `「${x.title || '行事曆'}」管理員已檢視完成${x.rvNote ? '：' + x.rvNote : ''}`, '行事曆', k);
+                });
+                Object.keys(mine).forEach(k => { if (k.startsWith(col + '/')) delete mine[k]; });
+                s.docs.forEach(d => { if (d.data().rvSt === 'returned') mine[col + '/' + d.id] = d.id; });
+                const was = this.calRvReturned.length; this.calRvReturned = tidy(mine);
+                if (first && !was && this.calRvReturned.length) setTimeout(() => this.showToast(`📅 您修改的行事曆被退件，請到「行事曆」查看原因`, 9000), 4000);
+                first = false;
+              }, () => {}));
+            }
+          });
         }
       }
       if (firebase.auth().currentUser && window.SpedForm && SpedForm.remind) setTimeout(() => { try { SpedForm.remind(this); } catch (e) { console.warn('特教繳交提醒失敗', e); } }, 2500); // 六類輔導紀錄：每月 5 號前送出上個月的紀錄（系統通知）
@@ -4850,7 +4884,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L164</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L165</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -8330,13 +8364,14 @@ function renderCalendar(app){
   if (!list.some(x=>x.id===cc.sel)) cc.sel = list[0].id;
   const cur = list.find(x=>x.id===cc.sel);
   if (list.length>1 || S.isAdmin) app.append(h("div",{class:"subtabs"}, list.map(x =>
-    h("button",{class:"kchip","aria-pressed":String(x.id===cur.id), onclick:()=>{ cc.sel=x.id; render(); }}, (str(x.title)||"行事曆")+(x._col===CALD_COL?"（草稿）":""))),
+    h("button",{class:"kchip","aria-pressed":String(x.id===cur.id), onclick:()=>{ cc.sel=x.id; render(); }}, (str(x.title)||"行事曆")+(x._col===CALD_COL?"（草稿）":"")+(S.isAdmin&&x.rvSt==="pending"?" ⏳":"")+(S.isAdmin&&x.rvSt==="returned"?" ↩️":""))),
     S.isAdmin ? h("button",{class:"kchip",onclick:()=>editCalendar(null)},"＋ 新增行事曆") : null, semester2Btn(), calImportBtn()));
   if (S.isAdmin) app.append(cur._col===CALD_COL
     ? h("div",{class:"pubbar draft"},h("span",null,"🔒 草稿：目前只有管理員和編輯者看得到，老師看不到。"),h("span",{class:"sp"}),
         h("button",{class:"btn primary",onclick:()=>confirmBox("開放老師檢視？",`開放後，所有老師都能看到「${str(cur.title)}」。`,"開放",()=>calPublish(cur,true))},"✅ 開放老師檢視"))
     : h("div",{class:"pubbar"},h("span",null,"✅ 已開放：老師都看得到這份行事曆。"),h("span",{class:"sp"}),
         h("button",{class:"btn",onclick:()=>confirmBox("改回草稿？",`改回草稿後，老師就看不到「${str(cur.title)}」了。`,"改回草稿",()=>calPublish(cur,false))},"🔒 改回草稿")));
+  if (S.isAdmin){ const rb = calRvBar(cur); if (rb) app.append(rb); }
   const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
   const nowM = (new Date().getMonth()+1)+"月";
   app.append(h("section",{class:"intro"},
@@ -8662,7 +8697,60 @@ const calIsNew = ms => num(ms) > 0 && Date.now() - num(ms) < CAL_NEW_DAYS * 864e
 function calStamp(cal, entry){
   const at = Date.now(), by = calWho();
   const log = (Array.isArray(cal.changeLog) ? cal.changeLog : []).concat([Object.assign({ at, by }, entry)]).slice(-80);
-  return { updatedAt: at, updatedBy: by, changeLog: log };
+  const out = { updatedAt: at, updatedBy: by, changeLog: log };
+  /* 不是管理員（例如行事曆管理帳號、編輯者）改的：標成「待管理員檢視」，管理員檢視後按「已完成」或「退件」 */
+  if (!calRev()){
+    const live = calFind(cal.id) || cal;
+    if (live.rvSt !== "pending") Object.assign(out, { rvSt:"pending", rvEdAt: at }, num(live.rvBase) ? {} : { rvBase: at - 1 });
+    Object.assign(out, { rvEdBy: by, rvEdEmail: calMail(), rvLastAt: at });
+  }
+  return out;
+}
+/* ---------- 行事曆：管理員檢視（已完成／退件）---------- */
+const calMail = () => String(((S.d && S.d.currentUser) || {}).email || "").trim().toLowerCase();
+/* 檢視者＝管理員本人（不是「檢視全系統」模式、也不是行事曆管理帳號） */
+const calRev = () => !!(S.d && S.d.isAdmin && !S.d.isViewAll && !S.d.restrictedPW && !(window.CAL_ADMINS||[]).includes(calMail()));
+/* 上次「已完成」之後的更新紀錄（就是這次要檢視的修改） */
+const calPendingLog = cal => (Array.isArray(cal.changeLog) ? cal.changeLog : []).filter(e => e && num(e.at) > num(cal.rvBase));
+function calRvBar(cur){
+  const st = str(cur.rvSt); if (!st) return null;
+  const who = str(cur.rvEdBy) || str(cur.rvEdEmail) || "編輯者";
+  if (st === "pending") return h("div",{class:"pubbar",style:"background:#fff4cc;border-color:#e6c65c;color:#6b4f00"},
+    h("span",null,`⏳ 待管理員檢視：${who} 在 ${calTime(num(cur.rvLastAt)||num(cur.rvEdAt))} 修改了這份行事曆（共 ${calPendingLog(cur).length} 筆修改）`), h("span",{class:"sp"}),
+    h("button",{class:calRev()?"btn primary":"btn",onclick:()=>calReview(cur)}, calRev() ? "👀 檢視（已完成／退件）" : "📝 查看待檢視的修改"));
+  if (st === "returned") return h("div",{class:"pubbar",style:"background:#fdecea;border-color:#e6b3ac;color:#9b2c22"},
+    h("span",null,`↩️ 管理員退件（${str(cur.rvByName)||str(cur.rvBy)} ${calTime(num(cur.rvAt))}）：${str(cur.rvNote)}　請修改後，系統會自動再送給管理員檢視。`), h("span",{class:"sp"}),
+    h("button",{class:"btn",onclick:()=>calReview(cur)},"📝 查看修改內容"));
+  if (st === "done") return h("div",{class:"pubbar",style:"background:#e6f4e1;border-color:#9fcf94;color:#2e6b2e"},
+    h("span",null,`✅ 管理員已檢視完成（${str(cur.rvByName)||str(cur.rvBy)} ${calTime(num(cur.rvAt))}）${str(cur.rvNote)?"："+str(cur.rvNote):""}`));
+  return null;
+}
+function calReview(cur0){
+  const cur = calFind(cur0.id) || cur0, log = calPendingLog(cur).slice().reverse(), can = calRev() && str(cur.rvSt) === "pending";
+  const part = (lab, xs, cls) => xs && xs.length ? h("div",{class:"cal-lg-p "+cls}, h("b",null,lab), h("ul",null, xs.map(t=>h("li",null,t)))) : null;
+  const note = h("textarea",{class:"in",rows:"3",placeholder:"給修改者的說明（已完成可留白；退件一定要寫原因）",style:"width:100%"});
+  const act = async ok => {
+    const t = note.value.trim();
+    if (!ok && !t){ toast("退件請寫下原因，讓修改的人知道要改哪裡"); note.focus(); return; }
+    const live = calFind(cur.id) || cur, at = Date.now();
+    const upd = { rvSt: ok ? "done" : "returned", rvNote: t, rvAt: at, rvBy: calMail(), rvByName: calWho() };
+    if (ok) upd.rvBase = at;
+    try{ await S.db.doc(live._col+"/"+live.id).update(upd); closeModal(); toast(ok ? "已標示「已完成」✅，修改者會收到通知" : "已退件，修改者會收到通知"); }
+    catch(e){ toast(errText(e)); }
+  };
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"👀 行事曆檢視："+(str(cur.title)||"行事曆"))),
+    h("div",{class:"mb"},
+      h("p",{class:"note",style:"margin:0 0 10px"}, `修改者：${str(cur.rvEdBy)||str(cur.rvEdEmail)||"—"}　｜　最後修改：${calTime(num(cur.rvLastAt)||num(cur.updatedAt))}${num(cur.rvBase)?"　｜　上次檢視完成："+calTime(num(cur.rvBase)):""}`),
+      str(cur.rvSt)==="returned" && str(cur.rvNote) ? h("p",{class:"note",style:"margin:0 0 10px;color:#b03a2e;font-weight:700"},"↩️ 退件原因："+str(cur.rvNote)) : null,
+      log.length ? h("div",{class:"cal-log"}, log.map(e=>h("div",{class:"cal-lg"},
+        h("div",{class:"cal-lg-h"}, h("span",{class:"t"},calTime(e.at)), str(e.by)?h("span",{class:"by"},str(e.by)):null, h("span",{class:"act"},str(e.act)+(str(e.month)?"："+str(e.month):""))),
+        part("＋ 新增",e.added,"add"), part("－ 刪除",e.removed,"del"), part("✎ 修改",e.changed,"chg"))))
+      : h("p",{style:"margin:0"},"上次檢視完成後沒有更新紀錄。"),
+      can ? h("div",{style:"margin-top:12px"}, note) : null),
+    h("div",{class:"mf"}, h("span",{class:"sp"}),
+      can ? h("button",{class:"btn",style:"color:#b03a2e;border-color:#b03a2e",onclick:()=>act(false)},"↩️ 退件") : null,
+      can ? h("button",{class:"btn primary",onclick:()=>act(true)},"✅ 已完成") : null,
+      h("button",{class:"btn",onclick:closeModal},"關閉"))));
 }
 /* 比較同一個月份修改前後：新增、刪除了哪些項目，月份名稱或週次有沒有改 */
 function calDiff(oldM, newM){
