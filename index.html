@@ -2033,7 +2033,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L156</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L157</footer>
     </div>
   </template>
 
@@ -4805,7 +4805,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L156</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L157</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -13372,7 +13372,8 @@ function fitOnePage(root,pageMm,widthMm,zoom){
 <script>
 /* ===== 各式表格：線上填寫表格（填寫、儲存、複製、刪除、A4 直式列印） =====
    資料：formDocs/{id} { tpl, title, uid, ownerEmail, ownerName, data:{...}, createdAt, updatedAt }
-   照片：formDocs/{id}/photos/{key} { data: dataURL } */
+   照片：formDocs/{id}/photos/{key} { data: dataURL }
+   權限：ADM_ONLY 的表格只有管理員看得到；其他表格老師看得到自己填的＋自己班級（teacherDir 的 classes，存在 cls）的 */
 (function(){
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const HEAD="桃園市仁德非營利幼兒園(委託社團法人臺灣宛靜文教協會辦理)";
@@ -13557,17 +13558,34 @@ const count=s=>String(s||"").replace(/\s/g,"").length;
 
 /* ---------- 狀態 ---------- */
 let D=null,root=null,docs=[],unsub=null,subUid=null,subAdm=null,listErr="";
+const ADM_ONLY=["injury","newstaff","supplies"]; /* 只有管理員看得到、能填寫 */
+const isAO=t=>ADM_ONLY.includes(t);
+let myCls=[],myClsAt=0,allCls=[],backfilled=false;
 let cur=null; // {id,tpl,title,vals,photos,uid,ownerName}
 let dirty=false,saving=false,timer=null,stMsg="",filt="";
 const db=()=>firebase.firestore(),me=()=>firebase.auth().currentUser;
 const isAdm=()=>!!(D&&D.isAdmin);
 function myName(){const u=me()||{};return (D&&D.myName)||u.displayName||u.email||""}
 
-function subscribe(){
- const u=me();if(!u)return;const adm=isAdm();if(unsub&&subUid===u.uid&&subAdm===adm)return;
- if(unsub)unsub();subUid=u.uid;subAdm=adm;
- const q=adm?db().collection("formDocs"):db().collection("formDocs").where("uid","==",u.uid);
- unsub=q.onSnapshot(s=>{docs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));listErr="";if(!cur)renderList()},e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()});
+const visTpl=()=>isAdm()?TPL:TPL.filter(t=>!isAO(t.id));
+const clsOpts=()=>isAdm()?allCls:myCls;
+async function subscribe(){
+ const u=me();if(!u)return;const adm=isAdm();
+ if(Date.now()-myClsAt>300000){myClsAt=Date.now();
+  try{if(adm){const sn=await db().collection("teacherDir").get();allCls=[...new Set(sn.docs.flatMap(x=>(x.data().classes||[]).map(String)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant-TW"))}
+   else{const t=await db().collection("teacherDir").doc(String(u.email||"").toLowerCase()).get();myCls=((t.exists&&t.data().classes)||[]).map(String).filter(Boolean)}}catch(e){}}
+ const key=u.uid+"|"+adm+"|"+myCls.join(",");if(unsub&&subUid===key)return;
+ if(unsub)unsub();subUid=key;subAdm=adm;
+ const err=e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()};
+ const col=db().collection("formDocs"),parts={};
+ const done=()=>{const m=new Map();Object.values(parts).forEach(sn=>sn.docs.forEach(x=>m.set(x.id,{id:x.id,...x.data()})));
+  docs=[...m.values()].filter(x=>adm||!isAO(x.tpl)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));listErr="";
+  /* 舊資料補班級：老師只有一個班時，把自己以前填的表格標上班級，讓同班老師看得到 */
+  if(!adm&&!backfilled&&myCls.length===1&&parts.mine){backfilled=true;docs.filter(x=>x.uid===u.uid&&!x.cls).forEach(x=>col.doc(x.id).update({cls:myCls[0]}).catch(()=>{}))}
+  if(!cur)renderList()};
+ const qs=adm?[["all",col]]:[["mine",col.where("uid","==",u.uid)]].concat(myCls.map(c=>["c:"+c,col.where("cls","==",c)]));
+ const us=qs.map(([k,q])=>q.onSnapshot(sn=>{parts[k]=sn;done()},err));
+ unsub=()=>us.forEach(f=>f());
 }
 
 /* ---------- 清單畫面 ---------- */
@@ -13578,13 +13596,13 @@ function renderList(){
  root.innerHTML=`<style>${EDIT_CSS}</style>
 <div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:16px">📝 線上表格（直接在系統裡填寫）</b><span style="font-size:12px;color:#7a6f57">填好會自動儲存；列印一律是 A4 直式。</span></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">
-${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button><button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button><button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
+${visTpl().map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}${isAdm()&&isAO(t.id)?`<span style="font-size:11px;font-weight:700;color:#a0522d;background:#fbeee0;border-radius:8px;padding:1px 6px;margin-left:6px">只有管理員看得到</span>`:""}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button><button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button><button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
 </div></div>
-<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${isAdm()?"🗂️ 全部已填的表格":"🗂️ 我填的表格"}</b>
+<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${isAdm()?"🗂️ 全部已填的表格":"🗂️ 我和我班上的表格"}</b>
 <button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.length}）</button>${filt?`<span style="font-size:13px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}</div>
 ${listErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(listErr)}</p>`:""}
-<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${isAdm()&&x.uid!==u.uid?`　｜　填寫人：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span></div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有已填的表格，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
+<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.cls?`　｜　班級：${esc(x.cls)}`:""}${x.uid!==u.uid?`　｜　填寫人：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button>${isAdm()||!isAO(x.tpl)?`<button class="ffbtn" data-copy="${x.id}">📄 複製</button>`:""}${isAdm()||x.uid===u.uid?`<button class="ffbtn red" data-del="${x.id}">🗑 刪除</button>`:""}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有已填的表格，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
 }
 
 /* ---------- 編輯畫面 ---------- */
@@ -13594,14 +13612,24 @@ function renderEdit(){
  root.innerHTML=`<style>${EDIT_CSS}</style>
 <div class="ffbar"><button class="ffbtn" data-back="1">← 回表格清單</button><span style="font-weight:800">${T.icon} ${esc(T.name)}</span>
 <input id="ffTitle" value="${esc(cur.title)}" placeholder="這份表格的名稱（方便在清單找到）">
+${clsSel()}
 <button class="ffbtn on" data-save="1">💾 儲存</button><button class="ffbtn" data-print-cur="1">🖨️ 列印（A4 直式）</button>
 <span id="ffSt" style="font-size:12px;color:#7a6f57">${esc(stMsg)}</span></div>
 <div style="font-size:12px;color:#7a6f57;margin:0 0 4px 4px">黃色底的地方可以直接打字；點 ☐ 可以打勾。所有文字（包含項目名稱）都可以修改。</div>
 <div class="ffscroll"><div class="ffpage"><style>${SHEET_CSS}</style>${build(cur.tpl,cur.vals,cur.photos,"edit")}</div></div>`;
  window.scrollTo(0,y);
 }
+/* 班級：決定同班哪些老師看得到（只有管理員表格不分班級） */
+function clsSel(){
+ if(isAO(cur.tpl))return `<span style="font-size:12px;font-weight:700;color:#a0522d">🔒 只有管理員看得到</span>`;
+ const o=clsOpts().slice();if(cur.cls&&!o.includes(cur.cls))o.unshift(cur.cls);
+ if(!o.length)return "";
+ const mine=cur.uid===(me()||{}).uid||isAdm();
+ if(!mine||(o.length===1&&cur.cls===o[0]&&!isAdm()))return `<span style="font-size:12px;color:#7a6f57">班級：<b>${esc(cur.cls||"")}</b></span>`;
+ return `<label style="font-size:12px;color:#7a6f57">班級：<select id="ffCls" style="border:1px solid #e3d5b5;border-radius:8px;padding:3px 6px;font-size:13px">${isAdm()?`<option value=""${cur.cls?"":" selected"}>（不分班級）</option>`:""}${o.map(c=>`<option${c===cur.cls?" selected":""}>${esc(c)}</option>`).join("")}</select></label>`}
 function collect(){
  if(!root||!cur)return;
+ const cs=root.querySelector("#ffCls");if(cs)cur.cls=cs.value;
  root.querySelectorAll("[data-k]").forEach(el=>{let v=el.innerText.replace(/ /g," ");v=el.classList.contains("fb")?v.replace(/\n$/,""):v.replace(/\n+$/,"");cur.vals[el.dataset.k]=v});
  root.querySelectorAll("[data-c]").forEach(el=>{cur.vals[el.dataset.c]=el.dataset.on==="1"});
  const ti=root.querySelector("#ffTitle");if(ti)cur.title=ti.value.trim();
@@ -13616,7 +13644,7 @@ function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=s
 
 async function ensureDoc(){
  if(cur.id)return;const u=me();
- const ref=await db().collection("formDocs").add({tpl:cur.tpl,title:cur.title||TP[cur.tpl].name,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),data:cur.vals,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
+ const ref=await db().collection("formDocs").add({tpl:cur.tpl,title:cur.title||TP[cur.tpl].name,uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),cls:isAO(cur.tpl)?"":(cur.cls||""),data:cur.vals,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
  cur.id=ref.id;cur.uid=u.uid;
 }
 async function save(auto){
@@ -13626,7 +13654,7 @@ async function save(auto){
  try{
   if(!cur.title)cur.title=defTitle(cur.tpl,cur.vals);
   if(!cur.id)await ensureDoc();
-  else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
+  else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,...(isAO(cur.tpl)?{}:{cls:cur.cls||""}),updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
   dirty=false;setSt("已儲存 ✓ "+fmt(Date.now()).split(" ")[1]);
   const ti=root&&root.querySelector("#ffTitle");if(ti&&!ti.value)ti.value=cur.title;
  }catch(e){setSt("❌ 儲存失敗");if(!auto)alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請管理員更新 firestore.rules）":(e.message||e)))}
@@ -13637,11 +13665,11 @@ function defTitle(tpl,v){const T=TP[tpl],d=new Date();const who=v.name||v.cls||v
 async function loadPhotos(id){const s=await db().collection("formDocs").doc(id).collection("photos").get();const o={};s.forEach(x=>{o[x.id]=x.data().data});return o}
 async function openDoc(id){
  const x=docs.find(z=>z.id===id);if(!x)return;
- cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid};
+ cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid,cls:x.cls||""};
  dirty=false;stMsg="讀取照片中…";renderEdit();window.scrollTo(0,0);
  try{cur.photos=await loadPhotos(id);stMsg="";collect();renderEdit()}catch(e){setSt("照片讀取失敗")}
 }
-function newDoc(tpl){cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
+function newDoc(tpl){if(isAO(tpl)&&!isAdm())return;cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid,cls:isAO(tpl)||isAdm()?"":(myCls[0]||"")};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
 async function back(){
  if(dirty){await save(true);if(dirty&&!confirm("還有內容沒有儲存成功，確定要離開嗎？"))return}
  cur=null;renderList();window.scrollTo(0,0)}
@@ -13667,8 +13695,9 @@ function printHtml(tpl,vals,photos,title){
 async function printDoc(id){const x=docs.find(z=>z.id===id);if(!x)return;let ph={};try{ph=await loadPhotos(id)}catch(e){}printHtml(x.tpl,x.data||{},ph,x.title)}
 
 async function copyDoc(id){
- const x=docs.find(z=>z.id===id);if(!x)return;const u=me();
- try{const ref=await db().collection("formDocs").add({tpl:x.tpl,title:(x.title||TP[x.tpl].name)+"（複製）",uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),data:x.data||{},createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
+ const x=docs.find(z=>z.id===id);if(!x)return;const u=me();if(isAO(x.tpl)&&!isAdm())return;
+ const cls=isAO(x.tpl)?"":(isAdm()||myCls.includes(x.cls)?(x.cls||""):(myCls[0]||""));
+ try{const ref=await db().collection("formDocs").add({tpl:x.tpl,title:(x.title||TP[x.tpl].name)+"（複製）",uid:u.uid,ownerEmail:(u.email||"").toLowerCase(),ownerName:myName(),cls,data:x.data||{},createdAt:Date.now(),updatedAt:Date.now(),updatedBy:u.email||""});
   const ph=await loadPhotos(id);for(const k of Object.keys(ph))await ref.collection("photos").doc(k).set({data:ph[k],at:Date.now()});
   D.showToast&&D.showToast("已複製一份 ✅")}catch(e){alert("複製失敗："+(e.message||e))}}
 async function delDoc(id){
@@ -13703,6 +13732,7 @@ function onClick(e){
 }
 function onInput(e){
  if(!cur)return;const el=e.target;
+ if(el.id==="ffCls"){touch();return}
  if(el.id==="ffTitle"){touch();return}
  if(el.dataset&&el.dataset.k){const w=root.querySelector(`[data-wc="${CSS.escape(el.dataset.k)}"]`);if(w)w.textContent="字數："+count(el.innerText)+" 字";touch()}
 }
@@ -13710,7 +13740,7 @@ function onPaste(e){const el=e.target.closest&&e.target.closest("[contenteditabl
 
 function mount(){
  root=document.getElementById("ffRoot");if(!root||root.dataset.m)return;root.dataset.m="1";
- root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("paste",onPaste);
+ root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("change",e=>{if(e.target.id==="ffCls")onInput(e)});root.addEventListener("paste",onPaste);
  window.addEventListener("beforeunload",e=>{if(cur&&dirty){save(true);e.preventDefault();e.returnValue=""}});
 }
 function sync(d,on){

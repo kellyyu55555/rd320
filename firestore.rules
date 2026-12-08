@@ -409,16 +409,28 @@ service cloud.firestore {
     match /indicatorStats/{id} { allow read: if kpiRead(); allow write: if isOwner(); }
 
 
-    // 各式表格（線上填寫）：本人填的自己看得到、可修改刪除；管理者可以看全部、修改、刪除
+    // 各式表格（線上填寫）：
+    //   幼兒緊急傷病處理紀錄表(injury)、新進人員教育訓練(newstaff)、新生開學物品準備清單(supplies)：只有管理者能新增、看到（不分班級，cls 一律空白）
+    //   其他表格：老師看得到、可修改自己填的，以及自己班級（teacherDir 的 classes）的；刪除限本人或管理者；管理者看全部
+    function formAdmOnly(tpl) { return tpl in ['injury', 'newstaff', 'supplies']; }
     match /formDocs/{id} {
-      allow read: if viewAll() || (isMember() && (resource.data.uid == request.auth.uid || isAdmin()));
-      allow create: if isMember() && request.resource.data.uid == request.auth.uid;
-      allow update: if isMember() && (resource.data.uid == request.auth.uid || isAdmin()) && request.resource.data.uid == resource.data.uid;
+      allow read: if viewAll() || (isMember() && (isAdmin() || resource.data.uid == request.auth.uid
+                    || (resource.data.get('cls', '') != '' && resource.data.get('cls', '') in myDirClasses())));
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid
+                    && (isAdmin() || !formAdmOnly(request.resource.data.tpl))
+                    && (!formAdmOnly(request.resource.data.tpl) || request.resource.data.get('cls', '') == '');
+      allow update: if isMember() && (isAdmin() || resource.data.uid == request.auth.uid
+                    || (resource.data.get('cls', '') != '' && resource.data.get('cls', '') in myDirClasses()))
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.tpl == resource.data.tpl
+                    && (!formAdmOnly(resource.data.tpl) || request.resource.data.get('cls', '') == '');
       allow delete: if isMember() && (resource.data.uid == request.auth.uid || isAdmin());
       match /photos/{pid} {
         allow read: if viewAll();
-        allow read, write: if isMember() &&
-          (get(/databases/$(database)/documents/formDocs/$(id)).data.uid == request.auth.uid || isAdmin());
+        allow read, write: if isMember() && (isAdmin()
+          || get(/databases/$(database)/documents/formDocs/$(id)).data.uid == request.auth.uid
+          || (get(/databases/$(database)/documents/formDocs/$(id)).data.get('cls', '') != ''
+              && get(/databases/$(database)/documents/formDocs/$(id)).data.get('cls', '') in myDirClasses()));
       }
     }
 
