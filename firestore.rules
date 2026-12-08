@@ -514,8 +514,12 @@ service cloud.firestore {
 
     // 系統設定（雲端硬碟上傳網址與各班資料夾連結）：已核准帳號可讀，只有管理者可改
     match /settings/{id} {
-      allow read: if isMember() || viewAll();
+      allow read: if (isMember() || viewAll()) && id != 'worksheets';
       allow write: if isAdmin();
+    }
+    // 學習單各「類別・年齡層」的雲端資料夾網址：只有管理者可以讀、改（老師與檢視帳號都看不到）
+    match /settings/worksheets {
+      allow read: if isAdmin();
     }
 
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
