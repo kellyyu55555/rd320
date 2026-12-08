@@ -518,7 +518,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
-        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到，但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
+        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
         <section x-show="view==='home'" class="space-y-5">
@@ -3529,7 +3529,8 @@ function kgApp() {
             let off = false; try { off = localStorage.getItem('viewAllOff') === '1'; } catch (e3) {}
             if (this.canViewAll && !off) {
               window.__viewAllMode = this.isAdmin ? 'owner' : 'all';
-              this.isViewAll = true; this.isOwner = true;
+              // 本人專用（巡堂紀錄、會議紀錄、園務計畫、公文、經費審核）不開放給檢視全系統帳號
+              this.isViewAll = true;
               if (!this.isAdmin) { this.isAdmin = true; this.isEditor = false; }
             }
           }
