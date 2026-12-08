@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L168</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L170</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L168</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L170</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -11224,7 +11224,9 @@ const odDateTxt = s => { const x = odYmd(s); return x ? `中華民國${x.y}年${
 const odAutoNo = (s, list, self) => { const x = odYmd(s); if (!x) return ""; const base = `${x.y}${x.m}${x.d}`; let n = 1;
   const used = new Set((list||[]).filter(o=>o.id!==self).map(o=>str(o.docNo)));
   while (used.has(`仁德字第${base}${String(n).padStart(2,"0")}號`)) n++; return `仁德字第${base}${String(n).padStart(2,"0")}號`; };
-const odRow = r => ({ time:str(r&&r.time), content:str(r&&r.content), speaker:str(r&&r.speaker), unit:str(r&&r.unit) });
+const odRow = r => ({ time:str(r&&r.time), content:str(r&&r.content), speaker:str(r&&r.speaker), unit:str(r&&r.unit), join: r&&typeof r.join==="boolean" ? r.join : null });
+/* 講座姓名、服務單位是否和上一節合併成一格：join=true 合併、false 分開、null（舊資料）相同內容自動合併 */
+const odJoined = (rows, i, key) => i>0 && (rows[i].join===true || (rows[i].join==null && !!rows[i][key||"speaker"] && rows[i-1][key||"speaker"]===rows[i][key||"speaker"] && (key || rows[i-1].unit===rows[i].unit)));
 const odSpk = r => ({ name:str(r&&r.name), bg:str(r&&r.bg) });
 function odNorm(d0){
   const d = Object.assign({ docType:"函", address:"桃園市八德區仁德路320號", handler:"游雅真", phone:"03-3681667", email:"rende8181@gmail.com",
@@ -11326,11 +11328,15 @@ function odRowsUI(p, inp, ta, mark){
         h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
           h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
           h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
-        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
+        (()=>{ const jn = odJoined(p.rows, i);
+          const ck = i>0 ? h("label",{class:"wp-ck"+(jn?" on":""),style:"align-self:end"},h("input",{type:"checkbox",checked:jn?true:null,onchange:e=>{ r.join=e.target.checked; if (r.join){ r.speaker=p.rows[i-1].speaker; r.unit=p.rows[i-1].unit; } mark(); render(); }}),"講座姓名、服務單位和上一節合併成一格") : null;
+          return h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"),
+            jn ? h("div",{class:"fl",style:"align-self:end;color:var(--muted)"},"講座：同上（合併）") : inp(r,"speaker","講座姓名"),
+            jn ? null : inp(r,"unit","講座現職服務單位"), ck); })(),
         ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
     });
-    ps.push(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
-      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
+    ps.push(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit,join:p.rows.length>1}:{})); mark(); render(); }},"＋ 新增一節"),
+      h("div",{class:"note",style:"margin-top:4px"},"每一節可以選擇講座姓名、服務單位要「和上一節合併成一格」或分開填寫。"));
     ps.push(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
     p.speakers.forEach((s,i)=>ps.push(h("div",{class:"wp-row"},
       h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
@@ -11535,12 +11541,12 @@ function odPlanHtml(d){
   const tops = (str(p.body).match(/^\s*[一二三四五六七八九十]+、/gm)||[]).length;
   let k = tops;
   const rows = p.rows.filter(r=>r.time||r.content||r.speaker||r.unit), spk = p.speakers.filter(s=>s.name||s.bg);
-  const span = (key, i) => { const v=rows[i][key]; if (!v) return 1; if (i>0 && rows[i-1][key]===v) return 0; let n=1; while (i+n<rows.length && rows[i+n][key]===v) n++; return n; };
+  const span = (key, i) => { if (odJoined(rows, i, key)) return 0; let n=1; while (i+n<rows.length && odJoined(rows, i+n, key)) n++; return n; };
   let sched = "";
   if (rows.length){
     k++;
     const cell = (key, i) => { const n = span(key,i); return n===0 ? "" : `<td class="c"${n>1?` rowspan="${n}"`:""}>${T(rows[i][key])}</td>`; };
-    sched = `<div class="pb-avoid"><div class="sh"><span class="no">${odCn(k)}、</span><div class="sht"><div>${T(p.schedHead)}</div><div class="st">${T(p.schedTitle)}</div></div></div>
+    sched = `<div class="pb-avoid pb-new"><div class="sh"><span class="no">${odCn(k)}、</span><div class="sht"><div>${T(p.schedHead)}</div><div class="st">${T(p.schedTitle)}</div></div></div>
 <div class="sdate">${p.schedDate?"研習日期："+T(p.schedDate):""}</div></div>
 <table class="sch"><colgroup><col style="width:21%"><col><col style="width:15%"><col style="width:18%"></colgroup>
 <tr><td class="c b">研習主題<br>(請勾選研習類別)</td><td colspan="3" class="cats">${OD_CATS.map(([c,t])=>`<div>${p.cat===c?"■":"□"}【${c}】${t}</div>`).join("")}</td></tr>
@@ -11597,6 +11603,7 @@ html,body,body *{font-family:${OD_FONT} !important}
 .ph,.pt{text-align:center;font-size:14pt}.pt{font-weight:bold;margin:6px 0 22px;font-size:15pt}
 .pbody{white-space:pre-wrap;line-height:2.25;font-size:13pt}
 .pb-avoid{page-break-inside:avoid;break-inside:avoid;margin-top:16px}
+.pb-new{page-break-before:always;break-before:page;margin-top:0}
 .sh{display:flex;align-items:flex-start;font-size:14pt}.sh .no{flex:none;width:3em}.sht{flex:1;text-align:center;font-weight:bold;padding-right:3em}.sht .st{font-size:15pt;margin-top:4px}
 .sdate{text-align:right;font-weight:bold;font-size:12.5pt}
 .sch{font-size:12pt;margin-top:2px}.sch th{font-weight:bold;text-align:center;vertical-align:middle;padding:8px 4px}.sch td{vertical-align:middle;line-height:1.45}.sch td.c{text-align:center}.sch td.b{font-weight:bold}.sch td.big{font-size:14pt}.sch td.bgc{line-height:2;vertical-align:top}.sch tr{page-break-inside:avoid;break-inside:avoid}
