@@ -1056,6 +1056,19 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 
             <!-- 清單 -->
             <div class="mt-3 space-y-2">
+              <!-- 固定項目：學前IEP參考格式（教育局原始 Word 檔，與特教業務 → 學前IEP格式 同一個檔案） -->
+              <div x-show="(formCatSel==='' || formCatSel==='特教') && (!formQ.trim() || '學前IEP參考格式20260126特教'.includes(formQ.trim()))" class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-wood-light/40 bg-paper px-4 py-3">
+                <div class="min-w-0">
+                  <p class="font-bold text-sm break-all">📎 學前IEP參考格式（20260126）</p>
+                  <p class="text-[11px] text-wood-dark/55">
+                    <span class="inline-block px-2 rounded-full bg-cream border border-wood-light/40 font-bold">特教</span>
+                    <span>　教育局原始 Word 檔（共 16 頁），請下載後用 Word 開啟填寫、列印</span>
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <a href="/sped/iep-preschool-20260126.doc" download="學前IEP參考格式20260126.doc" class="px-3 py-1.5 rounded-xl bg-sage text-paper text-xs font-bold hover:bg-sage-dark">⬇️ 下載原始 Word 檔</a>
+                </div>
+              </div>
               <template x-for="f in filteredForms" :key="f.id">
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-wood-light/40 bg-paper px-4 py-3">
                   <div class="min-w-0">
@@ -1073,7 +1086,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
                   </div>
                 </div>
               </template>
-              <p x-show="!filteredForms.length" class="text-center text-sm text-wood-dark/50 py-8" x-text="blankForms.length ? '沒有符合的表格' : (isAdmin ? '還沒有表格，請在上方選 PDF 檔上傳' : '管理員還沒有上傳表格')"></p>
+              <p x-show="!filteredForms.length" class="text-center text-sm text-wood-dark/50 py-8" x-text="blankForms.length ? '沒有符合的表格' : (isAdmin ? '還沒有其他表格，請在上方選 PDF 檔上傳' : '管理員還沒有上傳其他表格')"></p>
             </div>
           </div>
         </section>
@@ -2033,7 +2046,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L156</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L157</footer>
     </div>
   </template>
 
@@ -4805,7 +4818,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L156</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L157</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
