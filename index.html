@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L169</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L170</footer>
     </div>
   </template>
 
@@ -2709,7 +2709,15 @@ function diffPlan(o,n){const L=[];
       {const ra=(r.rphotos||[]).filter(x=>!(q.rphotos||[]).some(y=>y.u===x.u)),rr=(q.rphotos||[]).filter(x=>!(r.rphotos||[]).some(y=>y.u===x.u));if(ra.length)L.push(w+"新增活動照片連結："+ra.map(x=>x.t||(/^pp:/.test(x.u)?"上傳照片":x.u)).join("、"));if(rr.length)L.push(w+"移除活動照片連結："+rr.map(x=>x.t||(/^pp:/.test(x.u)?"上傳照片":x.u)).join("、"))}
       if((r.act||"")!==(q.act||"")||(r.age||"")!==(q.age||""))return});});
   if(L.length>60){const m=L.length-60;L.length=60;L.push("…另有 "+m+" 項變更")}return L}
-async function writeLog(action,id,p,changes){try{const u=d.currentUser||{};await d.db.collection("teachingPlanLogs").add({planId:id,planName:p.name||"",cls:p.cls||"",action,changes:changes.slice(0,61),by:u.email||"",byName:u.displayName||"",at:new Date().toISOString(),createdAt:Date.now()})}catch(e){console.error(e);d.showToast&&d.showToast("計畫已儲存，但修改紀錄未能寫入（"+(e.code||e.message)+"），請檢查 Firestore 規則",6000)}}
+/* 老師編輯課程規劃並儲存後，送系統通知（🔔，不寄 email）給 PLAN_NOTICE_TO；跟著修改紀錄一起送（即時儲存時約 3 分鐘彙整一次），同一份計畫 10 分鐘內只通知一次 */
+const PLAN_NOTICE_TO="kellyyu1209@gmail.com",PLAN_NOTICE_GAP=10*60*1000,planNoticeAt={};
+async function noticePlan(action,id,p,changes){try{const fu=(window.firebase&&firebase.auth().currentUser)||null,mail=String((fu&&fu.email)||"").trim().toLowerCase();
+  if(!fu||!mail||mail===PLAN_NOTICE_TO)return;if(Date.now()-(planNoticeAt[id]||0)<PLAN_NOTICE_GAP)return;planNoticeAt[id]=Date.now();
+  const who=(d.currentUser&&d.currentUser.displayName)||fu.displayName||mail,ch=(changes||[]).filter(x=>x&&x!=="（自動儲存）"),sm=ch.slice(0,3).join("；")+(ch.length>3?`…等 ${ch.length} 項`:"");
+  await d.db.collection("notices").add({to:PLAN_NOTICE_TO,fromUid:fu.uid,fromEmail:mail,fromName:who,kind:"plan",docId:id,
+   title:action==="create"?"新的課程規劃":"課程規劃已修改",body:`${who} ${action==="create"?"建立":"編輯並儲存"}了「${p.name||"未命名計畫"}」${p.cls?"（"+p.cls+"）":""}${sm?"：\n"+sm:""}`,where:"課程規劃 → 修改紀錄",createdAt:Date.now(),read:false})}
+ catch(e){delete planNoticeAt[id];console.warn("課程規劃系統通知未送出",e)}}
+async function writeLog(action,id,p,changes){if(action==="create"||action==="update")noticePlan(action,id,p,changes);try{const u=d.currentUser||{};await d.db.collection("teachingPlanLogs").add({planId:id,planName:p.name||"",cls:p.cls||"",action,changes:changes.slice(0,61),by:u.email||"",byName:u.displayName||"",at:new Date().toISOString(),createdAt:Date.now()})}catch(e){console.error(e);d.showToast&&d.showToast("計畫已儲存，但修改紀錄未能寫入（"+(e.code||e.message)+"），請檢查 Firestore 規則",6000)}}
 function rLogs(){const err=root.dataset.logErr;const names=[...new Set(logs.map(l=>l.planName))];const L=logs.filter(l=>!logFilter||l.planName===logFilter);const AN={create:"建立",update:"修改",delete:"刪除"};
   body(`<div class="pu-card"><div class="pu-row"><b>課程規劃修改紀錄</b><select id="lf"><option value="">全部計畫</option>${names.map(n=>`<option ${n===logFilter?"selected":""}>${esc(n)}</option>`).join("")}</select><span class="pu-m">最近 300 筆，紀錄無法在系統內修改或刪除。</span></div>${err?`<p class="pu-w">讀取失敗（${esc(err)}）：請確認 Firestore 規則已開放 teachingPlanLogs 給管理員讀取。</p>`:""}${L.length?L.map(l=>`<details class="pu-card"><summary><b>${esc((l.at||"").slice(0,16).replace("T"," "))}</b>　${esc(l.byName||l.by)}　<span class="pu-tag">${AN[l.action]||esc(l.action)}</span>　${esc(l.planName)}　<span class="pu-m">${esc(l.cls)}</span></summary><ul>${(l.changes||[]).map(c=>`<li>${esc(c)}</li>`).join("")||'<li class="pu-m">（無詳細內容）</li>'}</ul><p class="pu-m">${esc(l.by)}</p></details>`).join(""):'<p class="pu-m">目前沒有修改紀錄</p>'}</div>`);
   $("#lf").onchange=e=>{logFilter=e.target.value;rLogs()}}
@@ -4907,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L169</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L170</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
