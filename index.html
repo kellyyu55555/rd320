@@ -11135,7 +11135,7 @@ function odTplApply(d){
   d.subject = `檢送本園辦理${yr}學年度自行辦理「教保研習—**${nm}**」研習計畫一份，請鑒核。`;
   d.explain = ["依據幼兒園教保專業知能研習實施辦法辦理。",
     `研習日期：${dt ? `${dt.y}.${dt.m}.${dt.d}` : "　"} ${tm}共${odHrsCn(hrs)}小時。`,
-    "辦理地點：仁德非營利幼兒園二樓活動室。",
+    "辦理地點：仁德非營利幼兒園三樓活動室。",
     `參與人數：${ppl}。`,
     `檢附教保研習**${nm}**研習實施計畫乙份。`].join("\n");
   const p = d.plan; p.on = true; p.handler = "游雅真"; p.principalLabel = "園長：";
@@ -11300,7 +11300,7 @@ async function odSave(btn, auto){
 function odApplyHelper(d, H){
   const nm = str(H.name).trim(); if (!nm){ alert("請先填研習名稱"); return false; }
   const dt = odYmd(H.date), ay = str(H.year).trim() || (dt ? String(dt.y - (+dt.m < 8 ? 1 : 0)) : "");
-  const tm = str(H.time).trim(), hr = str(H.hours).trim(), loc = str(H.place).trim() || "仁德非營利幼兒園二樓活動室", ppl = str(H.people).trim();
+  const tm = str(H.time).trim(), hr = str(H.hours).trim(), loc = str(H.place).trim() || "仁德非營利幼兒園三樓活動室", ppl = str(H.people).trim();
   const dShort = dt ? `${dt.y}.${dt.m}.${dt.d}` : "";
   const tPart = tm ? (/^\d/.test(tm) ? (+tm.slice(0,2) >= 12 ? "下午" : "上午") + tm : tm) : "";
   d.subject = `檢送本園辦理${ay}學年度自行辦理「教保研習—**${nm}**」研習計畫一份，請鑒核。`;
@@ -11349,7 +11349,7 @@ function renderOfficialEditor(app){
     hs.append(h("div",{class:"f4"},
       hi("name","研習名稱","例：拼豆融入幼兒園主題課程與學習區應用"), hi("date","研習日期","", "date"),
       hi("time","時間","例：13:30-16:30"), hi("hours","時數","例：3"),
-      hi("place","辦理地點","仁德非營利幼兒園二樓活動室"), hi("people","參與人數","例：仁德12位教保人員"), hi("year","學年度（空白自動）","例：115")),
+      hi("place","辦理地點","仁德非營利幼兒園三樓活動室"), hi("people","參與人數","例：仁德12位教保人員"), hi("year","學年度（空白自動）","例：115")),
       h("label",{class:"fl"},"研習目的（可空白）",h("textarea",{class:"in",rows:"2",oninput:e=>{ H.goal=e.target.value; }},H.goal||"")),
       h("div",{style:"margin-top:8px"},h("button",{class:"btn primary",onclick:()=>{
         if ((str(d.subject).trim() || str(p.body).trim()) && !confirm("會覆蓋目前的主旨、說明和實施計畫內文，確定要產生嗎？")) return;
