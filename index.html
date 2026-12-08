@@ -2049,7 +2049,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L158</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L159</footer>
     </div>
   </template>
 
@@ -4845,7 +4845,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L158</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L159</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -14756,7 +14756,8 @@ function subscribe(){
  if(unsub)unsub();subKey=k;err="";
  const ref=isAdm()?db().collection(COL):db().collection(COL).where("uid","==",u.uid);
  unsub=ref.onSnapshot(s=>{err="";list=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{err=perr(e);render()});
- if(!fUnsub)fUnsub=db().collection("settings").doc("worksheets").onSnapshot(d=>{const x=d.exists?d.data():{};folder=x.folder||"";folders=x.folders||{};render()},()=>{});
+ /* 雲端資料夾網址只有管理員讀得到（firestore.rules 也擋住非管理員） */
+ if(isAdm()&&!fUnsub)fUnsub=db().collection("settings").doc("worksheets").onSnapshot(d=>{const x=d.exists?d.data():{};folder=x.folder||"";folders=x.folders||{};render()},()=>{});
 }
 async function putChunks(ref,b64,label){
  const n=Math.max(1,Math.ceil(b64.length/CHUNK));
@@ -14898,7 +14899,7 @@ function render(){
  const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f&&ae.type!=="radio"?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
  root.innerHTML=`<style>#wsRoot .ffbtn{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632}#wsRoot .ffbtn:hover{background:#f5ecd6}#wsRoot .ffbtn:disabled{opacity:.6;cursor:wait}#wsRoot .ffbtn.on{background:#6f8f5f;color:#fff;border-color:#6f8f5f}#wsRoot .ffbtn.red{color:#c0392b;border-color:#e6b3ac}#wsRoot .ffcard{border:1px solid #e3d5b5;border-radius:16px;background:#fffdf8;padding:12px;margin-bottom:8px}#wsRoot .ffrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:8px 12px}</style><div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">🖍️ 學習單${adm?"（管理員檢視）":""}</b>${form?"":`<button class="ffbtn on" data-wsnew="1" style="font-size:14px;padding:5px 14px">＋ 上傳學習單</button>`}</div>
 <div style="font-size:12px;color:#5a6b52;margin-top:4px">${adm?"老師依類別送出的學習單會出現在這裡。檢視後按「✅ 已完成」或「↩️ 退件」，老師會收到通知（退件一定會傳 LINE）；已完成的 PDF 可以按「☁️ 上傳雲端」，自動放進該「類別・年齡層」設定的雲端資料夾。":"選擇類別和年齡層（大班、中班、小班、兩歲專班），上傳學習單的 PDF 檔或貼上連結，送給管理員檢視。管理員檢視完成或退件時，您會收到通知；被退件的學習單修改後可以再送出。"}</div>
-${adm?`<div style="margin-top:8px;font-size:13px;background:#f6f1e4;border:1px dashed #cdbf9e;border-radius:10px;padding:6px 10px"><details ${fOpen?"open":""} id="wsFDet"><summary style="cursor:pointer"><b>☁️ 學習單雲端資料夾</b>（每個類別、每個年齡層各一個網址；已設定 ${nSet} / ${CATS.length*AGES.length} 格）</summary>${fGrid}<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="ffbtn on" data-wsfsave="1">儲存網址</button><span style="font-size:11px;color:#7a6f57">按「☁️ 上傳雲端」時，檔案會直接放進該學習單「類別・年齡層」那一格的資料夾。網址可以之後再補。</span></div></details><label style="cursor:pointer;display:block;font-size:12px;margin-top:4px"><input type="checkbox" id="wsLineOk" ${lineOk?"checked":""}> 按「已完成」時也傳 LINE 通知老師（預設不傳，節省 LINE 每月額度；退件一定會傳）</label></div>`:""}
+${adm?`<div style="margin-top:8px;font-size:13px;background:#f6f1e4;border:1px dashed #cdbf9e;border-radius:10px;padding:6px 10px"><details ${fOpen?"open":""} id="wsFDet"><summary style="cursor:pointer"><b>☁️ 學習單雲端資料夾</b> <span style="font-size:11px;font-weight:800;color:#8e4fb8;background:#f3e8fb;border:1px solid #d9bfee;border-radius:999px;padding:0 7px">🔒 只有管理員看得到</span>（每個類別、每個年齡層各一個網址；已設定 ${nSet} / ${CATS.length*AGES.length} 格）</summary>${fGrid}<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="ffbtn on" data-wsfsave="1">儲存網址</button><span style="font-size:11px;color:#7a6f57">按「☁️ 上傳雲端」時，檔案會直接放進該學習單「類別・年齡層」那一格的資料夾。網址可以之後再補。</span></div></details><label style="cursor:pointer;display:block;font-size:12px;margin-top:4px"><input type="checkbox" id="wsLineOk" ${lineOk?"checked":""}> 按「已完成」時也傳 LINE 通知老師（預設不傳，節省 LINE 每月額度；退件一定會傳）</label></div>`:""}
 </div>
 ${form?formHtml():""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px">${chip("","全部")}${CATS.map(c=>chip(c,CAT_IC[c]+" "+c)).join("")}<span style="flex-basis:100%;height:0"></span><span style="font-size:12px;font-weight:700;color:#7a4a2a">${cat?esc(cat)+"・":""}年齡層：</span>${achip("","全部")}${AGES.map(a=>achip(a,a)).join("")}<span style="flex:1"></span><select id="wsStF" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px"><option value="">全部狀態</option>${["submitted","returned","done"].map(s=>`<option value="${s}" ${stF===s?"selected":""}>${ST[s][0]}</option>`).join("")}</select><input id="wsQ" value="${esc(q)}" placeholder="搜尋名稱、班級、老師" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 10px;font-size:13px"></div>
