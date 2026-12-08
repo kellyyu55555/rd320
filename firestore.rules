@@ -485,6 +485,33 @@ service cloud.firestore {
       }
     }
 
+    // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
+    //   - 老師只能看、新增自己的；狀態只能是上傳中（draft）或送出（submitted），不能自己改成已完成／退件，也不能改審核說明
+    //   - 管理員已完成（done）之後，老師不能再修改或刪除
+    //   - 管理者可以看、修改（已完成／退件、上傳雲端）、刪除全部
+    function wsSt(d) { return d.get('status', 'draft'); }
+    match /worksheets/{id} {
+      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin())) || viewAll();
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
+        (isAdmin() || wsSt(request.resource.data) in ['draft', 'submitted']);
+      allow update: if isMember() && (isAdmin() ||
+        (resource.data.uid == request.auth.uid &&
+         request.resource.data.uid == resource.data.uid &&
+         wsSt(resource.data) != 'done' &&
+         wsSt(request.resource.data) in ['draft', 'submitted', resource.data.get('status', 'draft')] &&
+         request.resource.data.get('rvNote', '') == resource.data.get('rvNote', '') &&
+         request.resource.data.get('driveUrl', '') == resource.data.get('driveUrl', '')));
+      allow delete: if isMember() && (isAdmin() ||
+        (resource.data.uid == request.auth.uid && wsSt(resource.data) != 'done'));
+      match /chunks/{c} {
+        allow read: if (isMember() && (isAdmin() ||
+          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid)) || viewAll();
+        allow write: if isMember() && (isAdmin() ||
+          (get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid &&
+           get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done'));
+      }
+    }
+
     // 系統設定（雲端硬碟上傳網址與各班資料夾連結）：已核准帳號可讀，只有管理者可改
     match /settings/{id} {
       allow read: if isMember() || viewAll();
