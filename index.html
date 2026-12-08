@@ -19,6 +19,8 @@
   /* 全系統檢視帳號：可以看到系統所有功能與資料（含管理員、本人專用頁面），但只能看、不能新增／修改／刪除。
      特教業務原本就有編輯權限，維持可編輯。登入後頂端有按鈕可切回一般模式（做自己的工作時用）。 */
   window.VIEW_ALL_EMAILS = ["babyanitacvc@gmail.com"];
+  // 行事曆管理帳號：不論是不是「檢視全系統」模式，行事曆都跟管理者一樣（新增、修改、刪除、開放／改回草稿、老師行事曆）
+  window.CAL_ADMINS = ["babyanitacvc@gmail.com"];
   (function () {
     // 'off'：不限制；'all'：檢視全系統（全部唯讀）；'owner'：本身是管理員，只有本人專用頁面唯讀
     window.__viewAllMode = 'off';
@@ -2051,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L160</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L161</footer>
     </div>
   </template>
 
@@ -4847,7 +4849,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L160</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L161</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7131,7 +7133,7 @@ function renderTabs(){
 
 /* ---------- render ---------- */
 function render(){
-  const canE = () => !!S.realAdmin || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
+  const canE = () => !!S.realAdmin || (!!S.calAdmin && S.view==="calendar") || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
   S.isAdmin = canE();
   if (!S.isAdmin && S.view==="activities") S.view="walk";
   S.isAdmin = canE();
@@ -8446,8 +8448,8 @@ function tcWant(src){
   return o;
 }
 /* 哪些來源的資料可以拿來同步：要讀到伺服器最新資料，而且這個帳號能寫入老師行事曆 */
-const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || !!(S.d && S.d.isOwner));
-const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
+const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || S.calAdmin || !!(S.d && S.d.isOwner));
+const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor || S.calAdmin)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
 function tcSyncSoon(){ if (!S.tc) return; clearTimeout(S.tc._t); S.tc._t = setTimeout(()=>tcSync().catch(e=>console.warn("老師行事曆同步失敗", e)), 1500); }
 async function tcSync(force){
   if (!tcCanSync() || S.tc.busy) return 0;
@@ -13323,7 +13325,7 @@ function sync(d, view){
   }
   if (key !== subKey){
     unsubs.forEach(f=>{ try{ f(); }catch(_){} }); unsubs = [];
-    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.failed = ""; S.stale = false;
+    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.calAdmin = (window.CAL_ADMINS||[]).includes(String(d.currentUser.email||"").trim().toLowerCase()); S.failed = ""; S.stale = false;
     if (!d.restrictedPW){   // 限制帳號只讀活動計畫（其他資料規則不開放，訂閱會被拒絕）
     for (const [kind,cfg] of Object.entries(KINDS)){
       const k = S.k[kind]; k.gotP = k.gotC = false;
@@ -13336,7 +13338,7 @@ function sync(d, view){
     unsubs.push(subscribe(d.db.collection(SCH_COL),S.sch,"got",snap=>{ S.sch.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     unsubs.push(subscribe(d.db.collection(CAL_COL),S.cal,"got",snap=>{ S.cal.list=snap.docs.map(x=>({id:x.id,...x.data()})); if (S.tc && !snap.metadata.fromCache){ S.tc.calLive = true; tcSyncSoon(); } }));
     S.cal.drafts = []; S.cal.gotD = false;
-    if (S.realAdmin || S.isEditor) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
+    if (S.realAdmin || S.isEditor || S.calAdmin) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     else S.cal.gotD = true;
     S.patrol = { list:[], got:false, open:null, edit:false, draft:null };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("patrolRecords"),S.patrol,"got",snap=>{ S.patrol.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
