@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L168</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L169</footer>
     </div>
   </template>
 
@@ -3776,6 +3776,16 @@ function kgApp() {
         this.laminateRequests = s.docs.map(d => ({ id:d.id, ...d.data() }));
         lamFirst = false;
       }, this.snapErr('讀取護貝膜申請發生問題')));
+      { // 給「我」的系統通知（例如老師新填的研習心得）：在線上時立刻提醒；不在線上時，下次開啟系統再提醒，提醒後標為已讀
+        const me = firebase.auth().currentUser, myMail = ((me && me.email) || '').trim().toLowerCase();
+        if (myMail) this.unsubs.push(this.db.collection('notices').where('to', '==', myMail).onSnapshot(s => {
+          s.docChanges().forEach(c => { const d = c.doc.data();
+            if (c.type !== 'added' || d.read || c.doc.metadata.hasPendingWrites) return;
+            this.notifyMe(d.title || '系統通知', d.body || '', d.where || '系統', 'nt-' + c.doc.id);
+            c.doc.ref.update({ read: true, readAt: Date.now() }).catch(() => {});
+          });
+        }, e => console.warn('讀取系統通知發生問題', e)));
+      }
       { // 衛教宣導：自己的紀錄被管理員已閱／退件時，系統通知（不傳 LINE）
         let heMineFirst = true; const me = firebase.auth().currentUser;
         if (me) this.unsubs.push(this.db.collection('healthEducation').where('uid', '==', me.uid).onSnapshot(s => {
@@ -4897,7 +4907,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L168</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L169</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -14036,21 +14046,38 @@ async function save(auto){
   else await db().collection("formDocs").doc(cur.id).update({title:cur.title,data:cur.vals,...(isAO(cur.tpl)?{}:{cls:cur.cls||""}),updatedAt:Date.now(),updatedBy:(me()||{}).email||""});
   dirty=false;setSt("已儲存 ✓ "+fmt(Date.now()).split(" ")[1]);
   const ti=root&&root.querySelector("#ffTitle");if(ti&&!ti.value)ti.value=cur.title;
+  if(!auto)noticeStudy();
  }catch(e){setSt("❌ 儲存失敗");if(!auto)alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請管理員更新 firestore.rules）":(e.message||e)))}
  finally{saving=false}
 }
 function defTitle(tpl,v){const T=TP[tpl],d=new Date();const who=v.name||v.cls||v.who||"";return `${T.name}${who?"－"+who:""}（${d.getFullYear()-1911}/${d.getMonth()+1}/${d.getDate()}）`}
 
+/* 進修與研習心得：老師新填一份、按「💾 儲存」或「← 回表格清單」後，送系統通知給 STUDY_NOTICE_TO（每份只通知一次） */
+const STUDY_NOTICE_TO="kellyyu1209@gmail.com";
+async function noticeStudy(){
+ const c=cur,u=me();if(!c||c.tpl!=="study"||!c.id||c.noticed||!u||c.uid!==u.uid)return;
+ const mail=String(u.email||"").trim().toLowerCase();if(mail===STUDY_NOTICE_TO)return;
+ const v=c.vals||{},T=x=>String(x||"").trim(),body=T(v.body);if(!body)return;
+ c.noticed=true;
+ try{
+  const who=T(v.who)||myName(),wc=body.replace(/\s/g,"").length;
+  await db().collection("notices").add({to:STUDY_NOTICE_TO,fromUid:u.uid,fromEmail:mail,fromName:myName(),kind:"study",docId:c.id,
+   title:"新的研習心得",body:`${who} 新增了一份研習心得「${T(v.topic)||c.title||"未填主題"}」（${wc} 字）`,where:"各式表格 → 進修與研習心得",createdAt:Date.now(),read:false});
+  await db().collection("formDocs").doc(c.id).update({noticeSentAt:Date.now()});
+ }catch(e){c.noticed=false;console.warn("研習心得系統通知未送出",e)}
+}
+
 async function loadPhotos(id){const s=await db().collection("formDocs").doc(id).collection("photos").get();const o={};s.forEach(x=>{o[x.id]=x.data().data});return o}
 async function openDoc(id){
  const x=docs.find(z=>z.id===id);if(!x)return;
- cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid,cls:x.cls||""};
+ cur={id:x.id,tpl:x.tpl,title:x.title||"",vals:JSON.parse(JSON.stringify(x.data||{})),photos:{},uid:x.uid,cls:x.cls||"",noticed:!!x.noticeSentAt};
  dirty=false;stMsg="讀取照片中…";renderEdit();window.scrollTo(0,0);
  try{cur.photos=await loadPhotos(id);stMsg="";collect();renderEdit()}catch(e){setSt("照片讀取失敗")}
 }
 function newDoc(tpl){if(isAO(tpl)&&!isAdm())return;cur={id:"",tpl,title:"",vals:{},photos:{},uid:(me()||{}).uid,cls:isAO(tpl)||isAdm()?"":(myCls[0]||"")};dirty=false;stMsg="還沒儲存（開始填寫就會自動儲存）";renderEdit();window.scrollTo(0,0)}
 async function back(){
  if(dirty){await save(true);if(dirty&&!confirm("還有內容沒有儲存成功，確定要離開嗎？"))return}
+ if(!dirty)noticeStudy();
  cur=null;renderList();window.scrollTo(0,0)}
 
 /* 照片：壓縮後存到 photos 子集合 */
