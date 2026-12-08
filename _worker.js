@@ -5,6 +5,7 @@
 // 需要的「機密」(Secrets)：LINE_CHANNEL_ACCESS_TOKEN、LINE_CHANNEL_SECRET、LINE_TO
 // 老師綁定 LINE 另需要 KV 儲存空間，綁定名稱：LINE_KV（沒有設定時，只有「老師綁定」不能用，管理員通知不受影響）
 // 會議紀錄「上傳錄音產生草稿」需要 Workers AI，綁定名稱：AI（已寫在 wrangler.jsonc，部署時會自動加上）
+// 行事曆訂閱連結（/cal/<密碼>.ics）也用 LINE_KV 儲存，不需要另外設定
 
 const DEFAULT_API_KEY = 'AIzaSyC9xKAQYcfyUyA815fUD3I-T3fVIikW0jU';
 const DEFAULT_PROJECT = 'rd320-3681667';
@@ -323,13 +324,147 @@ async function meetingAi(request, env) {
   return json(400, { ok: false, error: 'unknown action' });
 }
 
+// ───────── /cal-ics：行事曆訂閱連結（Google 日曆「透過網址新增」）─────────
+// Google 日曆會定時（約每幾小時）抓 /cal/<密碼>.ics，不會登入，所以：
+//   1. 管理者、編輯者的畫面看到老師行事曆有變動時，呼叫 action=refresh：伺服器用他自己的登入憑證讀 Firestore 的 teacherCalendar，
+//      做成 .ics 存在 KV（LINE_KV 的 ics:feed）。內容一律從資料庫讀，不相信網頁送來的資料。
+//   2. 訂閱網址裡的密碼存在 KV 的 ics:token，只有管理員（和行事曆管理帳號）能看到或重新產生。
+const CAL_ADMINS = ['babyanitacvc@gmail.com'];
+const ICS_SRC = { cal: '學期行事曆', act: '活動計畫', mn: '會議預告', mt: '會議紀錄', manual: '管理員新增' };
+
+function fsVal(v) {
+  if (!v || typeof v !== 'object') return '';
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  return '';
+}
+
+async function readTeacherCal(me, env) {
+  const project = env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT;
+  const key = env.FIREBASE_API_KEY || DEFAULT_API_KEY;
+  const out = [];
+  let pageToken = '';
+  for (let i = 0; i < 20; i++) {
+    const u = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/teacherCalendar?pageSize=300&key=${key}` + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const r = await fetch(u, { headers: { Authorization: 'Bearer ' + me.token } });
+    if (!r.ok) { let t = ''; try { t = (await r.text()).slice(0, 200); } catch (e) {} throw new Error('讀不到老師行事曆（Firestore ' + r.status + '）' + t); }
+    const j = await r.json();
+    (j.documents || []).forEach(d => {
+      const f = d.fields || {}, o = { id: String(d.name || '').split('/').pop() };
+      Object.keys(f).forEach(k => { o[k] = fsVal(f[k]); });
+      out.push(o);
+    });
+    if (!j.nextPageToken) break;
+    pageToken = j.nextPageToken;
+  }
+  return out;
+}
+
+const icsEsc = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+// 每行最多 75 bytes（UTF-8），超過就折行（下一行開頭一個空白）
+function icsFold(line) {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const parts = []; let cur = '', n = 0, lim = 75;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (n + b > lim) { parts.push(cur); cur = ''; n = 0; lim = 74; }
+    cur += ch; n += b;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const ymd = s => s.replace(/-/g, '');
+function addDays(s, n) { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+// 台灣時間（UTC+8，沒有日光節約）→ UTC 時間字串
+function twToUtc(date, hh, mm) { const d = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +hh - 8, +mm)); return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
+
+function buildIcs(items) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//rd320//teacher-calendar//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:' + icsEsc('仁德幼兒園行事曆'), 'X-WR-TIMEZONE:Asia/Taipei',
+    'REFRESH-INTERVAL;VALUE=DURATION:PT2H', 'X-PUBLISHED-TTL:PT2H'];
+  let n = 0;
+  items.filter(x => !x.deleted && isoOk(x.date)).forEach(x => {
+    const text = String(x.text || '').trim(); if (!text) return;
+    const date2 = isoOk(x.date2) && x.date2 > x.date ? x.date2 : '';
+    const time = String(x.time || '').trim();
+    const tm = !date2 && time.match(/^(\d{1,2})[:：](\d{2})(?:\s*(?:～|~|-|－|—|–|至|到)\s*(\d{1,2})[:：](\d{2}))?/);
+    const lines = text.split(/\r?\n/).map(t => t.trim()).filter(Boolean);
+    const desc = [lines.length > 1 ? text : '', time ? '時間：' + time : '', x.place ? '地點：' + x.place : '',
+      '來源：' + (ICS_SRC[x.src] || '其他') + (x.srcTitle ? '（' + x.srcTitle + '）' : '')].filter(Boolean).join('\n');
+    L.push('BEGIN:VEVENT', 'UID:' + x.id + '@rd320', 'DTSTAMP:' + stamp);
+    if (tm && +tm[1] < 24) {
+      const st = twToUtc(x.date, tm[1], tm[2]);
+      let en = tm[3] ? twToUtc(x.date, tm[3], tm[4]) : '';
+      if (!en || en <= st) { const e = new Date(Date.UTC(+x.date.slice(0, 4), +x.date.slice(5, 7) - 1, +x.date.slice(8, 10), +tm[1] - 7, +tm[2])); en = e.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
+      L.push('DTSTART:' + st, 'DTEND:' + en);
+    } else {
+      L.push('DTSTART;VALUE=DATE:' + ymd(x.date), 'DTEND;VALUE=DATE:' + ymd(addDays(date2 || x.date, 1)));
+    }
+    L.push('SUMMARY:' + icsEsc(lines[0] || text));
+    if (desc) L.push('DESCRIPTION:' + icsEsc(desc));
+    if (x.place) L.push('LOCATION:' + icsEsc(x.place));
+    L.push('TRANSP:TRANSPARENT', 'END:VEVENT');
+    n++;
+  });
+  L.push('END:VCALENDAR');
+  return { ics: L.map(icsFold).join('\r\n') + '\r\n', count: n };
+}
+
+function randToken() {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function calIcs(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'Method Not Allowed' });
+  const me = await whoami(request, env);
+  if (!me) return json(401, { ok: false, error: '請先登入' });
+  const store = kv(env);
+  const action = new URL(request.url).searchParams.get('action') || '';
+
+  if (action === 'refresh') {
+    const items = await readTeacherCal(me, env);
+    const { ics, count } = buildIcs(items);
+    await store.put('ics:feed', ics);
+    await store.put('ics:at', String(Date.now()));
+    return json(200, { ok: true, count });
+  }
+
+  if (action === 'link' || action === 'reset') {
+    const calAdmins = CAL_ADMINS.concat(String(env.CAL_ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
+    if (!calAdmins.includes(me.email) && !(await isAdmin(me, env))) return json(403, { ok: false, error: '只有管理員可以取得訂閱連結' });
+    let token = await store.get('ics:token');
+    if (!token || action === 'reset') { token = randToken(); await store.put('ics:token', token); }
+    const at = await store.get('ics:at');
+    return json(200, { ok: true, token, path: '/cal/' + token + '.ics', updatedAt: at ? +at : 0 });
+  }
+  return json(400, { ok: false, error: 'unknown action' });
+}
+
+// GET /cal/<密碼>.ics：給 Google 日曆抓的訂閱檔（不用登入，密碼不對就 404）
+async function calFeed(token, env) {
+  const store = env.LINE_KV;
+  const want = store ? await store.get('ics:token') : '';
+  if (!want || token !== want) return new Response('Not Found', { status: 404 });
+  const ics = (await store.get('ics:feed')) || buildIcs([]).ics;
+  return new Response(ics, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=300' } });
+}
+
 // ───────── 路由 ─────────
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
-    const m = path.match(/^(?:\/\.netlify\/functions|\/api)?\/(line-notify|line-bind|line-webhook|meeting-ai)$/);
+    const m = path.match(/^(?:\/\.netlify\/functions|\/api)?\/(line-notify|line-bind|line-webhook|meeting-ai|cal-ics)$/);
+    const feed = path.match(/^\/cal\/([A-Za-z0-9_-]{16,64})\.ics$/);
     try {
+      if (feed) return await calFeed(feed[1], env);
       if (m) {
+        if (m[1] === 'cal-ics') return await calIcs(request, env);
         if (m[1] === 'meeting-ai') return await meetingAi(request, env);
         if (m[1] === 'line-notify') return await notify(request, env);
         if (m[1] === 'line-bind') return await bind(request, env);

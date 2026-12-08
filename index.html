@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L171</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L172</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L171</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L172</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -8383,7 +8383,8 @@ function renderCalendar(app){
   const cc = S.cal;
   app.append(h("div",{class:"subtabs tc-mode"},
     h("button",{class:"kchip","aria-pressed":String(cc.mode!=="teacher"),onclick:()=>{ cc.mode="cal"; render(); }},"📅 學期行事曆"),
-    h("button",{class:"kchip","aria-pressed":String(cc.mode==="teacher"),onclick:()=>{ cc.mode="teacher"; render(); }},"👩‍🏫 老師行事曆")));
+    h("button",{class:"kchip","aria-pressed":String(cc.mode==="teacher"),onclick:()=>{ cc.mode="teacher"; render(); }},"👩‍🏫 老師行事曆"),
+    (S.realAdmin || S.calAdmin) ? h("button",{class:"kchip",title:"把老師行事曆加到自己的 Google 日曆",onclick:icsDialog},"🔗 訂閱到 Google 日曆") : null));
   if (cc.mode==="teacher"){ if (!cc._tcSynced || Date.now()-cc._tcSynced > 600000){ cc._tcSynced = Date.now(); tcSyncSoon(); } return renderTeacherCal(app); }
   if (!cc.got || (S.isAdmin && !cc.gotD)){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "行事曆載入中…")); return; }
   const list = calAll().sort((a,b)=>num(b.order)-num(a.order));
@@ -8547,6 +8548,48 @@ async function tcSync(force){
   } finally { S.tc.busy = false; }
 }
 const tcWhen = x => mnRange(x.date, x.date2, mnMd);
+/* ---------- 行事曆訂閱連結（Google 日曆「透過網址新增」）----------
+   伺服器（_worker.js 的 /api/cal-ics）讀老師行事曆做成 .ics；管理者、編輯者的畫面看到老師行事曆有變動時，請伺服器重新產生一次。
+   Google 日曆大約每幾小時才會重新抓一次，所以不是即時同步。 */
+async function icsPost(action){
+  const u = firebase.auth().currentUser; if (!u) throw new Error("請先登入");
+  const r = await fetch("/api/cal-ics?action="+action, { method:"POST", headers:{ Authorization:"Bearer "+(await u.getIdToken()) } });
+  const t = await r.text(); let j; try{ j = JSON.parse(t); }catch(_){ throw new Error(r.status===404 ? "這個網址的網站不支援訂閱連結，請改用 Cloudflare 的系統網址開啟" : "伺服器回應異常（"+r.status+"）"); }
+  if (!r.ok || j.ok===false) throw new Error(j.error || ("伺服器錯誤（"+r.status+"）"));
+  return j;
+}
+function icsRefreshSoon(){
+  if (!S.tc || !tcCanSync()) return;
+  clearTimeout(S.tc._icsT);
+  S.tc._icsT = setTimeout(()=>icsPost("refresh").catch(e=>console.warn("行事曆訂閱檔更新失敗", e)), 8000);
+}
+const icsErr = e => (e && e.message) || errText(e);
+function icsDialog(){
+  const box = h("div",{class:"mb"}, h("p",{style:"margin:0"},"讀取中…"));
+  openModal(h("div",null,
+    h("div",{class:"mh"},h("h2",null,"🔗 訂閱到 Google 日曆")), box,
+    h("div",{class:"mf"},h("button",{class:"btn",onclick:closeModal},"關閉"))), true);
+  const show = j => {
+    const url = location.origin + j.path;
+    const inp = h("input",{class:"in",readonly:true,value:url,style:"width:100%;font-size:13px",onfocus:e=>e.target.select()});
+    const copy = () => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject())
+      .then(()=>toast("已複製訂閱連結"), ()=>{ inp.focus(); inp.select(); toast("請按 Ctrl+C（手機長按）複製"); });
+    box.replaceChildren(
+      h("p",{style:"margin:0 0 8px"},"老師行事曆（含學期行事曆、活動計畫、會議）的所有日期，都會出現在您的 Google 日曆。"),
+      h("div",{style:"display:flex;gap:6px;align-items:center"}, inp, h("button",{class:"btn primary",onclick:copy},"📋 複製")),
+      h("ol",{style:"margin:12px 0 0;padding-left:22px;line-height:1.8"},
+        h("li",null,"按上面的「複製」。"),
+        h("li",null,"用電腦打開 Google 日曆（calendar.google.com）。"),
+        h("li",null,"左邊「其他日曆」旁邊按「＋」→「透過網址新增」。"),
+        h("li",null,"貼上連結，按「新增日曆」就完成了。")),
+      h("p",{class:"note",style:"margin:10px 0 0"},"只要設定一次。系統有修改時，Google 日曆大約每幾小時會自動更新（不是馬上）。手機的 Google 日曆會跟著同步。"),
+      h("p",{class:"note",style:"margin:6px 0 0"},"⚠️ 這個連結就像密碼，拿到的人都看得到行事曆，請不要分享給別人。"),
+      h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+        h("button",{class:"btn sm",onclick:async e=>{ const b=e.currentTarget; b.disabled=true; try{ const r = await icsPost("refresh"); toast(`已更新訂閱內容（${r.count} 項）`); }catch(x){ toast(icsErr(x)); } finally{ b.disabled=false; } }},"🔄 立即更新內容"),
+        h("button",{class:"btn sm danger",onclick:()=>{ if (!window.confirm("重新產生連結後，舊的連結就不能用了，Google 日曆要用新連結重新加入一次。確定嗎？")) return; icsPost("reset").then(show).then(()=>toast("已產生新連結"), x=>toast(icsErr(x))); }},"重新產生連結")));
+  };
+  icsPost("link").then(j=>{ show(j); if (!j.updatedAt) icsPost("refresh").catch(()=>{}); }, e=>box.replaceChildren(h("div",{class:"err"},icsErr(e))));
+}
 function renderTeacherCal(app){
   const T = S.tc;
   if (!T.got){ app.append(h("div",{class:"notice"}, T.err ? "讀不到老師行事曆：請確認已在 Firebase 發布新的 firestore.rules。" : (S.stale ? "目前連不到資料，請稍後再重新整理。" : "老師行事曆載入中…"))); return; }
@@ -13724,7 +13767,7 @@ function sync(d, view){
     /* 老師行事曆：所有老師都能檢視 */
     if (S.tc) clearTimeout(S.tc._t);
     S.tc = { list:[], got:false, err:false, past:S.tc?S.tc.past:false, actLive:false, mnLive:false, calLive:false, busy:false };
-    { const T = S.tc; unsubs.push(d.db.collection(TC_COL).onSnapshot(snap=>{ if (S.tc!==T) return; T.list = snap.docs.map(x=>({id:x.id,...x.data()})); const first = !T.got; T.got = true; T.err = false; if (first) tcSyncSoon(); if (S.view==="calendar" && !$("#kb-layer .modal")) render(); },
+    { const T = S.tc; unsubs.push(d.db.collection(TC_COL).onSnapshot(snap=>{ if (S.tc!==T) return; T.list = snap.docs.map(x=>({id:x.id,...x.data()})); const first = !T.got; T.got = true; T.err = false; if (first) tcSyncSoon(); if (!snap.metadata.fromCache) icsRefreshSoon(); if (S.view==="calendar" && !$("#kb-layer .modal")) render(); },
       ()=>{ if (S.tc!==T) return; T.got = true; T.err = true; if (S.view==="calendar") render(); })); }
     S.got.activities = false; S.activities = [];
     if (S.realAdmin || S.isEditor || d.restrictedPW) unsubs.push(subscribe(d.db.collection(ACT_COL),S.got,"activities",snap=>{
