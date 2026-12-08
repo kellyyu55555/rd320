@@ -2053,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L164</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L165</footer>
     </div>
   </template>
 
@@ -4850,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L164</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L165</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9028,8 +9028,9 @@ function printSchedule(cur){ openPrint(scheduleHtml(cur, false)); }
 // 列印時週次與日期分兩行：「第1–4週」／「（02/01–02/28）」，各自不斷行
 function calWeeksHtml(w){
   const t = str(w).trim(); if (!t) return "<small></small>";
-  const m = t.match(/^(.*?週)\s*([（(].*)$/);
-  return m ? `<small><span>${esc(m[1].trim())}</span><span>${esc(m[2].trim())}</span></small>` : `<small>${esc(t)}</small>`;
+  const m = t.match(/^(.+?)\s*([（(].*)$/);
+  const wk = m ? m[1].trim().split(/(?<=、)/).map(x=>`<i>${esc(x)}</i>`).join("") : "";
+  return m ? `<small><span>${wk}</span><span>${esc(m[2].trim())}</span></small>` : `<small>${esc(t)}</small>`;
 }
 function calendarHtml(cur, pdf){
   const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
@@ -9037,7 +9038,7 @@ function calendarHtml(cur, pdf){
   const css = PRINT_BASE + `@page{size:A4 landscape;margin:10mm}
 .wrap{font-size:10pt;line-height:1.4}@media screen{.wrap{max-width:277mm;margin:0 auto;padding:8mm 0}}
 th{background:#f2f2f2;font-weight:bold;text-align:center;vertical-align:middle}td{vertical-align:top}
-td.m{text-align:center;vertical-align:middle;font-weight:bold}td.m small{display:block;font-weight:normal;font-size:.8em;margin-top:3px}td.m small span{display:block;white-space:nowrap}
+td.m{text-align:center;vertical-align:middle;font-weight:bold}td.m small{display:block;font-weight:normal;font-size:.8em;margin-top:3px}td.m small span{display:block;white-space:nowrap}td.m small span i{display:inline-block;white-space:nowrap;font-style:normal}td.m small span:first-child{white-space:normal}
 tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}td div{margin:1px 0}`;
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(cur.title)}</title><style>${css}${pdf?".wrap{max-width:none!important;padding:0!important}":""}</style></head><body>
 ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>列印設定：紙張 A4、方向「橫向」，勾選「背景圖形」。</span></div>'}
