@@ -2053,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L163</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L164</footer>
     </div>
   </template>
 
@@ -4850,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L163</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L164</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -8352,6 +8352,7 @@ function renderCalendar(app){
       uploadBtn(cur._col, cur),
       S.isAdmin ? h("button",{class:"btn",onclick:()=>editCalendar(cur.id)},"編輯標題") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calDupReport(cur)},"🔍 檢查重複") : null,
+      S.isAdmin ? h("button",{class:"btn",onclick:()=>calRenumber(cur)},"🔢 重新排週次") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>copyDoc(CALD_COL,cur,"title","行事曆（複製後是草稿）",id=>{ S.cal.sel=id; })},"複製") : null,
       S.isAdmin ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份行事曆？",`「${str(cur.title)}」整份刪除後無法復原。`,"刪除",()=>S.db.doc(cur._col+"/"+cur.id).delete().then(()=>toast("已刪除")))},"刪除") : null)));
   if (!months.length) app.append(h("div",{class:"notice"},"這份行事曆還沒有月份。"));
@@ -8687,6 +8688,64 @@ function calLogView(cal){
       : h("p",{style:"margin:0"},"目前還沒有更新紀錄（從這一版開始記錄）。")),
     h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn primary",onclick:closeModal},"關閉"))));
 }
+/* ---------- 行事曆週次：第 1 週開始日之前的日期算「預備週」，之後從第 1 週往後排 ---------- */
+const calMon = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay()+6)%7)); x.setHours(0,0,0,0); return x; };
+const calYmd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const calPd = v => { const m0 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(v)); return m0 ? new Date(+m0[1], +m0[2]-1, +m0[3]) : null; };
+function calWeekStr(a, b, st){
+  const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
+  const w = d => Math.round((calMon(d) - calMon(st)) / 604800000) + 1;
+  const w1 = w(a), w2 = w(b), rg = `（${md(a)}–${md(b)}）`;
+  if (w2 < 1) return "預備週" + rg;
+  if (w1 < 1) return `預備週、第1${w2>1?"–"+w2:""}週` + rg;
+  return `第${w1}${w2!==w1?"–"+w2:""}週` + rg;
+}
+/* 找出每個月份的起訖日期：有存日期就用，沒有就從「週次」裡的（MM/DD–MM/DD）推算年份 */
+function calMonthRange(m, cal, prevEnd){
+  let a = calPd(m.from), b = calPd(m.to);
+  if (!a){
+    const r = /(\d{1,2})\s*\/\s*(\d{1,2})\s*[–\-~～至]\s*(\d{1,2})\s*\/\s*(\d{1,2})/.exec(str(m.weeks).normalize("NFKC"));
+    if (!r) return null;
+    const t = str(cal.title), y0 = +(t.match(/(\d{3})學年/)||[])[1] || (new Date().getFullYear()-1912);
+    const sem2 = /第二學期|下學期/.test(t);
+    const yOf = mo => y0 + 1911 + (sem2 || mo < 8 ? 1 : 0);
+    a = new Date(yOf(+r[1]), +r[1]-1, +r[2]); b = new Date(yOf(+r[3]), +r[3]-1, +r[4]);
+    if (b < a) b = new Date(b.getFullYear()+1, b.getMonth(), b.getDate());
+  }
+  if (!b || b < a) b = new Date(a.getFullYear(), a.getMonth()+1, 0);
+  return { a, b };
+}
+function calRenumber(cur){
+  const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
+  const rs = months.map(m=>calMonthRange(m, cur));
+  const first = rs.find(Boolean);
+  if (!first){ toast("找不到月份的日期，請先在各月份點選起始日"); return; }
+  /* 預設：第一個月份的第一週當「預備週」，下一週開始算第 1 週 */
+  const def = new Date(calMon(first.a)); def.setDate(def.getDate()+7);
+  const ds = h("input",{class:"in",type:"date",value:calYmd(def)});
+  const box = h("div",{class:"cal-rn"});
+  const calc = () => { const st = calPd(ds.value); return months.map((m,i)=>({ m, nw: st && rs[i] ? calWeekStr(rs[i].a, rs[i].b, st) : str(m.weeks) })); };
+  const show = () => { box.replaceChildren(h("table",{class:"cal-rn-t",style:"width:100%;border-collapse:collapse;font-size:14px"},
+    h("tr",null,h("th",{style:"text-align:left"},"月份"),h("th",{style:"text-align:left"},"原本"),h("th",{style:"text-align:left"},"重新排序後")),
+    calc().map(x=>h("tr",null,h("td",null,str(x.m.month)),h("td",{style:"color:#888"},str(x.m.weeks)||"—"),h("td",{style:x.nw!==str(x.m.weeks)?"font-weight:700;color:#2f6b4f":""},x.nw||"—"))))); };
+  ds.addEventListener("change", show); show();
+  const ok = h("button",{class:"btn primary",onclick:async()=>{
+    if (!calPd(ds.value)){ toast("請選第 1 週開始日"); return; }
+    const rows = calc(), ch = rows.filter(x=>x.nw!==str(x.m.weeks)).map(x=>`${str(x.m.month)}：${str(x.m.weeks)||"（空白）"} → ${x.nw}`);
+    const live0 = calFind(cur.id) || cur;
+    const next = (Array.isArray(live0.months)?live0.months:[]).map(m=>{ const i = months.findIndex(x=>str(x.month)===str(m && m.month)); return i>=0 ? Object.assign({}, m, { weeks: rows[i].nw }) : m; });
+    calUndoPush(live0, "重新排週次");
+    ok.disabled = true;
+    try{ await S.db.doc(live0._col+"/"+live0.id).update(Object.assign({ months: next, startDate: ds.value }, calStamp(live0, { act:"重新排週次", changed: ch.length ? ch : ["第 1 週開始日："+ds.value] })));
+      closeModal(); toast("週次已重新排序（可按「返回上一步」復原）"); render(); }
+    catch(e){ ok.disabled = false; toast(errText(e)); }
+  }},"套用");
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"🔢 重新排週次")),
+    h("div",{class:"mb f"},
+      h("p",{class:"note",style:"margin:0"},"選「第 1 週開始日」，在這之前的日期會標成「預備週」，之後從第 1 週往後排。列印也會跟著改。"),
+      h("label",{class:"fl"},"第 1 週開始日（星期一）",ds), box),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),ok)));
+}
 /* ---------- 行事曆「返回上一步」：記住每次修改前的整份月份內容（重新整理頁面後就清空） ---------- */
 function calUndoPush(cal, label){
   if (!cal || !cal.id) return;
@@ -8815,10 +8874,8 @@ function editMonth(calId, idx){
     const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
     f.month.value = (a.getMonth()+1) + "月" + (b.getMonth()!==a.getMonth() ? "–" + (b.getMonth()+1) + "月" : "");
     if (st){
-      const w = d => Math.floor((mon(d) - mon(st)) / 604800000) + 1;
-      const w1 = Math.max(1, w(a)), w2 = Math.max(1, w(b));
-      f.weeks.value = `第${w1}${w2!==w1?"–"+w2:""}週（${md(a)}–${md(b)}）`;
-      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始）。` + (a < mon(st) ? "　⚠️ 起始日在第 1 週之前" : "");
+      f.weeks.value = calWeekStr(a, b, st);
+      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始），在這之前的日期算「預備週」。`;
     } else { f.weeks.value = `${md(a)}–${md(b)}`; wkInfo.textContent = "填上「第 1 週開始日」就會自動算週次。"; }
   };
   d0.addEventListener("change", ()=>{ d1.value = ""; calcWeeks(); });
