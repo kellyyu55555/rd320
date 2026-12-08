@@ -19,11 +19,15 @@
   /* 全系統檢視帳號：可以看到系統所有功能與資料（含管理員、本人專用頁面），但只能看、不能新增／修改／刪除。
      特教業務原本就有編輯權限，維持可編輯。登入後頂端有按鈕可切回一般模式（做自己的工作時用）。 */
   window.VIEW_ALL_EMAILS = ["babyanitacvc@gmail.com"];
+  // 行事曆管理帳號：不論是不是「檢視全系統」模式，行事曆都跟管理者一樣（新增、修改、刪除、開放／改回草稿、老師行事曆）
+  window.CAL_ADMINS = ["babyanitacvc@gmail.com"];
   (function () {
     // 'off'：不限制；'all'：檢視全系統（全部唯讀）；'owner'：本身是管理員，只有本人專用頁面唯讀
     window.__viewAllMode = 'off';
     // 檢視模式下仍可寫入：登入紀錄、個人設定、自己的老師資料，以及原本就有權限的特教業務
     const OK_ALL = /^(loginLogs|users|teacherDir|weeklyPrefs|obsPrefs|spedDocs|spedFiles|spedAideDocs)\/|^config\/spedAides$/;
+    // 行事曆：檢視全系統帳號擁有完整權限（新增、修改、刪除、開放／改回草稿、老師行事曆整理、上傳雲端）
+    const CAL_OK = /^(calendars|calendarDrafts|teacherCalendar)\//;
     const OWNER_COLS = /^(meetingMinutes|meetingPhotos|meetingFiles|meetingNotices|workPlans|officialDocs|patrolRecords|caseRecords|staffReviews|indicatorStats)\//;
     let lastToast = 0;
     function say() {
@@ -37,8 +41,8 @@
       const m = window.__viewAllMode;
       if (m === 'off') return false;
       if (m === 'owner') return path == null ? false : OWNER_COLS.test(path);
-      if (path != null && OK_ALL.test(path)) return false;
-      try { if (path == null && window.__kgApp && window.__kgApp.view === 'sped') return false; } catch (e) {}
+      if (path != null && (OK_ALL.test(path) || CAL_OK.test(path))) return false;
+      try { if (path == null && window.__kgApp && (window.__kgApp.view === 'sped' || window.__kgApp.view === 'calendar')) return false; } catch (e) {}
       return true;
     }
     function err() { say(); const e = new Error('檢視全系統模式，不能修改'); e.code = '唯讀檢視模式，不能修改'; return e; }
@@ -514,7 +518,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
-        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到，但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯）。要做自己的工作，請按右上角「切回一般」。</div>
+        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
         <section x-show="view==='home'" class="space-y-5">
@@ -2049,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1114-L159</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L164</footer>
     </div>
   </template>
 
@@ -3525,7 +3529,8 @@ function kgApp() {
             let off = false; try { off = localStorage.getItem('viewAllOff') === '1'; } catch (e3) {}
             if (this.canViewAll && !off) {
               window.__viewAllMode = this.isAdmin ? 'owner' : 'all';
-              this.isViewAll = true; this.isOwner = true;
+              // 本人專用（巡堂紀錄、會議紀錄、園務計畫、公文、經費審核）不開放給檢視全系統帳號
+              this.isViewAll = true;
               if (!this.isAdmin) { this.isAdmin = true; this.isEditor = false; }
             }
           }
@@ -4845,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1114-L159</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L164</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7129,7 +7134,7 @@ function renderTabs(){
 
 /* ---------- render ---------- */
 function render(){
-  const canE = () => !!S.realAdmin || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
+  const canE = () => !!S.realAdmin || (!!S.calAdmin && S.view==="calendar") || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
   S.isAdmin = canE();
   if (!S.isAdmin && S.view==="activities") S.view="walk";
   S.isAdmin = canE();
@@ -8338,7 +8343,7 @@ function renderCalendar(app){
     str(cur.note) ? h("p",{class:"note"},orgFix(cur.note)) : null,
     h("h1",null,str(cur.title)),
     h("div",{class:"cal-upd"}, cur.updatedAt ? h("span",null,`🕒 最後更新：${calTime(cur.updatedAt)}${str(cur.updatedBy)?"（"+str(cur.updatedBy)+"）":""}`) : h("span",null,"🕒 尚無更新紀錄"),
-      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄")),
+      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄"), S.isAdmin ? calUndoBtn(cur) : null),
     driveLink(cur),
     months.length ? h("div",{class:"subtabs",style:"margin:10px 0 0"}, months.map((m,i)=>
       h("button",{class:"kchip","aria-pressed":String(str(m.month)===nowM), onclick:()=>{ const t=document.getElementById("kb-m"+i); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); }}, str(m.month)+(str(m.month)===nowM?"（本月）":"")+(calIsNew(m.upd)?" 🆕":"")))) : null,
@@ -8347,6 +8352,7 @@ function renderCalendar(app){
       uploadBtn(cur._col, cur),
       S.isAdmin ? h("button",{class:"btn",onclick:()=>editCalendar(cur.id)},"編輯標題") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calDupReport(cur)},"🔍 檢查重複") : null,
+      S.isAdmin ? h("button",{class:"btn",onclick:()=>calRenumber(cur)},"🔢 重新排週次") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>copyDoc(CALD_COL,cur,"title","行事曆（複製後是草稿）",id=>{ S.cal.sel=id; })},"複製") : null,
       S.isAdmin ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份行事曆？",`「${str(cur.title)}」整份刪除後無法復原。`,"刪除",()=>S.db.doc(cur._col+"/"+cur.id).delete().then(()=>toast("已刪除")))},"刪除") : null)));
   if (!months.length) app.append(h("div",{class:"notice"},"這份行事曆還沒有月份。"));
@@ -8444,8 +8450,8 @@ function tcWant(src){
   return o;
 }
 /* 哪些來源的資料可以拿來同步：要讀到伺服器最新資料，而且這個帳號能寫入老師行事曆 */
-const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || !!(S.d && S.d.isOwner));
-const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
+const tcCanSync = () => !!S.tc && S.tc.got && !S.tc.err && !!S.db && !(S.d && S.d.restrictedPW) && (S.realAdmin || S.isEditor || S.calAdmin || !!(S.d && S.d.isOwner));
+const tcSrcReady = src => src==="act" ? (S.got.activities && S.tc.actLive && (S.realAdmin || S.isEditor)) : src==="cal" ? (S.cal.got && S.tc.calLive && (S.realAdmin || S.isEditor || S.calAdmin)) : (S.mtN && S.mtN.got && !S.mtN.err && S.tc.mnLive);
 function tcSyncSoon(){ if (!S.tc) return; clearTimeout(S.tc._t); S.tc._t = setTimeout(()=>tcSync().catch(e=>console.warn("老師行事曆同步失敗", e)), 1500); }
 async function tcSync(force){
   if (!tcCanSync() || S.tc.busy) return 0;
@@ -8682,6 +8688,81 @@ function calLogView(cal){
       : h("p",{style:"margin:0"},"目前還沒有更新紀錄（從這一版開始記錄）。")),
     h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn primary",onclick:closeModal},"關閉"))));
 }
+/* ---------- 行事曆週次：第 1 週開始日之前的日期算「預備週」，之後從第 1 週往後排 ---------- */
+const calMon = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay()+6)%7)); x.setHours(0,0,0,0); return x; };
+const calYmd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const calPd = v => { const m0 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(v)); return m0 ? new Date(+m0[1], +m0[2]-1, +m0[3]) : null; };
+function calWeekStr(a, b, st){
+  const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
+  const w = d => Math.round((calMon(d) - calMon(st)) / 604800000) + 1;
+  const w1 = w(a), w2 = w(b), rg = `（${md(a)}–${md(b)}）`;
+  if (w2 < 1) return "預備週" + rg;
+  if (w1 < 1) return `預備週、第1${w2>1?"–"+w2:""}週` + rg;
+  return `第${w1}${w2!==w1?"–"+w2:""}週` + rg;
+}
+/* 找出每個月份的起訖日期：有存日期就用，沒有就從「週次」裡的（MM/DD–MM/DD）推算年份 */
+function calMonthRange(m, cal, prevEnd){
+  let a = calPd(m.from), b = calPd(m.to);
+  if (!a){
+    const r = /(\d{1,2})\s*\/\s*(\d{1,2})\s*[–\-~～至]\s*(\d{1,2})\s*\/\s*(\d{1,2})/.exec(str(m.weeks).normalize("NFKC"));
+    if (!r) return null;
+    const t = str(cal.title), y0 = +(t.match(/(\d{3})學年/)||[])[1] || (new Date().getFullYear()-1912);
+    const sem2 = /第二學期|下學期/.test(t);
+    const yOf = mo => y0 + 1911 + (sem2 || mo < 8 ? 1 : 0);
+    a = new Date(yOf(+r[1]), +r[1]-1, +r[2]); b = new Date(yOf(+r[3]), +r[3]-1, +r[4]);
+    if (b < a) b = new Date(b.getFullYear()+1, b.getMonth(), b.getDate());
+  }
+  if (!b || b < a) b = new Date(a.getFullYear(), a.getMonth()+1, 0);
+  return { a, b };
+}
+function calRenumber(cur){
+  const months = (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object");
+  const rs = months.map(m=>calMonthRange(m, cur));
+  const first = rs.find(Boolean);
+  if (!first){ toast("找不到月份的日期，請先在各月份點選起始日"); return; }
+  /* 預設：第一個月份的第一週當「預備週」，下一週開始算第 1 週 */
+  const def = new Date(calMon(first.a)); def.setDate(def.getDate()+7);
+  const ds = h("input",{class:"in",type:"date",value:calYmd(def)});
+  const box = h("div",{class:"cal-rn"});
+  const calc = () => { const st = calPd(ds.value); return months.map((m,i)=>({ m, nw: st && rs[i] ? calWeekStr(rs[i].a, rs[i].b, st) : str(m.weeks) })); };
+  const show = () => { box.replaceChildren(h("table",{class:"cal-rn-t",style:"width:100%;border-collapse:collapse;font-size:14px"},
+    h("tr",null,h("th",{style:"text-align:left"},"月份"),h("th",{style:"text-align:left"},"原本"),h("th",{style:"text-align:left"},"重新排序後")),
+    calc().map(x=>h("tr",null,h("td",null,str(x.m.month)),h("td",{style:"color:#888"},str(x.m.weeks)||"—"),h("td",{style:x.nw!==str(x.m.weeks)?"font-weight:700;color:#2f6b4f":""},x.nw||"—"))))); };
+  ds.addEventListener("change", show); show();
+  const ok = h("button",{class:"btn primary",onclick:async()=>{
+    if (!calPd(ds.value)){ toast("請選第 1 週開始日"); return; }
+    const rows = calc(), ch = rows.filter(x=>x.nw!==str(x.m.weeks)).map(x=>`${str(x.m.month)}：${str(x.m.weeks)||"（空白）"} → ${x.nw}`);
+    const live0 = calFind(cur.id) || cur;
+    const next = (Array.isArray(live0.months)?live0.months:[]).map(m=>{ const i = months.findIndex(x=>str(x.month)===str(m && m.month)); return i>=0 ? Object.assign({}, m, { weeks: rows[i].nw }) : m; });
+    calUndoPush(live0, "重新排週次");
+    ok.disabled = true;
+    try{ await S.db.doc(live0._col+"/"+live0.id).update(Object.assign({ months: next, startDate: ds.value }, calStamp(live0, { act:"重新排週次", changed: ch.length ? ch : ["第 1 週開始日："+ds.value] })));
+      closeModal(); toast("週次已重新排序（可按「返回上一步」復原）"); render(); }
+    catch(e){ ok.disabled = false; toast(errText(e)); }
+  }},"套用");
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"🔢 重新排週次")),
+    h("div",{class:"mb f"},
+      h("p",{class:"note",style:"margin:0"},"選「第 1 週開始日」，在這之前的日期會標成「預備週」，之後從第 1 週往後排。列印也會跟著改。"),
+      h("label",{class:"fl"},"第 1 週開始日（星期一）",ds), box),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),ok)));
+}
+/* ---------- 行事曆「返回上一步」：記住每次修改前的整份月份內容（重新整理頁面後就清空） ---------- */
+function calUndoPush(cal, label){
+  if (!cal || !cal.id) return;
+  const U = S.calUndo || (S.calUndo = []);
+  U.push({ id: cal.id, col: cal._col, label: str(label)||"修改", at: Date.now(), months: JSON.parse(JSON.stringify(Array.isArray(cal.months)?cal.months:[])), startDate: str(cal.startDate) });
+  if (U.length > 50) U.shift();
+}
+function calUndoBtn(cur){
+  const U = (S.calUndo||[]), last = [...U].reverse().find(x=>x.id===cur.id);
+  if (!last) return null;
+  return h("button",{class:"btn",title:"復原：「"+last.label+"」（"+calTime(last.at)+"）",onclick:()=>confirmBox("返回上一步？",`會把這份行事曆恢復成「${last.label}」之前的樣子（${calTime(last.at)}）。`,"返回上一步",async()=>{
+    const live0 = calFind(cur.id) || cur;
+    const upd = Object.assign({ months: last.months }, last.startDate ? { startDate: last.startDate } : {}, calStamp(live0, { act:"返回上一步", changed:["復原「"+last.label+"」"] }));
+    await S.db.doc(live0._col+"/"+live0.id).update(upd);
+    const i = S.calUndo.lastIndexOf(last); if (i>=0) S.calUndo.splice(i,1);
+    toast("已返回上一步"); render(); })},"↶ 返回上一步");
+}
 /* ---------- 行事曆防呆：找出重複的活動或事務 ---------- */
 const CAL_DATE_RE = /\d{1,2}\s*[\/月.．]\s*\d{1,2}\s*日?|\d{1,2}\s*日|[（(]\s*[一二三四五六日]\s*[)）]|週[一二三四五六日]|星期[一二三四五六日]/g;
 const calNorm = t => str(t).normalize("NFKC").toLowerCase().replace(/[\s ]+/g,"").replace(/[、，,。.．:：;；!！?？~～\-－—–_＿|｜/／\\()（）\[\]【】「」『』〈〉《》"'“”‘’・·•*＊#＃]/g,"");
@@ -8793,17 +8874,15 @@ function editMonth(calId, idx){
     const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
     f.month.value = (a.getMonth()+1) + "月" + (b.getMonth()!==a.getMonth() ? "–" + (b.getMonth()+1) + "月" : "");
     if (st){
-      const w = d => Math.floor((mon(d) - mon(st)) / 604800000) + 1;
-      const w1 = Math.max(1, w(a)), w2 = Math.max(1, w(b));
-      f.weeks.value = `第${w1}${w2!==w1?"–"+w2:""}週（${md(a)}–${md(b)}）`;
-      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始）。` + (a < mon(st) ? "　⚠️ 起始日在第 1 週之前" : "");
+      f.weeks.value = calWeekStr(a, b, st);
+      wkInfo.textContent = `週次從 ${ds.value.replace(/-/g,"/")} 那一週算第 1 週（每週從星期一開始），在這之前的日期算「預備週」。`;
     } else { f.weeks.value = `${md(a)}–${md(b)}`; wkInfo.textContent = "填上「第 1 週開始日」就會自動算週次。"; }
   };
   d0.addEventListener("change", ()=>{ d1.value = ""; calcWeeks(); });
   d1.addEventListener("change", calcWeeks); ds.addEventListener("change", calcWeeks);
   const tas = {}; CAL_CATS.forEach(([k])=>{ tas[k]=calRichEd(arr(m[k])); });
   const err = h("div",{class:"err"});
-  const write = async (next, entry) => S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(cal, entry) : {}));
+  const write = async (next, entry) => { calUndoPush(calFind(calId)||cal, entry ? str(entry.act)+(str(entry.month)?"："+str(entry.month):"") : "修改"); return S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(calFind(calId)||cal, entry) : {})); };
   /* 防呆：邊打字邊檢查重複，重複的那一行會標黃色 */
   const others = months.filter((_,i)=>i!==idx);
   const dupBox = h("div",{class:"cal-dup",hidden:true});
@@ -8830,26 +8909,65 @@ function editMonth(calId, idx){
   const live = () => { dupOK = false; clearTimeout(dupT); dupT = setTimeout(()=>runCheck(false), 400); };
   CAL_CATS.forEach(([k])=>tas[k].addEventListener("input", live)); f.month.addEventListener("input", live); d0.addEventListener("change", live); d1.addEventListener("change", live);
   setTimeout(()=>runCheck(false), 0);
-  const save = h("button",{class:"btn primary",onclick:async()=>{
-    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
-    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
-    err.textContent = "";
-    const data = chk.data;
-    if (ds.value && ds.value!==str(cal.startDate)){ try{ await S.db.doc(cal._col+"/"+calId).update({ startDate: ds.value }); cal.startDate = ds.value; }catch(_){} }
-    /* 更新紀錄：比對修改前後，記下新增、刪除、修改的地方；新增的項目標示「新」 */
-    const old = idx>=0 ? m : {}, df = calDiff(old, data), now = Date.now();
+  /* 即時自動儲存＋返回上一步：停止輸入 1.2 秒後自動存（不用按儲存）；同一次編輯在更新紀錄只記一筆 */
+  const isNew = idx < 0, sid = Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  let pos = idx, lastM = str(m.month), dirty = false, busy = false, again = false, at = null, ht = null, undoPushed = false;
+  const st = h("span",{class:"sch-st"},"☁️ 修改會自動儲存");
+  const setSt = (t,k) => { st.textContent = t; st.className = "sch-st "+(k||""); };
+  const persist = async (data) => {
+    const live0 = calFind(calId) || cal;
+    const cur = (Array.isArray(live0.months)?live0.months:[]).map(x=>Object.assign({},x));
+    const old = isNew ? {} : m, df = calDiff(old, data), now = Date.now();
     const keep = new Set(CAL_CATS.flatMap(([k])=>data[k].map(calKey)));
     const news = calNews(old).filter(x=>x && keep.has(x.k) && calIsNew(x.at));
     CAL_CATS.forEach(([k])=>{ const a = arr(old[k]).map(calKey); data[k].forEach(t=>{ const kk = calKey(t); if (!a.includes(kk) && !news.some(x=>x.k===kk)) news.push({ k:kk, at:now }); }); });
-    data.news = idx>=0 ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
-    const touched = df.added.length || df.removed.length || df.changed.length || idx<0;
-    data.upd = touched ? now : num(old.upd);
-    if (idx>=0) months[idx]=data; else months.push(data);
-    const entry = touched ? { act: idx>=0 ? "修改月份" : "新增月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed } : null;
-    save.disabled=true; try{ await write(months, entry); closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
-  }},"儲存");
-  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後無法復原。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除")))},"刪除月份") : null;
-  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
+    data.news = !isNew ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
+    const changedAny = df.added.length || df.removed.length || df.changed.length || isNew;
+    data.upd = changedAny ? now : num(old.upd);
+    /* 找到這個月份目前的位置（別人可能剛調整過順序） */
+    if (pos >= 0 && !(cur[pos] && [str(m.month), lastM].includes(str(cur[pos].month)))) pos = cur.findIndex(x=>x && [str(m.month), lastM].includes(str(x.month)) && str(x.month));
+    if (pos >= 0 && pos < cur.length) cur[pos] = data; else { cur.push(data); pos = cur.length-1; }
+    if (!undoPushed){ calUndoPush(live0, (isNew ? "新增月份" : "修改月份")+"："+(str(m.month)||data.month)); undoPushed = true; }
+    const upd = { months: cur };
+    if (ds.value && ds.value!==str(live0.startDate)) upd.startDate = ds.value;
+    if (changedAny){
+      const by = calWho(), entry = { at: now, by, sid, act: isNew ? "新增月份" : "修改月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed };
+      upd.changeLog = (Array.isArray(live0.changeLog) ? live0.changeLog : []).filter(e=>!(e && e.sid===sid)).concat([entry]).slice(-80);
+      upd.updatedAt = now; upd.updatedBy = by;
+    }
+    await S.db.doc(cal._col+"/"+calId).update(upd); lastM = str(data.month);
+  };
+  const autoSave = async () => {
+    clearTimeout(at); if (!dirty) return true;
+    if (busy){ again = true; return false; }
+    if (!f.month.value.trim()){ setSt("✏️ 填好月份後才會自動儲存","wait"); return false; }
+    busy = true; setSt("💾 儲存中…","wait"); const snap = JSON.stringify(raw());
+    try{ await persist(readData());
+      if (JSON.stringify(raw())===snap) dirty = false;
+      const t = new Date(), p = n => String(n).padStart(2,"0");
+      setSt(dirty ? "✏️ 編輯中…" : `✓ 已自動儲存 ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`, dirty?"wait":"ok");
+    }catch(e){ setSt("⚠️ 自動儲存失敗："+errText(e),"bad"); busy = false; return false; }
+    busy = false; if (again){ again = false; if (dirty) return autoSave(); } return true; };
+  /* 返回上一步／下一步：記住每一步的內容 */
+  const raw = () => { const d = { month:f.month.value, weeks:f.weeks.value, from:d0.value, to:d1.value, ds:ds.value }; CAL_CATS.forEach(([k])=>d[k]=tas[k].innerHTML); return d; };
+  let hs = [JSON.stringify(raw())], hi = 0;
+  const ub = h("button",{type:"button",class:"btn sm",title:"返回上一步（Ctrl+Z）",onclick:()=>go(-1)},"↶ 上一步");
+  const rb = h("button",{type:"button",class:"btn sm",title:"重做（Ctrl+Y）",onclick:()=>go(1)},"↷ 下一步");
+  const ubtn = () => { ub.disabled = hi<=0; rb.disabled = hi>=hs.length-1; };
+  const commit = () => { const s0 = JSON.stringify(raw()); if (hs[hi]===s0){ ubtn(); return; } hs = hs.slice(0,hi+1); hs.push(s0); if (hs.length>150) hs.shift(); hi = hs.length-1; ubtn(); };
+  const load = o => { f.month.value=o.month; f.weeks.value=o.weeks; d0.value=o.from; d1.value=o.to; ds.value=o.ds; CAL_CATS.forEach(([k])=>{ tas[k].innerHTML = o[k] || "<div><br></div>"; }); };
+  const go = dir => { clearTimeout(ht); commit(); const ni = hi+dir; if (ni<0||ni>=hs.length){ toast(dir<0?"沒有更早的步驟可以返回":"沒有可以重做的步驟"); return; }
+    hi = ni; load(JSON.parse(hs[hi])); ubtn(); touched(true); runCheck(false); toast(dir<0?"已返回上一步":"已重做"); };
+  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
+  const save = h("button",{class:"btn primary",onclick:async()=>{
+    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
+    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
+    err.textContent = ""; clearTimeout(at);
+    save.disabled=true; try{ while (busy) await new Promise(r=>setTimeout(r,100)); await persist(chk.data); dirty = false; closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
+  }},"完成");
+  const freshen = () => { const lv = calFind(calId); if (lv && Array.isArray(lv.months) && lv.months.length===months.length) lv.months.forEach((x,i)=>{ months[i]=Object.assign({},x); }); };
+  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>{ clearTimeout(at); dirty = false; freshen(); confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後，可以在行事曆頁面按「↶ 返回上一步」救回來。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除（可按「返回上一步」復原）"))); }},"刪除月份") : null;
+  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ if (dirty && !(await autoSave())) return; freshen(); const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
   openModal(h("div",null, h("div",{class:"mh"},h("h2",null,idx>=0?"編輯月份":"新增月份")),
     h("div",{class:"mb f"},
       h("div",{class:"cal-dates"}, h("div",{class:"cal-dl"},"📅 點選日期，自動算出月份和週次"),
@@ -8857,7 +8975,14 @@ function editMonth(calId, idx){
       h("div",{class:"f2"},h("label",{class:"fl"},"月份",f.month),h("label",{class:"fl"},"週次／日期（可自行修改）",f.weeks)),
       calRichBar(),
       CAL_CATS.map(([k,l])=>h("div",{class:"fl"},h("span",null,l+" ",h("small",null,"（一行一項，按 Enter 換下一項）")),tas[k])), dupBox, err),
-    h("div",{class:"mf"},del,up,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),save)));
+    h("div",{class:"mf"},del,up,ub,rb,st,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"),save)));
+  ubtn();
+  const mb = $("#kb-layer").querySelector(".modal");
+  mb.addEventListener("input", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("change", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".cal-dup-btns button, .cal-sw"); if (b) setTimeout(()=>touched(),0); });
+  mb.addEventListener("keydown", e=>{ if (!(e.ctrlKey||e.metaKey)) return; const t=e.target; if (t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA")) return; const k=(e.key||"").toLowerCase(); if (k==="z"&&!e.shiftKey){ e.preventDefault(); go(-1); } else if (k==="y"||(k==="z"&&e.shiftKey)){ e.preventDefault(); go(1); } });
+  S._modalFlush = () => { if (dirty) autoSave(); };
 }
 
 /* ---------- 作息表（自動縮成一頁 A4）與行事曆列印 ---------- */
@@ -10989,9 +11114,110 @@ function odNorm(d0){
   p.rows = (Array.isArray(p.rows)?p.rows:[]).map(odRow); p.speakers = (Array.isArray(p.speakers)?p.speakers:[]).map(odSpk);
   d.plan = p;
   ["docType","address","handler","phone","email","recipient","issueDate","docNo","speed","secret","attach","subject","explain","original","copy","principal"].forEach(k=>d[k]=str(d[k]));
+  if (d.tpl==="training") odTplApply(d);
   return d;
 }
 const odTitle = d => { const s = str(d.subject).replace(/\*\*/g,""); const m = s.match(/「([^」]+)」/); return (m ? m[1] : s).slice(0,60) || "（未填主旨）"; };
+
+/* ---------- 研習公文固定範本：只編輯紅框欄位（發文日期、字號、研習名稱、研習日期時間、參與人數、學年度、目的、時數），其他文字固定 ---------- */
+const OD_T0 = { name:"", date:"", start:"13:30", end:"16:30", hours:"", people:"仁德12位教保人員", year:"", goal:"" };
+const odHrsAuto = t => { const m = s => { const x = str(s).match(/^(\d{1,2}):(\d{2})$/); return x ? +x[1]*60 + +x[2] : null; }; const a=m(t.start), b=m(t.end); if (a==null||b==null||b<=a) return ""; const v=Math.round((b-a)/30)/2; return String(v); };
+const odHrsCn = v => /^\d+$/.test(v) && +v>=1 && +v<=20 ? odCn(+v) : v;
+const odAp = t => { const x = str(t).match(/^(\d{1,2}):/); return x ? (+x[1] >= 12 ? "下午" : "上午") : ""; };
+const odTplYear = t => { const dt = odYmd(t.date); return str(t.year).trim() || (dt ? String(dt.y - (+dt.m < 8 ? 1 : 0)) : ""); };
+function odTplApply(d){
+  const t = d.t = Object.assign({}, OD_T0, d.t||{}); Object.keys(OD_T0).forEach(k=>t[k]=str(t[k]));
+  const dt = odYmd(t.date), nm = t.name.trim() || "○○○", yr = odTplYear(t) || "　", hrs = str(t.hours).trim() || odHrsAuto(t) || "　";
+  const ap = odAp(t.start), tm = t.start && t.end ? `${ap}${t.start}-${t.end}` : "", ppl = t.people.trim().replace(/。$/,"") || "　";
+  Object.assign(d, { docType:"函", address:"桃園市八德區仁德路320號", handler:"游雅真", phone:"03-3681667", email:"rende8181@gmail.com",
+    recipient:"桃園市政府教育局幼兒教育科", speed:"", secret:"", attach:"", original:"桃園市政府教育局", copy:"" });
+  d.subject = `檢送本園辦理${yr}學年度自行辦理「教保研習—**${nm}**」研習計畫一份，請鑒核。`;
+  d.explain = ["依據幼兒園教保專業知能研習實施辦法辦理。",
+    `研習日期：${dt ? `${dt.y}.${dt.m}.${dt.d}` : "　"} ${tm}共${odHrsCn(hrs)}小時。`,
+    "辦理地點：仁德非營利幼兒園二樓活動室。",
+    `參與人數：${ppl}。`,
+    `檢附教保研習**${nm}**研習實施計畫乙份。`].join("\n");
+  const p = d.plan; p.on = true; p.handler = "游雅真"; p.principalLabel = "園長：";
+  p.head = `桃園市${yr}學年度專業教保研習(自辦研習)`;
+  p.title = `「教保研習-${nm}」實施計畫`;
+  p.body = ["一、依據:", "(一) 幼兒教育及照顧法；幼兒園教保專業知能研習實施辦法。", "二、目的:", t.goal.trim() || "　",
+    "三、承辦單位：桃園市仁德非營利幼兒園", "四、桃園市仁德非營利幼兒園", "　 （桃園市八德區仁德路320號）",
+    "五、參加對象：校內研習(本園之園長、教保服務人員)。",
+    `六、辦理日期：${dt ? `${dt.y} 年 ${dt.m} 月 ${dt.d}日(星期${dt.w})` : "　年　月　日"} ${tm.replace("-","~")}`,
+    `七、研習時數：全程參與者核予 ${hrs} 小時教保研習時數。`].join("\n");
+  p.schedHead = `桃園市${yr}學年度教保自辦研習`;
+  p.schedTitle = `「研習主題：${nm}」`;
+  p.schedDate = dt ? `${dt.y}年${+dt.m}月${+dt.d}日` : "";
+  return d;
+}
+/* 舊的研習公文轉成固定範本：從原本的文字找出紅框欄位 */
+function odToTpl(d){
+  const p = d.plan, sj = str(d.subject).replace(/\*\*/g,""), ex = str(d.explain), bd = str(p.body);
+  const t = Object.assign({}, OD_T0);
+  t.name = ((sj.match(/「教保研習[—\-－]\s*([^」]+)」/)||[])[1] || odTitle(d)).trim();
+  const dm = ex.match(/(\d{2,3})\.(\d{1,2})\.(\d{1,2})/); if (dm) t.date = `${+dm[1]+1911}-${dm[2].padStart(2,"0")}-${dm[3].padStart(2,"0")}`;
+  const tm = (ex.match(/(\d{1,2}:\d{2})\s*[-~～]\s*(\d{1,2}:\d{2})/) || bd.match(/(\d{1,2}:\d{2})\s*[-~～]\s*(\d{1,2}:\d{2})/)); if (tm){ t.start = tm[1].padStart(5,"0"); t.end = tm[2].padStart(5,"0"); }
+  const pm = ex.match(/參與人數[：:]\s*([^\n]*)/); if (pm) t.people = pm[1].trim().replace(/[。\s]+$/,"");
+  const ym = str(p.head).match(/(\d+)學年度/); if (ym) t.year = ym[1];
+  const hm = bd.match(/核予\s*([\d.]+)\s*小時/); if (hm && hm[1] !== odHrsAuto(t)) t.hours = hm[1];
+  const gm = bd.match(/二、目的[:：]?\s*\n([\s\S]*?)\n\s*三、/); if (gm) t.goal = gm[1].trim();
+  if (t.year && t.year === odTplYear(Object.assign({}, t, {year:""}))) t.year = "";
+  d.t = t; d.tpl = "training"; return odTplApply(d);
+}
+function renderOdTplEditor(app, tb){
+  const O = S.od, d = O.draft, t = d.t, p = d.plan, mark = () => { O.dirty = true; };
+  const inp = (o, f, l, ph, extra) => h("label",{class:"fl"},l,h("input",Object.assign({class:"in",value:o[f]||"",placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }}, extra||{})));
+  const ta = (o, f, l, rows, ph) => h("label",{class:"fl"},l,h("textarea",{class:"in",rows:String(rows||2),placeholder:ph||"",oninput:e=>{ o[f]=e.target.value; mark(); }},o[f]||""));
+  const tin = (f, l, ph, type) => h("label",{class:"fl"},l,h("input",{class:"in",type:type||"text",value:t[f]||"",placeholder:ph||"",
+    [type==="date"||type==="time"?"onchange":"oninput"]:e=>{ t[f]=e.target.value; mark(); if (type==="date"||type==="time") render(); }}));
+  app.append(tb());
+  app.append(h("p",{class:"note",style:"margin:6px 0"},"📌 研習公文固定範本：只要填下面的欄位，其他文字（受文者、說明、依據、承辦單位、參加對象…）都固定，列印時自動帶入。"));
+  const noIn = h("input",{class:"in",value:d.docNo,oninput:e=>{ d.docNo=e.target.value; mark(); }});
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"函　發文"),
+    h("div",{class:"f4"},
+      h("label",{class:"fl"},"發文日期（文末日期同步）",h("input",{class:"in",type:"date",value:d.issueDate,onchange:e=>{ const old=odAutoNo(d.issueDate,O.list,O.edit); d.issueDate=e.target.value; if (!d.docNo || d.docNo===old){ d.docNo=odAutoNo(d.issueDate,O.list,O.edit); noIn.value=d.docNo; } mark(); }})),
+      h("label",{class:"fl"},"發文字號",h("div",{style:"display:flex;gap:4px"},noIn,h("button",{class:"btn sm",title:"依發文日期自動編號",onclick:()=>{ d.docNo=odAutoNo(d.issueDate,O.list,O.edit); noIn.value=d.docNo; mark(); }},"自動"))),
+      h("label",{class:"fl"},"狀態",h("label",{class:"wp-ck"+(d.done?" on":"")},h("input",{type:"checkbox",checked:d.done?true:null,onchange:e=>{ d.done=e.target.checked; mark(); render(); }}),"已發文")))));
+  const autoY = odTplYear(Object.assign({}, t, {year:""})), autoH = odHrsAuto(t);
+  app.append(h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"研習內容"),
+    h("label",{class:"fl"},"研習名稱（主旨、說明五、實施計畫名稱、研習主題同步）",h("input",{class:"in",value:t.name,placeholder:"例：拼豆融入幼兒園主題課程與學習區應用",oninput:e=>{ t.name=e.target.value; mark(); }})),
+    h("div",{class:"f4",style:"margin-top:8px"},
+      tin("date","研習日期（說明二、辦理日期同步）","","date"), tin("start","開始時間","","time"), tin("end","結束時間","","time"),
+      tin("hours","研習時數（小時）", autoH ? `自動：${autoH}` : "例：3")),
+    h("div",{class:"f4",style:"margin-top:8px"},
+      tin("people","參與人數","例：仁德12位教保人員"), tin("year","學年度", autoY ? `自動：${autoY}` : "例：115")),
+    h("div",{style:"margin-top:8px"}, h("label",{class:"fl"},"二、目的",h("textarea",{class:"in",rows:"5",placeholder:"為提升教保服務人員…",oninput:e=>{ t.goal=e.target.value; mark(); }},t.goal)))));
+  const ps = h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"研習課程表與講座（第三頁起，每次研習不同）"),
+    h("div",{class:"f4"}, h("label",{class:"fl"},"研習類別",h("select",{class:"in",onchange:e=>{ p.cat=e.target.value; mark(); }}, OD_CATS.map(([k])=>h("option",{value:k,selected:p.cat===k},k))))));
+  ps.append(...odRowsUI(p, inp, ta, mark));
+  app.append(ps);
+  app.append(h("div",{style:"margin:6px 0;text-align:right"},h("button",{class:"btn sm",onclick:()=>{ if (!confirm("改成自由編輯後，所有文字都可以修改，但不會再自動帶入。確定嗎？")) return; d.tpl=""; mark(); render(); }},"改成自由編輯（全部欄位）")));
+  app.append(tb());
+}
+function odRowsUI(p, inp, ta, mark){
+  const ps = [];
+  const rt = h("div",{class:"od-rows"});
+    p.rows.forEach((r,i)=>{
+      const mv = k => { const j=i+k; if (j<0||j>=p.rows.length) return; const t=p.rows[i]; p.rows[i]=p.rows[j]; p.rows[j]=t; mark(); render(); };
+      rt.append(h("div",{class:"wp-row"},
+        h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
+          h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
+          h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
+        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
+        ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
+    });
+    ps.push(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
+      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
+    ps.push(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
+    p.speakers.forEach((s,i)=>ps.push(h("div",{class:"wp-row"},
+      h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
+      inp(s,"name","講座／助講姓名"), ta(s,"bg","學經歷或背景（照原樣列印）",6,"學歷：…\n經歷：…\n現職：…\n專長：…"))));
+    ps.push(h("button",{class:"btn",onclick:()=>{ p.speakers.push(odSpk({ name:(p.rows.find(r=>r.speaker&&r.speaker!=="幼兒園行政人員")||{}).speaker||"" })); mark(); render(); }},"＋ 新增講座"));
+  return ps;
+}
 
 function renderOfficial(app){
   const O = S.od;
@@ -11011,7 +11237,7 @@ function renderOfficial(app){
     h("div",{class:"abs",style:"display:flex;gap:6px;flex-wrap:wrap"},
       h("button",{class:"btn",onclick:()=>odImport()},"📥 匯入檔案"),
       h("button",{class:"btn",onclick:()=>odNew(false)},"＋ 空白公文"),
-      h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文"))));
+      h("button",{class:"btn primary",onclick:()=>odNew(true)},"＋ 研習公文（固定範本）"))));
   app.append(h("div",{class:"mt-sortbar"},
     h("span",null,`共 ${list.length} 份`),
     h("label",null,"年度：",h("select",{class:"in",onchange:e=>{ O.year=e.target.value; render(); }},
@@ -11042,11 +11268,10 @@ function odNew(training){
   const d = odNorm(last ? { address:last.address, handler:last.handler, phone:last.phone, email:last.email, principal:last.principal, recipient:last.recipient } : {});
   d.docNo = odAutoNo(d.issueDate, O.list);
   if (training){
-    d.recipient = d.recipient || "桃園市政府教育局"; d.original = "桃園市政府教育局";
-    d.plan.on = true; d.plan.handler = d.handler;
+    d.tpl = "training"; d.t = Object.assign({}, OD_T0);
     d.plan.rows = [odRow({time:"13:20-13:30",content:"報到",speaker:"幼兒園行政人員"}), odRow({})];
     d.plan.speakers = [odSpk({})];
-    O.helper = { open:true };
+    odTplApply(d);
   }
   O.draft = d; O.edit = "__new"; O.dirty = false; O.view = null; render();
 }
@@ -11108,7 +11333,11 @@ function renderOfficialEditor(app){
     h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"),
     h("button",{class:"btn",onclick:()=>printOfficial(d)},"🖨 預覽列印"),
     h("button",{class:"btn primary",onclick:e=>odSave(e.currentTarget)},"💾 儲存"));
+  if (d.tpl==="training") return renderOdTplEditor(app, tb);
   app.append(tb());
+  if (p.on) app.append(h("div",{class:"as-form mt-form",style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap"},
+    h("span",{style:"flex:1;min-width:200px"},"這是研習公文嗎？套用固定範本後，只要編輯發文日期、研習名稱、日期時間、人數、目的等欄位，其他文字固定。"),
+    h("button",{class:"btn primary",onclick:()=>{ if (!confirm("套用研習公文固定範本？\n會從目前內容抓出研習名稱、日期、時間、人數、目的等，其他文字改成範本的固定文字（課程表和講座資料保留）。")) return; odToTpl(d); mark(); render(); toast("已套用範本，請檢查欄位"); }},"套用研習範本")));
 
   /* 研習小幫手 */
   const H = O.helper = O.helper || { open:false };
@@ -11156,23 +11385,7 @@ function renderOfficialEditor(app){
       h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"研習課程表（沒有課程時不印）"),
       h("div",{class:"f4"}, inp(p,"schedHead","課程表上標","例：桃園市115學年度教保自辦研習"), inp(p,"schedTitle","研習主題","例：「研習主題：○○」"), inp(p,"schedDate","研習日期","例：116年1月25日"),
         h("label",{class:"fl"},"研習類別",h("select",{class:"in",onchange:e=>{ p.cat=e.target.value; mark(); }}, OD_CATS.map(([k])=>h("option",{value:k,selected:p.cat===k},k))))));
-    const rt = h("div",{class:"od-rows"});
-    p.rows.forEach((r,i)=>{
-      const mv = k => { const j=i+k; if (j<0||j>=p.rows.length) return; const t=p.rows[i]; p.rows[i]=p.rows[j]; p.rows[j]=t; mark(); render(); };
-      rt.append(h("div",{class:"wp-row"},
-        h("div",{class:"wp-rh"}, h("b",null,`第 ${i+1} 節`), h("span",{class:"sp"}),
-          h("button",{class:"btn sm",onclick:()=>mv(-1)},"↑"), h("button",{class:"btn sm",onclick:()=>mv(1)},"↓"),
-          h("button",{class:"btn sm danger",onclick:()=>{ p.rows.splice(i,1); mark(); render(); }},"刪除")),
-        h("div",{class:"f4"}, inp(r,"time","時間","13:30-13:45"), inp(r,"speaker","講座姓名"), inp(r,"unit","講座現職服務單位")),
-        ta(r,"content","課程內容（第一行標題，下面每行一個重點，可用 • 開頭）",4)));
-    });
-    ps.append(rt, h("button",{class:"btn",onclick:()=>{ const l=p.rows[p.rows.length-1]; p.rows.push(odRow(l?{speaker:l.speaker,unit:l.unit}:{})); mark(); render(); }},"＋ 新增一節"),
-      h("div",{class:"note",style:"margin-top:4px"},"相鄰的講座姓名、服務單位相同時，列印會自動合併成同一格。"));
-    ps.append(h("div",{class:"mt-sh",style:"margin-top:12px;font-size:15px"},"講座與授課內容相關之學經歷或背景（沒有資料時不印）"));
-    p.speakers.forEach((s,i)=>ps.append(h("div",{class:"wp-row"},
-      h("div",{class:"wp-rh"}, h("b",null,`講座 ${i+1}`), h("span",{class:"sp"}), h("button",{class:"btn sm danger",onclick:()=>{ p.speakers.splice(i,1); mark(); render(); }},"刪除")),
-      inp(s,"name","講座／助講姓名"), ta(s,"bg","學經歷或背景（照原樣列印）",6,"學歷：…\n經歷：…\n現職：…\n專長：…"))));
-    ps.append(h("button",{class:"btn",onclick:()=>{ p.speakers.push(odSpk({ name:(p.rows.find(r=>r.speaker&&r.speaker!=="幼兒園行政人員")||{}).speaker||"" })); mark(); render(); }},"＋ 新增講座"));
+    ps.append(...odRowsUI(p, inp, ta, mark));
   }
   app.append(ps);
   app.append(tb());
@@ -11245,7 +11458,9 @@ ${str(d.original).trim()?`<div class="cc">正本：${T(d.original)}</div>`:""}${
 <div class="dl">${x?`<span>中</span><span>華</span><span>民</span><span>國</span><span>${x.y}</span><span>年</span><span>${x.m}</span><span>月</span><span>${x.d}</span><span>日</span>`:""}</div>
 </div>`;
 }
+const OD_FONT = `"標楷體","DFKai-SB","BiauKai","BiauKaiTC","TW-Kai","TW-Kai-98_1","Kaiti TC","STKaiti","KaiTi","AR PL UKai TW","LXGW WenKai TC",serif`;
 const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
+html,body,body *{font-family:${OD_FONT} !important}
 .pg{font-size:13pt;line-height:1.55}.pg.plan{page-break-before:always;break-before:page}
 .lh{text-align:center;font-size:19pt;font-weight:bold;letter-spacing:1px;margin:4px 0 6px}.lh small{font-size:10pt;font-weight:bold}
 .meta{margin-left:58%;font-size:11.5pt;line-height:1.7;margin-bottom:14px}
@@ -11270,15 +11485,15 @@ const OD_CSS = `@page{size:A4 portrait;margin:16mm 18mm 14mm}
 .pf{display:flex;justify-content:space-between;font-size:13pt;margin-top:22px;padding-right:6%}`;
 function odDocHtml(d, withBar){
   d = odNorm(d);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap"><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
 }
 function printOfficial(d){ openPrint(odDocHtml(d, true)); }
 function odWord(d){
   d = odNorm(d);
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title>
-<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body{font-family:"標楷體","DFKai-SB",serif}
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body,p,div,span,b,td,th,small{font-family:"標楷體";mso-ascii-font-family:"標楷體";mso-hansi-font-family:"標楷體";mso-fareast-font-family:"標楷體";mso-bidi-font-family:"標楷體"}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;white-space:pre-wrap}
-${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
+${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/html,body,body \*\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
 .pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}.pf span{margin-right:120pt}</style></head>
 <body><div class="WordSection1">${odLetterHtml(d).replace('<div class="seal"></div>','<p style="height:90pt">&nbsp;</p>')}${odPlanHtml(d).replace(/<div class="pbody">([\s\S]*?)<\/div>/, (m, t)=>`<div class="pbody">${t.split("\n").map(l=>`<p style="margin:0;line-height:2">${l||"&nbsp;"}</p>`).join("")}</div>`)}</div></body></html>`;
   const blob = new Blob(["﻿", html], { type:"application/msword" });
@@ -13327,7 +13542,7 @@ function sync(d, view){
   }
   if (key !== subKey){
     unsubs.forEach(f=>{ try{ f(); }catch(_){} }); unsubs = [];
-    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.failed = ""; S.stale = false;
+    subKey = key; S.db = d.db; S.realAdmin = !!d.isAdmin; S.isEditor = !!d.isEditor && !S.realAdmin; S.isAdmin = S.realAdmin; S.calAdmin = (window.CAL_ADMINS||[]).includes(String(d.currentUser.email||"").trim().toLowerCase()); S.failed = ""; S.stale = false;
     if (!d.restrictedPW){   // 限制帳號只讀活動計畫（其他資料規則不開放，訂閱會被拒絕）
     for (const [kind,cfg] of Object.entries(KINDS)){
       const k = S.k[kind]; k.gotP = k.gotC = false;
@@ -13340,7 +13555,7 @@ function sync(d, view){
     unsubs.push(subscribe(d.db.collection(SCH_COL),S.sch,"got",snap=>{ S.sch.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     unsubs.push(subscribe(d.db.collection(CAL_COL),S.cal,"got",snap=>{ S.cal.list=snap.docs.map(x=>({id:x.id,...x.data()})); if (S.tc && !snap.metadata.fromCache){ S.tc.calLive = true; tcSyncSoon(); } }));
     S.cal.drafts = []; S.cal.gotD = false;
-    if (S.realAdmin || S.isEditor) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
+    if (S.realAdmin || S.isEditor || S.calAdmin) unsubs.push(subscribe(d.db.collection(CALD_COL),S.cal,"gotD",snap=>{ S.cal.drafts=snap.docs.map(x=>({id:x.id,...x.data()})); }));
     else S.cal.gotD = true;
     S.patrol = { list:[], got:false, open:null, edit:false, draft:null };
     if (d.isOwner) unsubs.push(subscribe(d.db.collection("patrolRecords"),S.patrol,"got",snap=>{ S.patrol.list=snap.docs.map(x=>({id:x.id,...x.data()})); }));
