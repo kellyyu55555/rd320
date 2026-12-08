@@ -14249,24 +14249,41 @@ const EDIT_CSS=`
 #spRoot .ffs .fb[contenteditable]{min-height:1.4em}
 #spRoot .ffs .cb[data-c]{cursor:pointer;color:#2f5597}
 #spRoot .ffs .ck[data-c]{cursor:pointer}
-#spRoot .ffe button,#spRoot .ffbtn{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632}
+#spRoot .ffe button,#spRoot .ffbtn{font-family:system-ui,sans-serif;font-size:14px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632}
 #spRoot .ffe button:hover,#spRoot .ffbtn:hover{background:#f5ecd6}
 #spRoot .ffbtn.on{background:#6f8f5f;color:#fff;border-color:#6f8f5f}
 #spRoot .ffbtn.red{color:#c0392b;border-color:#e6b3ac}
 #spRoot .ffs [contenteditable].micOn{background:#fde2de;box-shadow:0 0 0 2px #c0392b}
 #spRoot .ffe.add{margin:4px 0 0}
 #spRoot .ffs .del{position:absolute;right:2px;top:2px}
-#spRoot .ffs .del button{padding:0 6px;font-size:11px;color:#c0392b;border-color:#e6b3ac;opacity:.55}
+#spRoot .ffs .del button{padding:0 6px;font-size:13px;color:#c0392b;border-color:#e6b3ac;opacity:.55}
 #spRoot .ffs tr:hover .del button,#spRoot .ffs .phi:hover .del button{opacity:1}
 #spRoot .ffs .ph{min-height:16mm;border:1px dashed #cdbf9e;border-radius:6px;padding:3px;background:#fffdf5}
 #spRoot .ffs .phb{margin-top:3px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
 #spRoot .ffs .phi{position:relative}
-#spRoot .ffs .secbar{font-family:system-ui,sans-serif;font-size:13px;background:#eef5ea;border:1px solid #b9dcc3;border-radius:8px;padding:4px 8px;margin-bottom:3mm}
-#spRoot .ffs .wc{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;color:#2f5597;background:#e8f0fb;border:1px solid #9db8e0;border-radius:999px;padding:1px 10px;display:inline-block;margin-bottom:3px}
+#spRoot .ffs .secbar{font-family:system-ui,sans-serif;font-size:15px;background:#eef5ea;border:1px solid #b9dcc3;border-radius:8px;padding:4px 8px;margin-bottom:3mm}
+#spRoot .ffs .wc{font-family:system-ui,sans-serif;font-size:14px;font-weight:700;color:#2f5597;background:#e8f0fb;border:1px solid #9db8e0;border-radius:999px;padding:1px 10px;display:inline-block;margin-bottom:3px}
 #spRoot .ffbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fffaf0;border:1px solid #e3d5b5;border-radius:14px;padding:8px 10px;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-#spRoot .ffbar input{border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px;min-width:12rem;flex:1}
+#spRoot .ffbar input{border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:15px;min-width:12rem;flex:1}
 #spRoot .ffcard{border:1px solid #e3d5b5;border-radius:16px;background:#fffdf8;padding:12px}
 #spRoot .ffrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:8px 12px}
+/* 螢幕上字體加大（和週誌一樣 14pt）；列印與 PDF 不套用這段，仍是原本 A4 版面 */
+#spRoot .ffs{font-size:14pt;line-height:1.5}
+#spRoot .ffs td.left{font-size:13pt}
+#spRoot .ffs .sm{font-size:12pt}
+#spRoot .ffs .pr{font-size:12pt}
+#spRoot .ffs .hd{font-size:14pt}
+#spRoot .ffs .ttl{font-size:19pt}
+#spRoot .ffs .ttl.big,#spRoot .ffs .big{font-size:20pt}
+#spRoot .ffs .hd.big{font-size:19pt}
+#spRoot .sped .hd.big,#spRoot .sped .ttl{font-size:18pt}
+#spRoot .yc .ttl2,#spRoot .yc .ttl{font-size:18pt}
+#spRoot .yc th{font-size:14pt}
+#spRoot .pr2 .hd{font-size:15pt}
+#spRoot .pr2 .ttl{font-size:19pt}
+#spRoot .pr2 .line{font-size:14pt}
+#spRoot .pr2 td{font-size:13.5pt}
+#spRoot .sped .hrow{flex-wrap:wrap;row-gap:2mm}
 @media (max-width:820px){#spRoot .ffpage{transform-origin:top left}}
 `;
 
@@ -14343,14 +14360,14 @@ function renderList(){
  if(!root)return;if(tab==="iep")return renderIep();if(tab!=="forms")return renderFiles(tab);const u=me()||{};
  const cb=clsBarHtml(),rows=docs.filter(x=>(!filt||x.tpl===filt)&&(!clsF||x.tpl!=="sped"||sCls(x)===clsF));
  root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}${cb}${dueHtml()}
-<div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:16px">🧩 特教業務表格</b><a href="https://drive.google.com/drive/folders/1Om9g6C9NB0-mE3Rz4Oerpz37ZKkpHTk2" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟特教業務雲端資料夾</a><span style="font-size:12px;color:#7a6f57">老師填寫、自動儲存；${isAdm()?"您是特教業務管理員，可以看全部、刪除、列印與下載 PDF（A4 橫式）":"刪除、列印與下載 PDF 由特教業務管理員處理"}。</span></div>
+<div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">🧩 特教業務表格</b><a href="https://drive.google.com/drive/folders/1Om9g6C9NB0-mE3Rz4Oerpz37ZKkpHTk2" target="_blank" rel="noopener" style="font-size:14px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟特教業務雲端資料夾</a><span style="font-size:14px;color:#7a6f57">老師填寫、自動儲存；${isAdm()?"您是特教業務管理員，可以看全部、刪除、列印與下載 PDF（A4 橫式）":"刪除、列印與下載 PDF 由特教業務管理員處理"}。</span></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px">
-${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}</div><div style="font-size:12px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button>${isAdm()?`<button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button>`:""}<button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
+${TPL.map(t=>`<div style="border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:10px"><div style="font-weight:800">${t.icon} ${esc(t.name)}</div><div style="font-size:14px;color:#7a6f57;margin:2px 0 8px">${esc(t.desc)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-new="${t.id}">＋ 填寫新的</button>${isAdm()?`<button class="ffbtn" data-blank="${t.id}">🖨️ 印空白表</button>`:""}<button class="ffbtn" data-filt="${t.id}">看已填（${docs.filter(x=>x.tpl===t.id).length}）</button></div></div>`).join("")}
 </div></div>
-<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:15px">${clsF?"🗂️ "+esc(clsF)+" 的輔導紀錄":isAdm()?"🗂️ 全部的輔導紀錄":"🗂️ 我和本班的輔導紀錄"}</b>
-<button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.filter(x=>!clsF||x.tpl!=="sped"||sCls(x)===clsF).length}）</button>${isAdm()?`<button class="ffbtn" data-imp="1">📥 匯入紀錄檔</button>`:""}${filt?`<span style="font-size:13px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}<span style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:#7a6f57">排序：${SORTS.map(([k,n])=>`<button class="ffbtn ${srt===k?"on":""}" data-srt="${k}">${n}</button>`).join("")}</span></div>
-${listErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(listErr)}</p>`:""}
-<div style="display:flex;flex-direction:column;gap:6px">${sortRows(rows).map(({x,g},i,a)=>`${g&&(i===0||a[i-1].g!==g)?`<div style="font-weight:800;color:#5b4a1f;background:#f6edd6;border-radius:8px;padding:3px 10px;margin-top:${i?6:0}px">${esc(g)}（${a.filter(r=>r.g===g).length}）</div>`:""}<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:12px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　記錄老師：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
+<div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px"><b style="font-size:17px">${clsF?"🗂️ "+esc(clsF)+" 的輔導紀錄":isAdm()?"🗂️ 全部的輔導紀錄":"🗂️ 我和本班的輔導紀錄"}</b>
+<button class="ffbtn ${filt?"":"on"}" data-filt="">全部（${docs.filter(x=>!clsF||x.tpl!=="sped"||sCls(x)===clsF).length}）</button>${isAdm()?`<button class="ffbtn" data-imp="1">📥 匯入紀錄檔</button>`:""}${filt?`<span style="font-size:15px">只看：<b>${esc(TP[filt].name)}</b></span>`:""}<span style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:15px;color:#7a6f57">排序：${SORTS.map(([k,n])=>`<button class="ffbtn ${srt===k?"on":""}" data-srt="${k}">${n}</button>`).join("")}</span></div>
+${listErr?`<p style="color:#c0392b;font-weight:700;font-size:15px">${esc(listErr)}</p>`:""}
+<div style="display:flex;flex-direction:column;gap:6px">${sortRows(rows).map(({x,g},i,a)=>`${g&&(i===0||a[i-1].g!==g)?`<div style="font-weight:800;color:#5b4a1f;background:#f6edd6;border-radius:8px;padding:3px 10px;margin-top:${i?6:0}px">${esc(g)}（${a.filter(r=>r.g===g).length}）</div>`:""}<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"表格")}</b><br><span style="font-size:14px;color:#7a6f57">${esc((TP[x.tpl]||{}).name||"")}　｜　最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　記錄老師：<b>${esc(x.ownerName||x.ownerEmail||"")}</b>`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button>${rvBtns(x)}${x.driveUrl&&!x.rvDriveUrl?`<a class="ffbtn" href="${esc(x.driveUrl)}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`:""}<button class="ffbtn" data-copy="${x.id}">📄 複製</button>${isAdm()?`<button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button>`:""}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:18px 0">還沒有輔導紀錄，按上面的「＋ 填寫新的」開始</p>`}</div></div>`;
 }
 
@@ -14362,8 +14379,8 @@ function renderEdit(){
 <div class="ffbar"><button class="ffbtn" data-back="1">← 回表格清單</button><span style="font-weight:800">${T.icon} ${esc(T.name)}</span>
 <input id="spTitle" value="${esc(cur.title)}" placeholder="這份紀錄的名稱（例如：小明 8月）">
 <button class="ffbtn on" data-save="1">💾 儲存</button><button class="ffbtn" data-mic="1" title="先點要輸入的黃色欄位，再按這裡用說的輸入">🎤 語音輸入</button>${rvBarBtns()}${canMng(cur.tpl)?`<button class="ffbtn" data-print-cur="1">🖨️ 列印（A4 ${T.portrait?"直式":"橫式"}）</button><button class="ffbtn" data-pdf-cur="1">⬇️ 下載 PDF</button>`:""}
-<span id="spSt" style="font-size:12px;color:#7a6f57">${esc(stMsg)}</span></div>${rvBanner()}
-${lk?`<div style="font-size:13px;color:#2f5597;background:#e8f0fb;border:1px solid #9db8e0;border-radius:10px;padding:5px 10px;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📥 這份是從${cur.tpl==="aideYc"?"育成":"治療師"}的檔案匯入的，內容照原檔顯示；特教助理員只需要填黃色底的${cur.tpl==="aideYc"?"「學校支持」":"「照片」和「備註」"}。</span>${cur.vals._file?`<button class="ffbtn" data-srcfile="${esc(cur.vals._file)}">📄 開啟原始檔</button>`:""}${isAdm()&&!cur.vals._pages?`<button class="ffbtn" data-unlock="1" title="管理員可以修改匯入的內容">🔓 解除鎖定</button>`:""}</div>`:`<div style="font-size:12px;color:#7a6f57;margin:0 0 4px 4px">黃色底的地方可以直接打字；點 ☐ 可以打勾。所有文字（包含項目名稱）都可以修改。</div>`}
+<span id="spSt" style="font-size:14px;color:#7a6f57">${esc(stMsg)}</span></div>${rvBanner()}
+${lk?`<div style="font-size:15px;color:#2f5597;background:#e8f0fb;border:1px solid #9db8e0;border-radius:10px;padding:5px 10px;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📥 這份是從${cur.tpl==="aideYc"?"育成":"治療師"}的檔案匯入的，內容照原檔顯示；特教助理員只需要填黃色底的${cur.tpl==="aideYc"?"「學校支持」":"「照片」和「備註」"}。</span>${cur.vals._file?`<button class="ffbtn" data-srcfile="${esc(cur.vals._file)}">📄 開啟原始檔</button>`:""}${isAdm()&&!cur.vals._pages?`<button class="ffbtn" data-unlock="1" title="管理員可以修改匯入的內容">🔓 解除鎖定</button>`:""}</div>`:`<div style="font-size:14px;color:#7a6f57;margin:0 0 4px 4px">黃色底的地方可以直接打字；點 ☐ 可以打勾。所有文字（包含項目名稱）都可以修改。</div>`}
 <div class="ffscroll"><div class="ffpage${T.portrait?" pt":""}"><style>${SHEET_CSS}</style>${build(cur.tpl,cur.vals,cur.photos,"edit",lk)}</div></div>`;
  fitPage();window.scrollTo(0,y);micPaint();
 }
@@ -14484,12 +14501,12 @@ const isRev=()=>String((me()||{}).email||"").toLowerCase()===SP_REVIEWER||!!(D&&
 /* 雲端子資料夾（依類別）：六類輔導紀錄 → 表格名稱；特教助理員 → 分頁名稱（育成、各治療師） */
 const rvCat=x=>x.tpl==="sped"||!TP[x.tpl]||!TP[x.tpl].col?((TP[x.tpl]||{}).name||"其他"):(String(x.cat||"").trim()||TP[x.tpl].name);
 const RV={submitted:["⏳ 待審核","#8a5a00","#fff4cc","#e6c65c"],done:["✅ 已完成","#2e6b2e","#e6f4e1","#9fcf94"],returned:["↩️ 退件","#b03a2e","#fdecea","#e6b3ac"]};
-function rvBadge(x){const r=x&&RV[x.rvSt];return r?` <span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`:""}
+function rvBadge(x){const r=x&&RV[x.rvSt];return r?` <span style="font-size:14px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`:""}
 function rvInfo(x){
  if(!x||!x.rvSt)return "";
- if(x.rvSt==="returned")return `<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span></div>`;
- if(x.rvSt==="submitted")return `<div style="font-size:12px;color:#8a5a00;margin-top:2px">已送出審核：${esc(x.subName||x.subBy||"")} ${fmt(x.subAt)}</div>`;
- return `<div style="font-size:12px;color:#2e6b2e;margin-top:2px">審核完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvDriveAt?`　｜　☁️ 已上傳雲端「${esc(rvCat(x))}」${fmt(x.rvDriveAt)}`:""}</div>`}
+ if(x.rvSt==="returned")return `<div style="font-size:14px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span></div>`;
+ if(x.rvSt==="submitted")return `<div style="font-size:14px;color:#8a5a00;margin-top:2px">已送出審核：${esc(x.subName||x.subBy||"")} ${fmt(x.subAt)}</div>`;
+ return `<div style="font-size:14px;color:#2e6b2e;margin-top:2px">審核完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvDriveAt?`　｜　☁️ 已上傳雲端「${esc(rvCat(x))}」${fmt(x.rvDriveAt)}`:""}</div>`}
 function rvBtns(x){
  let s="";const st=x.rvSt||"";
  if(st===""||st==="returned")s+=`<button class="ffbtn on" data-rvsub="${x.id}">📨 ${st==="returned"?"修改完成，重新送出":"送出審核"}</button>`;
@@ -14498,14 +14515,14 @@ function rvBtns(x){
  return s}
 function rvBarBtns(){const x=cur&&cur.id?findDoc(cur.id):null;if(!x)return `<button class="ffbtn" data-rvsub-cur="1">📨 送出審核</button>`;return rvBadge(x)+rvBtns(x)}
 function rvBanner(){const x=cur&&cur.id?findDoc(cur.id):null;if(!x||!x.rvSt)return "";
- const r=RV[x.rvSt];return `<div style="font-size:13px;background:${r[2]};border:1px solid ${r[3]};border-radius:10px;padding:5px 10px;margin:0 0 6px">${rvInfo(x).replace(/margin-top:2px/,"margin:0")}</div>`}
+ const r=RV[x.rvSt];return `<div style="font-size:15px;background:${r[2]};border:1px solid ${r[3]};border-radius:10px;padding:5px 10px;margin:0 0 6px">${rvInfo(x).replace(/margin-top:2px/,"margin:0")}</div>`}
 function rvPendHtml(){
  if(!isRev())return "";
  const L=docs.concat(aDocs).filter(x=>x.rvSt==="submitted").sort((a,b)=>(a.subAt||0)-(b.subAt||0));
- return `<div class="ffcard" style="margin-bottom:10px;border-color:#e6c65c;background:#fffbea"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:15px">📥 待審核（${L.length}）</b><a href="https://drive.google.com/drive/folders/${SP_RV_FOLDER}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟審核完成的雲端資料夾</a></div>
-${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"")}</b> <span style="font-size:11px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(rvCat(x))}</span>${rvInfo(x)}</div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn" data-open="${x.id}">👀 檢視</button>${rvBtns(x)}</div></div>`).join("")}</div>`:`<div style="font-size:13px;color:#7a6f57">目前沒有待審核的紀錄。</div>`}
-<div style="font-size:12px;color:#7a6f57;margin-top:6px">按「✅ 已完成」會產生 PDF，依類別放進雲端資料夾的子資料夾（例如「${esc(TP.sped.name)}」「育成」「各治療師」，沒有就自動建立）；按「↩️ 退件」一定要寫原因，老師會在系統收到通知。</div></div>`}
+ return `<div class="ffcard" style="margin-bottom:10px;border-color:#e6c65c;background:#fffbea"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:17px">📥 待審核（${L.length}）</b><a href="https://drive.google.com/drive/folders/${SP_RV_FOLDER}" target="_blank" rel="noopener" style="font-size:14px;font-weight:700;color:#2f5597;text-decoration:underline">📂 開啟審核完成的雲端資料夾</a></div>
+${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${(TP[x.tpl]||{}).icon||"📄"} ${esc(x.title||(TP[x.tpl]||{}).name||"")}</b> <span style="font-size:13px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(rvCat(x))}</span>${rvInfo(x)}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn" data-open="${x.id}">👀 檢視</button>${rvBtns(x)}</div></div>`).join("")}</div>`:`<div style="font-size:15px;color:#7a6f57">目前沒有待審核的紀錄。</div>`}
+<div style="font-size:14px;color:#7a6f57;margin-top:6px">按「✅ 已完成」會產生 PDF，依類別放進雲端資料夾的子資料夾（例如「${esc(TP.sped.name)}」「育成」「各治療師」，沒有就自動建立）；按「↩️ 退件」一定要寫原因，老師會在系統收到通知。</div></div>`}
 const rvToast=m=>{D&&D.showToast&&D.showToast(m)};
 function rvRefresh(){if(cur){collect();renderEdit()}else renderList()}
 async function rvSubmit(id){
@@ -14586,32 +14603,32 @@ function allCls(){const s=new Set(docs.filter(x=>x.tpl==="sped").map(sCls).filte
 function clsBarHtml(){
  const cs=allCls();if(!cs.length)return "";if(clsF&&!cs.includes(clsF))clsF="";
  const t=dueTarget(),bad=dueRows(t).filter(r=>r.st!=="ok"),n=c=>docs.filter(x=>x.tpl==="sped"&&sCls(x)===c).length;
- const chip=(c,lb)=>{const k=bad.filter(r=>!c||r.cls===c).length;return `<button class="ffbtn${clsF===c?" on":""}" data-cls="${esc(c)}" style="font-size:14px;padding:5px 12px">${lb}${k?` <span style="background:#c0392b;color:#fff;border-radius:999px;padding:0 6px;font-size:11px" title="${t.mon}月還沒送審">${k}</span>`:""}</button>`};
- return `<div class="ffcard" style="margin-bottom:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><b style="font-size:15px">🏫 班級頁面</b>${chip("","全部班級（"+docs.filter(x=>x.tpl==="sped").length+"）")}${cs.map(c=>chip(c,esc(c)+"（"+n(c)+"）")).join("")}</div></div>`}
+ const chip=(c,lb)=>{const k=bad.filter(r=>!c||r.cls===c).length;return `<button class="ffbtn${clsF===c?" on":""}" data-cls="${esc(c)}" style="font-size:16px;padding:5px 12px">${lb}${k?` <span style="background:#c0392b;color:#fff;border-radius:999px;padding:0 6px;font-size:13px" title="${t.mon}月還沒送審">${k}</span>`:""}</button>`};
+ return `<div class="ffcard" style="margin-bottom:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><b style="font-size:17px">🏫 班級頁面</b>${chip("","全部班級（"+docs.filter(x=>x.tpl==="sped").length+"）")}${cs.map(c=>chip(c,esc(c)+"（"+n(c)+"）")).join("")}</div></div>`}
 function dueHtml(){
  const t=dueTarget(),rows=dueRows(t).filter(r=>!clsF||r.cls===clsF),bad=rows.filter(r=>r.st!=="ok"),adm=isAdm();
  const dl=`${t.dueM}/${DUE_DAY}`,late=t.late&&bad.length;
- const head=`<b style="font-size:15px">📅 ${t.mon} 月輔導紀錄繳交${clsF?"："+esc(clsF):""}</b><span style="font-size:13px;font-weight:700;color:${late?"#b03a2e":"#5a6b52"}">每月 ${DUE_DAY} 號前送出上個月的紀錄　｜　這次期限：${dl}${late?"（已逾期）":""}</span><span style="font-size:13px;color:#7a6f57">已送審 ${rows.length-bad.length}／${rows.length} 位幼兒</span>`;
+ const head=`<b style="font-size:17px">📅 ${t.mon} 月輔導紀錄繳交${clsF?"："+esc(clsF):""}</b><span style="font-size:15px;font-weight:700;color:${late?"#b03a2e":"#5a6b52"}">每月 ${DUE_DAY} 號前送出上個月的紀錄　｜　這次期限：${dl}${late?"（已逾期）":""}</span><span style="font-size:15px;color:#7a6f57">已送審 ${rows.length-bad.length}／${rows.length} 位幼兒</span>`;
  const kp=kidPanel(t);
- if(!rows.length)return `<div class="ffcard" style="margin-bottom:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${head}</div><div style="font-size:13px;color:#7a6f57;margin-top:4px">${clsF?"這個班":""}本學年度${t.mon}月沒有要寫輔導紀錄的幼兒。填過一次（或在「幼兒名單」新增幼兒）之後，系統就會每月提醒。</div>${kp}</div>`;
- const chip=st=>{const r=DST[st];return `<span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`};
+ if(!rows.length)return `<div class="ffcard" style="margin-bottom:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${head}</div><div style="font-size:15px;color:#7a6f57;margin-top:4px">${clsF?"這個班":""}本學年度${t.mon}月沒有要寫輔導紀錄的幼兒。填過一次（或在「幼兒名單」新增幼兒）之後，系統就會每月提醒。</div>${kp}</div>`;
+ const chip=st=>{const r=DST[st];return `<span style="font-size:14px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`};
  let who="";
  if(adm&&bad.length){const m=new Map();bad.forEach(r=>{const w=r.who||"未填記錄老師";m.set(w,(m.get(w)||[]).concat(r))});
-  who=`<div style="font-size:13px;background:${late?"#fdecea":"#fff4cc"};border:1px solid ${late?"#e6b3ac":"#e6c65c"};border-radius:10px;padding:5px 10px;margin:6px 0"><b>${late?"⚠️ 逾期還沒送審":"⏳ 還沒送審"}的老師：</b>${[...m].map(([w,a])=>`<b>${esc(w)}</b>（${a.map(r=>esc(r.cls+" "+r.name)).join("、")}）`).join("；")}</div>`}
- const list=(adm?rows:bad).map(r=>`<div class="ffrow" style="padding:5px 10px"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:12px;color:#7a6f57">記錄老師：${esc(r.who||"")}${r.doc&&r.doc.rvSt==="returned"&&r.doc.rvNote?`　｜　退件原因：${esc(r.doc.rvNote)}`:""}</span></div>
+  who=`<div style="font-size:15px;background:${late?"#fdecea":"#fff4cc"};border:1px solid ${late?"#e6b3ac":"#e6c65c"};border-radius:10px;padding:5px 10px;margin:6px 0"><b>${late?"⚠️ 逾期還沒送審":"⏳ 還沒送審"}的老師：</b>${[...m].map(([w,a])=>`<b>${esc(w)}</b>（${a.map(r=>esc(r.cls+" "+r.name)).join("、")}）`).join("；")}</div>`}
+ const list=(adm?rows:bad).map(r=>`<div class="ffrow" style="padding:5px 10px"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:14px;color:#7a6f57">記錄老師：${esc(r.who||"")}${r.doc&&r.doc.rvSt==="returned"&&r.doc.rvNote?`　｜　退件原因：${esc(r.doc.rvNote)}`:""}</span></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap">${r.doc?`<button class="ffbtn" data-open="${r.doc.id}">✏️ 打開</button>${r.st!=="ok"?`<button class="ffbtn on" data-rvsub="${r.doc.id}">📨 送出審核</button>`:""}`:`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${t.mon} 月</button>`}<button class="ffbtn" data-kidclose="${esc(r.k)}" title="這位幼兒結案，之後不用再寫輔導紀錄（已寫的紀錄會保留）">📁 結案</button></div></div>`).join("");
  return `<div class="ffcard" style="margin-bottom:10px;border-color:${late?"#e6b3ac":"#e3d5b5"}"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${head}</div>${who}
-${list?`<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${list}</div>`:`<div style="font-size:13px;color:#2e6b2e;margin-top:4px">🎉 ${t.mon} 月的輔導紀錄都送出審核了。</div>`}${kp}</div>`}
+${list?`<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${list}</div>`:`<div style="font-size:15px;color:#2e6b2e;margin-top:4px">🎉 ${t.mon} 月的輔導紀錄都送出審核了。</div>`}${kp}</div>`}
 /* 幼兒名單（可收合）：每位幼兒的狀態＋結案／取消結案；新增幼兒從某月起接著寫 */
 function kidPanel(t){
  const all=dueRows(t,true).filter(r=>!clsF||r.cls===clsF),nc=all.filter(r=>r.st==="closed").length;
- const tog=`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;border-top:1px dashed #e3d5b5;padding-top:8px"><button class="ffbtn" data-kidtog="1">${kidOpen?"▾":"▸"} 👧 幼兒名單（${all.length-nc} 位要寫${nc?`，已結案 ${nc} 位`:""}）</button><button class="ffbtn on" data-kidadd="1" title="新來的幼兒（或要開始輔導的幼兒），從選的月份起每月要寫輔導紀錄">＋ 新增幼兒</button><span style="font-size:12px;color:#7a6f57">結案的幼兒之後不用再寫，也不會再提醒；已寫的紀錄都會保留。</span></div>`;
+ const tog=`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;border-top:1px dashed #e3d5b5;padding-top:8px"><button class="ffbtn" data-kidtog="1">${kidOpen?"▾":"▸"} 👧 幼兒名單（${all.length-nc} 位要寫${nc?`，已結案 ${nc} 位`:""}）</button><button class="ffbtn on" data-kidadd="1" title="新來的幼兒（或要開始輔導的幼兒），從選的月份起每月要寫輔導紀錄">＋ 新增幼兒</button><span style="font-size:14px;color:#7a6f57">結案的幼兒之後不用再寫，也不會再提醒；已寫的紀錄都會保留。</span></div>`;
  if(!kidOpen)return tog;
- const chip=st=>{const r=DST[st];return `<span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`};
+ const chip=st=>{const r=DST[st];return `<span style="font-size:14px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`};
  const info=r=>{const e=r.kid||{},a=[];if(e.from)a.push(`${e.from} 月起要寫`);if(r.recs.length)a.push(`已寫 ${r.recs.length} 份`);if(e.closed)a.push(`${e.closed} 月起結案${e.closedBy?"（"+esc(e.closedBy)+"）":""}`);return a.join("　｜　")};
- const li=all.map(r=>`<div class="ffrow" style="padding:4px 10px${r.st==="closed"?";opacity:.75":""}"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:12px;color:#7a6f57">${info(r)}</span></div>
+ const li=all.map(r=>`<div class="ffrow" style="padding:4px 10px${r.st==="closed"?";opacity:.75":""}"><div style="min-width:0">${chip(r.st)} <b>${esc(r.cls)} ${esc(r.name)}</b>　<span style="font-size:14px;color:#7a6f57">${info(r)}</span></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap">${r.st==="closed"?`<button class="ffbtn" data-kidopen="${esc(r.k)}">↩️ 取消結案</button>`:`${r.st==="future"?`<button class="ffbtn on" data-duenew="${esc(r.k)}">＋ 填寫 ${(r.kid&&r.kid.from)||""} 月</button>`:""}<button class="ffbtn" data-kidclose="${esc(r.k)}">📁 結案</button>`}</div></div>`).join("");
- return tog+`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${li||`<div style="font-size:13px;color:#7a6f57">${clsF?"這個班":""}還沒有幼兒，按「＋ 新增幼兒」加入。</div>`}</div>`}
+ return tog+`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${li||`<div style="font-size:15px;color:#7a6f57">${clsF?"這個班":""}還沒有幼兒，按「＋ 新增幼兒」加入。</div>`}</div>`}
 const askMon=(msg,def)=>{const r=prompt(msg,String(def));if(r===null)return 0;const m=parseInt(String(r).replace(/[^\d]/g,""),10);if(!(m>=1&&m<=12)){alert("請輸入 1～12 的月份");return 0}return m};
 const kidErr=e=>alert("儲存幼兒名單失敗："+(e&&e.code==="permission-denied"?"沒有權限（請管理員先到 Firebase 發布最新的 firestore.rules）":(e&&e.message)||e));
 async function kidClose(k){
@@ -14733,13 +14750,13 @@ function fSubscribe(){if(!canAide())return;
   e=>{fErr=(e&&e.code==="permission-denied")?"讀取不到檔案：請管理員到 Firebase 主控台發布最新的「firestore.rules」權限規則（新增了 spedFiles）。":"讀取檔案發生問題（"+(e.code||e.message)+"）";if(!cur&&tab!=="forms")renderList()});
 }
 function tabsHtml(){
- const b=(id,label)=>`<button class="ffbtn${tab===id?" on":""}" data-tab="${id}" style="font-size:14px;padding:6px 14px">${label}</button>`;
+ const b=(id,label)=>`<button class="ffbtn${tab===id?" on":""}" data-tab="${id}" style="font-size:16px;padding:6px 14px">${label}</button>`;
  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}${b("iep","📎 學前IEP格式")}</div>${rvPendHtml()}`}
 function catsOf(area){const A=AREAS[area],s=new Set(A.cats);fExtra.forEach(c=>s.add(c));files.filter(f=>f.area===area&&f.cat).forEach(f=>s.add(f.cat));return [...s]}
 function renderIep(){
  root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}
-<div class="ffcard"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">📎 學前IEP參考格式（20260126）</b><a class="ffbtn on" href="/sped/iep-preschool-20260126.doc" download="學前IEP參考格式20260126.doc" style="text-decoration:none">⬇️ 下載原始 Word 檔</a></div>
-<div style="font-size:12px;color:#7a6f57;margin-top:4px">這是教育局的原始檔案，內容、文字與格式都沒有更動（共 16 頁）。請下載後用 Word 開啟、填寫並列印，印出來會和原檔一模一樣；不要用瀏覽器預覽列印，以免跑版。</div></div>`;
+<div class="ffcard"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:17px">📎 學前IEP參考格式（20260126）</b><a class="ffbtn on" href="/sped/iep-preschool-20260126.doc" download="學前IEP參考格式20260126.doc" style="text-decoration:none">⬇️ 下載原始 Word 檔</a></div>
+<div style="font-size:14px;color:#7a6f57;margin-top:4px">這是教育局的原始檔案，內容、文字與格式都沒有更動（共 16 頁）。請下載後用 Word 開啟、填寫並列印，印出來會和原檔一模一樣；不要用瀏覽器預覽列印，以免跑版。</div></div>`;
 }
 function renderFiles(area){
  if(!canAide()){tab="forms";return renderList()}
@@ -14749,29 +14766,29 @@ function renderFiles(area){
  const rows=all.filter(f=>f.cat===fCat).sort((a,b)=>String(a.title||a.name).localeCompare(String(b.title||b.name),"zh-Hant",{numeric:true}));
  const row=f=>{const e=extOf(f.name),own=canF(f);
   if(fEdit&&fEdit.id===f.id)return `<div class="ffrow" style="background:#fffaf0"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1">
-<label style="font-size:13px">名稱 <input data-fe="title" value="${esc(fEdit.title)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:14rem"></label>
-<label style="font-size:13px">放在分頁 <input data-fe="cat" list="spCatList" value="${esc(fEdit.cat)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:11rem"></label>
-<label style="font-size:13px">備註 <input data-fe="note" value="${esc(fEdit.note)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:14rem"></label></div>
+<label style="font-size:15px">名稱 <input data-fe="title" value="${esc(fEdit.title)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:14rem"></label>
+<label style="font-size:15px">放在分頁 <input data-fe="cat" list="spCatList" value="${esc(fEdit.cat)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:11rem"></label>
+<label style="font-size:15px">備註 <input data-fe="note" value="${esc(fEdit.note)}" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:14rem"></label></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-fsave="1">💾 儲存</button><button class="ffbtn" data-frep="${f.id}">🔁 換檔案</button><button class="ffbtn" data-fcancel="1">取消</button></div></div>`;
-  return `<div class="ffrow"><div style="min-width:0;flex:1"><b>${ficon(e)} ${esc(f.title||baseOf(f.name))}</b>${e?` <span style="font-size:11px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(e.toUpperCase())}</span>`:""}<br>
-<span style="font-size:12px;color:#7a6f57">${fsize(f.size)}　｜　${esc(f.ownerName||f.ownerEmail||"")}　｜　${fmt(f.updatedAt||f.createdAt)}${f.note?`　｜　備註：${esc(f.note)}`:""}</span></div>
+  return `<div class="ffrow"><div style="min-width:0;flex:1"><b>${ficon(e)} ${esc(f.title||baseOf(f.name))}</b>${e?` <span style="font-size:13px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(e.toUpperCase())}</span>`:""}<br>
+<span style="font-size:14px;color:#7a6f57">${fsize(f.size)}　｜　${esc(f.ownerName||f.ownerEmail||"")}　｜　${fmt(f.updatedAt||f.createdAt)}${f.note?`　｜　備註：${esc(f.note)}`:""}</span></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap">${e==="pdf"||e==="docx"||/^(jpe?g|png|gif|txt)$/.test(e)?`<button class="ffbtn on" data-fopen="${f.id}">👀 線上開啟</button>`:""}${(e==="docx"||(e==="pdf"&&tplForCat(f.cat)==="aideYc"))&&canAide()?`<button class="ffbtn" data-fconv="${f.id}" title="把這個檔案轉成線上表格">📝 轉成線上表格</button>`:""}<button class="ffbtn" data-fdl="${f.id}">⬇️ 下載</button>${own?`<button class="ffbtn" data-fedit="${f.id}">✏️ 編輯</button><button class="ffbtn red" data-fdel="${f.id}">🗑 刪除</button>`:""}</div></div>`};
  root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}
 <datalist id="spCatList">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
-<div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:16px">${A.icon} ${esc(A.name)}</b><span style="font-size:12px;color:#7a6f57">${esc(A.desc)}可上傳 PDF、Word、Excel、圖片（單檔 25MB 以內）；只有特教助理員本人與管理員可以檢視、編輯。</span></div>
-${isAdm()?`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px"><b>👤 特教助理員帳號：</b>${aides.map(m=>`<span style="border:1px solid #cdbf9e;border-radius:999px;padding:1px 4px 1px 10px;background:#fff">${esc(m)} <button class="ffbtn red" data-aidedel="${esc(m)}" style="padding:0 6px" title="移除">✕</button></span>`).join("")||`<span style="color:#9a917a">尚未設定</span>`}
-<input data-fv="aide" value="${esc(fUp.aide||"")}" placeholder="輸入特教助理員登入的 Email" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:15rem"><button class="ffbtn on" data-aideadd="1">＋ 新增</button><span style="color:#7a6f57;font-size:12px">（帳號也要先在管理者後台核准）</span></div>`:""}
+<div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">${A.icon} ${esc(A.name)}</b><span style="font-size:14px;color:#7a6f57">${esc(A.desc)}可上傳 PDF、Word、Excel、圖片（單檔 25MB 以內）；只有特教助理員本人與管理員可以檢視、編輯。</span></div>
+${isAdm()?`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:15px"><b>👤 特教助理員帳號：</b>${aides.map(m=>`<span style="border:1px solid #cdbf9e;border-radius:999px;padding:1px 4px 1px 10px;background:#fff">${esc(m)} <button class="ffbtn red" data-aidedel="${esc(m)}" style="padding:0 6px" title="移除">✕</button></span>`).join("")||`<span style="color:#9a917a">尚未設定</span>`}
+<input data-fv="aide" value="${esc(fUp.aide||"")}" placeholder="輸入特教助理員登入的 Email" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:15rem"><button class="ffbtn on" data-aideadd="1">＋ 新增</button><span style="color:#7a6f57;font-size:14px">（帳號也要先在管理者後台核准）</span></div>`:""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;background:#fffaf0;border:1px solid #e3d5b5;border-radius:12px;padding:8px 10px">
-<b style="font-size:13px">⬆️ 上傳新檔案到「${esc(upCat)}」</b>
-<label style="font-size:13px">備註 <input data-fv="note" value="${esc(fUp.note)}" placeholder="（可不填）" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:12rem"></label>
+<b style="font-size:15px">⬆️ 上傳新檔案到「${esc(upCat)}」</b>
+<label style="font-size:15px">備註 <input data-fv="note" value="${esc(fUp.note)}" placeholder="（可不填）" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;min-width:12rem"></label>
 <button class="ffbtn on" data-fup="1">選擇檔案並上傳</button>${isAdm()?`<button class="ffbtn" data-fzip="1" title="一次匯入 ZIP 壓縮檔，依資料夾自動分類">📥 匯入 ZIP</button>`:""}
-<span id="spFSt" style="font-size:12px;color:#2f5597;font-weight:700">${esc(fBusy)}</span></div></div>
+<span id="spFSt" style="font-size:14px;color:#2f5597;font-weight:700">${esc(fBusy)}</span></div></div>
 <div class="ffcard" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;border-bottom:2px solid #e3d5b5;padding-bottom:8px">
-${cats.map(c=>`<button class="ffbtn ${fCat===c?"on":""}" data-fcat="${esc(c)}" style="font-size:14px;padding:5px 12px">📁 ${esc(c)}（${all.filter(f=>f.cat===c).length}）</button>`).join("")}<button class="ffbtn" data-fnewcat="1" title="新增一個分頁（例如新的治療師）">＋ 新增分頁</button></div>
-${fErr?`<p style="color:#c0392b;font-weight:700;font-size:13px">${esc(fErr)}</p>`:""}
+${cats.map(c=>`<button class="ffbtn ${fCat===c?"on":""}" data-fcat="${esc(c)}" style="font-size:16px;padding:5px 12px">📁 ${esc(c)}（${all.filter(f=>f.cat===c).length}）</button>`).join("")}<button class="ffbtn" data-fnewcat="1" title="新增一個分頁（例如新的治療師）">＋ 新增分頁</button></div>
+${fErr?`<p style="color:#c0392b;font-weight:700;font-size:15px">${esc(fErr)}</p>`:""}
 ${formsBox(fCat)}
 <div style="font-weight:800;margin:14px 0 6px;color:#5a4632">📎 上傳的檔案（${rows.length}）</div>
-${rows.length?`<div style="display:flex;flex-direction:column;gap:6px">${rows.map(row).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:10px 0;font-size:13px">「${esc(fCat)}」還沒有上傳的檔案，按上面的「選擇檔案並上傳」開始</p>`}</div>`;
+${rows.length?`<div style="display:flex;flex-direction:column;gap:6px">${rows.map(row).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:10px 0;font-size:15px">「${esc(fCat)}」還沒有上傳的檔案，按上面的「選擇檔案並上傳」開始</p>`}</div>`;
 }
 /* 每個分頁的線上表格：育成 → 到園入班支持紀錄單；治療師 → 專業人員輔導紀錄表 */
 const tplForCat=c=>/^育成/.test(String(c||""))?"aideYc":"proRec";
@@ -14779,11 +14796,11 @@ function defsForCat(c){if(tplForCat(c)!=="proRec")return {};const v={pro:c};["�
 function formsBox(c){
  const T=TP[tplForCat(c)],L=aDocs.filter(x=>x.cat===c&&x.tpl===T.id);
  return `<div style="border:1px solid #b9dcc3;background:#f4faf2;border-radius:14px;padding:10px">
-<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><b style="font-size:15px">${T.icon} 線上表格：${esc(T.name)}</b><span style="font-size:12px;color:#7a6f57">${T.portrait?"A4 直式":"A4 橫式"}，格式與原本的紀錄表相同，填寫會自動儲存</span>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><b style="font-size:17px">${T.icon} 線上表格：${esc(T.name)}</b><span style="font-size:14px;color:#7a6f57">${T.portrait?"A4 直式":"A4 橫式"}，格式與原本的紀錄表相同，填寫會自動儲存</span>
 <span style="flex:1"></span><button class="ffbtn on" data-aimp="1" title="${T.id==="aideYc"?"育成寄來的入班支持紀錄單（PDF 或 Word）":"治療師寄來的輔導紀錄表（Word 檔）"}">📥 上傳${T.id==="aideYc"?"育成":"治療師"}檔案匯入</button><button class="ffbtn" data-anew="1">＋ 空白填寫</button><button class="ffbtn" data-ablank="1">🖨️ 印空白表</button></div>
-<div style="font-size:12px;color:#5a6b52;margin:-2px 0 6px">${T.id==="aideYc"?"把育成寄來的入班支持紀錄單（PDF 或 Word）上傳，系統會轉成線上表格，原始紀錄單照原樣保留；特教助理員只要填「學校支持」。":"把治療師寄來的輔導紀錄表（Word 檔）上傳，系統會自動填入日期、姓名、服務內容、建議事項和照片；特教助理員只要補「照片」和「備註」。"}</div>
-${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${T.icon} ${esc(x.title||T.name)}</b><br><span style="font-size:12px;color:#7a6f57">最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　${esc(x.ownerName)}`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
-<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button>${rvBtns(x)}<button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:8px 0;font-size:13px">還沒有填寫的表格，按「＋ 填寫新的」開始</p>`}</div>`}
+<div style="font-size:14px;color:#5a6b52;margin:-2px 0 6px">${T.id==="aideYc"?"把育成寄來的入班支持紀錄單（PDF 或 Word）上傳，系統會轉成線上表格，原始紀錄單照原樣保留；特教助理員只要填「學校支持」。":"把治療師寄來的輔導紀錄表（Word 檔）上傳，系統會自動填入日期、姓名、服務內容、建議事項和照片；特教助理員只要補「照片」和「備註」。"}</div>
+${L.length?`<div style="display:flex;flex-direction:column;gap:6px">${L.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${T.icon} ${esc(x.title||T.name)}</b><br><span style="font-size:14px;color:#7a6f57">最後修改：${fmt(x.updatedAt)}${x.ownerName?`　｜　${esc(x.ownerName)}`:""}</span>${rvBadge(x)}${rvInfo(x)}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ffbtn on" data-open="${x.id}">✏️ 編輯</button>${rvBtns(x)}<button class="ffbtn" data-copy="${x.id}">📄 複製</button><button class="ffbtn" data-print="${x.id}">🖨️ 列印</button><button class="ffbtn" data-pdf="${x.id}">⬇️ 下載 PDF</button><button class="ffbtn red" data-del="${x.id}">🗑 刪除</button></div></div>`).join("")}</div>`:`<p style="text-align:center;color:#9a917a;padding:8px 0;font-size:15px">還沒有填寫的表格，按「＋ 填寫新的」開始</p>`}</div>`}
 function fSt(m){fBusy=m;const e=root&&root.querySelector("#spFSt");if(e)e.textContent=m}
 const toB64=b=>new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]||"");fr.onerror=()=>bad(new Error("讀不到檔案"));fr.readAsDataURL(b)});
 async function putChunks(ref,b64,label){
