@@ -340,12 +340,12 @@ service cloud.firestore {
 
     // 作息表（含協同教學）：已核准老師可讀，管理者與編輯者可新增、修改、刪除（rdrd320320 不可使用）
     match /schedules/{id} { allow read: if (isMember() && !noPlan()) || viewAll(); allow write: if canEdit() && !noPlan(); }
-    // 行事曆（已開放）：已核准老師與 rdrd320320 都只能檢視；管理者與編輯者可新增、修改、刪除、開放／改回草稿
-    match /calendars/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if canEdit() && !noPlan(); }
-    // 行事曆草稿：只有管理者與編輯者能看、能改；按「開放老師檢視」後才移到 calendars
-    match /calendarDrafts/{id} { allow read: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
-    // 老師行事曆：活動計畫、會議預告有日期的項目自動整理到這裡。老師（含 rdrd320320）只能檢視；管理者、編輯者可修改刪除，本人（owners）同步會議預告
-    match /teacherCalendar/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || isOwner(); }
+    // 行事曆（已開放）：已核准老師與 rdrd320320 都只能檢視；管理者、編輯者與 viewAll 帳號（babyanitacvc）可新增、修改、刪除、開放／改回草稿
+    match /calendars/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || viewAll(); }
+    // 行事曆草稿：只有管理者、編輯者與 viewAll 帳號能看、能改；按「開放老師檢視」後才移到 calendars
+    match /calendarDrafts/{id} { allow read, write: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
+    // 老師行事曆：活動計畫、會議預告有日期的項目自動整理到這裡。老師（含 rdrd320320）只能檢視；管理者、編輯者、viewAll 帳號可修改刪除，本人（owners）同步會議預告
+    match /teacherCalendar/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || isOwner() || viewAll(); }
     // 教學評量（例行性、總結性）與同班老師的分配：已核准的老師都可以讀寫（借還專用帳號除外）
     match /assessments/{id} { allow read: if viewAll(); allow read, write: if isMember() && !noPlan(); }
     match /assessAssign/{id} { allow read: if viewAll(); allow read, write: if isMember() && !noPlan(); }
