@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L170</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L171</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L170</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L171</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -11564,7 +11564,7 @@ ${spk.map(s=>`<tr><td class="c b big">${T(s.name)}</td><td class="bgc">${T(s.bg)
 <div class="ph">${T(p.head)}</div><div class="pt">${T(p.title)}</div>
 <div class="pbody">${T(p.body)}</div>
 ${sched}${bg}
-<div class="pf"><span>${p.handler?"承辦人:"+T(p.handler):""}</span><span>${T(p.principalLabel)}${d.printPrincipal&&d.principal?`<span class="stamp">園長 ${T(d.principal)}</span>`:""}</span></div>
+<table class="pf"><tr><td style="width:52%">${p.handler?"承辦人:"+T(p.handler):""}</td><td>${T(p.principalLabel)}${d.printPrincipal&&d.principal?`<span class="stamp">園長 ${T(d.principal)}</span>`:""}</td></tr></table>
 </div>`;
 }
 function odLetterHtml(d){
@@ -11609,7 +11609,7 @@ html,body,body *{font-family:${OD_FONT} !important}
 .sch{font-size:12pt;margin-top:2px}.sch th{font-weight:bold;text-align:center;vertical-align:middle;padding:8px 4px}.sch td{vertical-align:middle;line-height:1.45}.sch td.c{text-align:center}.sch td.b{font-weight:bold}.sch td.big{font-size:14pt}.sch td.bgc{line-height:2;vertical-align:top}.sch tr{page-break-inside:avoid;break-inside:avoid}
 .sch td.cats{line-height:1.5}
 .sh2{font-size:13pt;margin:16px 0 6px}
-.pf{display:flex;justify-content:space-between;font-size:13pt;margin-top:22px;padding-right:6%}`;
+.pf{width:100%;font-size:13pt;margin-top:22px;border:none}.pf td{border:none;padding:0;vertical-align:top}`;
 function odDocHtml(d, withBar){
   d = odNorm(d);
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(odTitle(d))}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap"><style>${PRINT_BASE}${OD_CSS}${withBar?"":"body{background:#e9e6df;padding:12px}.pg{background:#fff;max-width:210mm;margin:0 auto 14px;padding:16mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}"}</style></head><body>${withBar?`<div class="bar"><button onclick="print()">🖨 列印</button><span>建議：A4 直式、邊界「預設」、取消勾選「頁首及頁尾」。印好再蓋園長章和園印。</span></div>`:""}${odLetterHtml(d)}${odPlanHtml(d)}</body></html>`;
@@ -11621,7 +11621,7 @@ function odWord(d){
 <style>@page WordSection1{size:595.3pt 841.9pt;margin:45pt 50pt 40pt}div.WordSection1{page:WordSection1}body,p,div,span,b,td,th,small{font-family:"標楷體";mso-ascii-font-family:"標楷體";mso-hansi-font-family:"標楷體";mso-fareast-font-family:"標楷體";mso-bidi-font-family:"標楷體"}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:4px 6px;white-space:pre-wrap}
 ${OD_CSS.replace(/@page\{[^}]*\}/,"").replace(/html,body,body \*\{[^}]*\}/,"").replace(/display:flex;?/g,"").replace(/justify-content:[^;}]*;?/g,"")}
-.pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}.pf span{margin-right:120pt}</style></head>
+.pg.plan{page-break-before:always}.ex .li .mk{display:inline}.ex .li span{display:inline}.dl span{margin:0 8pt}table.pf td{border:none}</style></head>
 <body><div class="WordSection1">${odLetterHtml(d).replace('<div class="seal"></div>','<p style="height:90pt">&nbsp;</p>')}${odPlanHtml(d).replace(/<div class="pbody">([\s\S]*?)<\/div>/, (m, t)=>`<div class="pbody">${t.split("\n").map(l=>`<p style="margin:0;line-height:2">${l||"&nbsp;"}</p>`).join("")}</div>`)}</div></body></html>`;
   const blob = new Blob(["﻿", html], { type:"application/msword" });
   const a = h("a",{href:URL.createObjectURL(blob),download:`${(odYmd(d.issueDate)||{}).y||""}${(odYmd(d.issueDate)||{}).m||""}${(odYmd(d.issueDate)||{}).d||""}_${odTitle(d).replace(/[\\/:*?"<>|]/g,"")}.doc`});
