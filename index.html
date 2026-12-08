@@ -518,7 +518,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
-        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到，但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
+        <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
         <section x-show="view==='home'" class="space-y-5">
@@ -2053,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L161</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L162</footer>
     </div>
   </template>
 
@@ -3529,7 +3529,8 @@ function kgApp() {
             let off = false; try { off = localStorage.getItem('viewAllOff') === '1'; } catch (e3) {}
             if (this.canViewAll && !off) {
               window.__viewAllMode = this.isAdmin ? 'owner' : 'all';
-              this.isViewAll = true; this.isOwner = true;
+              // 本人專用（巡堂紀錄、會議紀錄、園務計畫、公文、經費審核）不開放給檢視全系統帳號
+              this.isViewAll = true;
               if (!this.isAdmin) { this.isAdmin = true; this.isEditor = false; }
             }
           }
@@ -4849,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L161</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L162</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
