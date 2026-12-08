@@ -340,12 +340,12 @@ service cloud.firestore {
 
     // 作息表（含協同教學）：已核准老師可讀，管理者與編輯者可新增、修改、刪除（rdrd320320 不可使用）
     match /schedules/{id} { allow read: if (isMember() && !noPlan()) || viewAll(); allow write: if canEdit() && !noPlan(); }
-    // 行事曆（已開放）：已核准老師與 rdrd320320 都只能檢視；管理者與編輯者可新增、修改、刪除、開放／改回草稿
-    match /calendars/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if canEdit() && !noPlan(); }
-    // 行事曆草稿：只有管理者與編輯者能看、能改；按「開放老師檢視」後才移到 calendars
-    match /calendarDrafts/{id} { allow read: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
-    // 老師行事曆：活動計畫、會議預告有日期的項目自動整理到這裡。老師（含 rdrd320320）只能檢視；管理者、編輯者可修改刪除，本人（owners）同步會議預告
-    match /teacherCalendar/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || isOwner(); }
+    // 行事曆（已開放）：已核准老師與 rdrd320320 都只能檢視；管理者、編輯者與 viewAll 帳號（babyanitacvc）可新增、修改、刪除、開放／改回草稿
+    match /calendars/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || viewAll(); }
+    // 行事曆草稿：只有管理者、編輯者與 viewAll 帳號能看、能改；按「開放老師檢視」後才移到 calendars
+    match /calendarDrafts/{id} { allow read, write: if viewAll(); allow read, write: if canEdit() && !noPlan(); }
+    // 老師行事曆：活動計畫、會議預告有日期的項目自動整理到這裡。老師（含 rdrd320320）只能檢視；管理者、編輯者、viewAll 帳號可修改刪除，本人（owners）同步會議預告
+    match /teacherCalendar/{id} { allow read: if isMember() || noPlan() || viewAll(); allow write: if (canEdit() && !noPlan()) || isOwner() || viewAll(); }
     // 教學評量（例行性、總結性）與同班老師的分配：已核准的老師都可以讀寫（借還專用帳號除外）
     match /assessments/{id} { allow read: if viewAll(); allow read, write: if isMember() && !noPlan(); }
     match /assessAssign/{id} { allow read: if viewAll(); allow read, write: if isMember() && !noPlan(); }
@@ -409,16 +409,28 @@ service cloud.firestore {
     match /indicatorStats/{id} { allow read: if kpiRead(); allow write: if isOwner(); }
 
 
-    // 各式表格（線上填寫）：本人填的自己看得到、可修改刪除；管理者可以看全部、修改、刪除
+    // 各式表格（線上填寫）：
+    //   幼兒緊急傷病處理紀錄表(injury)、新進人員教育訓練(newstaff)、新生開學物品準備清單(supplies)：只有管理者能新增、看到（不分班級，cls 一律空白）
+    //   其他表格：老師看得到、可修改自己填的，以及自己班級（teacherDir 的 classes）的；刪除限本人或管理者；管理者看全部
+    function formAdmOnly(tpl) { return tpl in ['injury', 'newstaff', 'supplies']; }
     match /formDocs/{id} {
-      allow read: if viewAll() || (isMember() && (resource.data.uid == request.auth.uid || isAdmin()));
-      allow create: if isMember() && request.resource.data.uid == request.auth.uid;
-      allow update: if isMember() && (resource.data.uid == request.auth.uid || isAdmin()) && request.resource.data.uid == resource.data.uid;
+      allow read: if viewAll() || (isMember() && (isAdmin() || resource.data.uid == request.auth.uid
+                    || (resource.data.get('cls', '') != '' && resource.data.get('cls', '') in myDirClasses())));
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid
+                    && (isAdmin() || !formAdmOnly(request.resource.data.tpl))
+                    && (!formAdmOnly(request.resource.data.tpl) || request.resource.data.get('cls', '') == '');
+      allow update: if isMember() && (isAdmin() || resource.data.uid == request.auth.uid
+                    || (resource.data.get('cls', '') != '' && resource.data.get('cls', '') in myDirClasses()))
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.tpl == resource.data.tpl
+                    && (!formAdmOnly(resource.data.tpl) || request.resource.data.get('cls', '') == '');
       allow delete: if isMember() && (resource.data.uid == request.auth.uid || isAdmin());
       match /photos/{pid} {
         allow read: if viewAll();
-        allow read, write: if isMember() &&
-          (get(/databases/$(database)/documents/formDocs/$(id)).data.uid == request.auth.uid || isAdmin());
+        allow read, write: if isMember() && (isAdmin()
+          || get(/databases/$(database)/documents/formDocs/$(id)).data.uid == request.auth.uid
+          || (get(/databases/$(database)/documents/formDocs/$(id)).data.get('cls', '') != ''
+              && get(/databases/$(database)/documents/formDocs/$(id)).data.get('cls', '') in myDirClasses()));
       }
     }
 
@@ -438,6 +450,12 @@ service cloud.firestore {
           (get(/databases/$(database)/documents/spedDocs/$(id)).data.uid == request.auth.uid
            || get(/databases/$(database)/documents/spedDocs/$(id)).data.get('cls', '') in myDirClasses()));
       }
+    }
+
+    // 特教業務 → 六類輔導紀錄的幼兒名單（結案／新增幼兒）：老師與特教業務管理員都可以看、修改（不能刪除）
+    match /spedKids/{id} {
+      allow read: if isSpedAdmin() || isMember();
+      allow create, update: if isSpedAdmin() || isMember();
     }
 
     // 特教業務 → 特教助理員（育成、治療師早療輔導紀錄）的上傳檔案（切塊存放）：
@@ -467,10 +485,41 @@ service cloud.firestore {
       }
     }
 
+    // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
+    //   - 老師只能看、新增自己的；狀態只能是上傳中（draft）或送出（submitted），不能自己改成已完成／退件，也不能改審核說明
+    //   - 管理員已完成（done）之後，老師不能再修改或刪除
+    //   - 管理者可以看、修改（已完成／退件、上傳雲端）、刪除全部
+    function wsSt(d) { return d.get('status', 'draft'); }
+    match /worksheets/{id} {
+      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin())) || viewAll();
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
+        (isAdmin() || wsSt(request.resource.data) in ['draft', 'submitted']);
+      allow update: if isMember() && (isAdmin() ||
+        (resource.data.uid == request.auth.uid &&
+         request.resource.data.uid == resource.data.uid &&
+         wsSt(resource.data) != 'done' &&
+         wsSt(request.resource.data) in ['draft', 'submitted', resource.data.get('status', 'draft')] &&
+         request.resource.data.get('rvNote', '') == resource.data.get('rvNote', '') &&
+         request.resource.data.get('driveUrl', '') == resource.data.get('driveUrl', '')));
+      allow delete: if isMember() && (isAdmin() ||
+        (resource.data.uid == request.auth.uid && wsSt(resource.data) != 'done'));
+      match /chunks/{c} {
+        allow read: if (isMember() && (isAdmin() ||
+          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid)) || viewAll();
+        allow write: if isMember() && (isAdmin() ||
+          (get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid &&
+           get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done'));
+      }
+    }
+
     // 系統設定（雲端硬碟上傳網址與各班資料夾連結）：已核准帳號可讀，只有管理者可改
     match /settings/{id} {
-      allow read: if isMember() || viewAll();
+      allow read: if (isMember() || viewAll()) && id != 'worksheets';
       allow write: if isAdmin();
+    }
+    // 學習單各「類別・年齡層」的雲端資料夾網址：只有管理者可以讀、改（老師與檢視帳號都看不到）
+    match /settings/worksheets {
+      allow read: if isAdmin();
     }
 
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
