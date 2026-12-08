@@ -2053,7 +2053,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L162</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L163</footer>
     </div>
   </template>
 
@@ -4850,7 +4850,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L162</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L163</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -8343,7 +8343,7 @@ function renderCalendar(app){
     str(cur.note) ? h("p",{class:"note"},orgFix(cur.note)) : null,
     h("h1",null,str(cur.title)),
     h("div",{class:"cal-upd"}, cur.updatedAt ? h("span",null,`🕒 最後更新：${calTime(cur.updatedAt)}${str(cur.updatedBy)?"（"+str(cur.updatedBy)+"）":""}`) : h("span",null,"🕒 尚無更新紀錄"),
-      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄")),
+      h("button",{class:"btn sm",onclick:()=>calLogView(cur)},"📝 更新紀錄"), S.isAdmin ? calUndoBtn(cur) : null),
     driveLink(cur),
     months.length ? h("div",{class:"subtabs",style:"margin:10px 0 0"}, months.map((m,i)=>
       h("button",{class:"kchip","aria-pressed":String(str(m.month)===nowM), onclick:()=>{ const t=document.getElementById("kb-m"+i); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); }}, str(m.month)+(str(m.month)===nowM?"（本月）":"")+(calIsNew(m.upd)?" 🆕":"")))) : null,
@@ -8687,6 +8687,23 @@ function calLogView(cal){
       : h("p",{style:"margin:0"},"目前還沒有更新紀錄（從這一版開始記錄）。")),
     h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn primary",onclick:closeModal},"關閉"))));
 }
+/* ---------- 行事曆「返回上一步」：記住每次修改前的整份月份內容（重新整理頁面後就清空） ---------- */
+function calUndoPush(cal, label){
+  if (!cal || !cal.id) return;
+  const U = S.calUndo || (S.calUndo = []);
+  U.push({ id: cal.id, col: cal._col, label: str(label)||"修改", at: Date.now(), months: JSON.parse(JSON.stringify(Array.isArray(cal.months)?cal.months:[])), startDate: str(cal.startDate) });
+  if (U.length > 50) U.shift();
+}
+function calUndoBtn(cur){
+  const U = (S.calUndo||[]), last = [...U].reverse().find(x=>x.id===cur.id);
+  if (!last) return null;
+  return h("button",{class:"btn",title:"復原：「"+last.label+"」（"+calTime(last.at)+"）",onclick:()=>confirmBox("返回上一步？",`會把這份行事曆恢復成「${last.label}」之前的樣子（${calTime(last.at)}）。`,"返回上一步",async()=>{
+    const live0 = calFind(cur.id) || cur;
+    const upd = Object.assign({ months: last.months }, last.startDate ? { startDate: last.startDate } : {}, calStamp(live0, { act:"返回上一步", changed:["復原「"+last.label+"」"] }));
+    await S.db.doc(live0._col+"/"+live0.id).update(upd);
+    const i = S.calUndo.lastIndexOf(last); if (i>=0) S.calUndo.splice(i,1);
+    toast("已返回上一步"); render(); })},"↶ 返回上一步");
+}
 /* ---------- 行事曆防呆：找出重複的活動或事務 ---------- */
 const CAL_DATE_RE = /\d{1,2}\s*[\/月.．]\s*\d{1,2}\s*日?|\d{1,2}\s*日|[（(]\s*[一二三四五六日]\s*[)）]|週[一二三四五六日]|星期[一二三四五六日]/g;
 const calNorm = t => str(t).normalize("NFKC").toLowerCase().replace(/[\s ]+/g,"").replace(/[、，,。.．:：;；!！?？~～\-－—–_＿|｜/／\\()（）\[\]【】「」『』〈〉《》"'“”‘’・·•*＊#＃]/g,"");
@@ -8808,7 +8825,7 @@ function editMonth(calId, idx){
   d1.addEventListener("change", calcWeeks); ds.addEventListener("change", calcWeeks);
   const tas = {}; CAL_CATS.forEach(([k])=>{ tas[k]=calRichEd(arr(m[k])); });
   const err = h("div",{class:"err"});
-  const write = async (next, entry) => S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(cal, entry) : {}));
+  const write = async (next, entry) => { calUndoPush(calFind(calId)||cal, entry ? str(entry.act)+(str(entry.month)?"："+str(entry.month):"") : "修改"); return S.db.doc(cal._col+"/"+calId).update(Object.assign({ months: next }, entry ? calStamp(calFind(calId)||cal, entry) : {})); };
   /* 防呆：邊打字邊檢查重複，重複的那一行會標黃色 */
   const others = months.filter((_,i)=>i!==idx);
   const dupBox = h("div",{class:"cal-dup",hidden:true});
@@ -8835,26 +8852,65 @@ function editMonth(calId, idx){
   const live = () => { dupOK = false; clearTimeout(dupT); dupT = setTimeout(()=>runCheck(false), 400); };
   CAL_CATS.forEach(([k])=>tas[k].addEventListener("input", live)); f.month.addEventListener("input", live); d0.addEventListener("change", live); d1.addEventListener("change", live);
   setTimeout(()=>runCheck(false), 0);
-  const save = h("button",{class:"btn primary",onclick:async()=>{
-    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
-    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
-    err.textContent = "";
-    const data = chk.data;
-    if (ds.value && ds.value!==str(cal.startDate)){ try{ await S.db.doc(cal._col+"/"+calId).update({ startDate: ds.value }); cal.startDate = ds.value; }catch(_){} }
-    /* 更新紀錄：比對修改前後，記下新增、刪除、修改的地方；新增的項目標示「新」 */
-    const old = idx>=0 ? m : {}, df = calDiff(old, data), now = Date.now();
+  /* 即時自動儲存＋返回上一步：停止輸入 1.2 秒後自動存（不用按儲存）；同一次編輯在更新紀錄只記一筆 */
+  const isNew = idx < 0, sid = Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  let pos = idx, lastM = str(m.month), dirty = false, busy = false, again = false, at = null, ht = null, undoPushed = false;
+  const st = h("span",{class:"sch-st"},"☁️ 修改會自動儲存");
+  const setSt = (t,k) => { st.textContent = t; st.className = "sch-st "+(k||""); };
+  const persist = async (data) => {
+    const live0 = calFind(calId) || cal;
+    const cur = (Array.isArray(live0.months)?live0.months:[]).map(x=>Object.assign({},x));
+    const old = isNew ? {} : m, df = calDiff(old, data), now = Date.now();
     const keep = new Set(CAL_CATS.flatMap(([k])=>data[k].map(calKey)));
     const news = calNews(old).filter(x=>x && keep.has(x.k) && calIsNew(x.at));
     CAL_CATS.forEach(([k])=>{ const a = arr(old[k]).map(calKey); data[k].forEach(t=>{ const kk = calKey(t); if (!a.includes(kk) && !news.some(x=>x.k===kk)) news.push({ k:kk, at:now }); }); });
-    data.news = idx>=0 ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
-    const touched = df.added.length || df.removed.length || df.changed.length || idx<0;
-    data.upd = touched ? now : num(old.upd);
-    if (idx>=0) months[idx]=data; else months.push(data);
-    const entry = touched ? { act: idx>=0 ? "修改月份" : "新增月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed } : null;
-    save.disabled=true; try{ await write(months, entry); closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
-  }},"儲存");
-  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後無法復原。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除")))},"刪除月份") : null;
-  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
+    data.news = !isNew ? news : [];          // 新增整個月份時不逐項標「新」，只標月份已更新
+    const changedAny = df.added.length || df.removed.length || df.changed.length || isNew;
+    data.upd = changedAny ? now : num(old.upd);
+    /* 找到這個月份目前的位置（別人可能剛調整過順序） */
+    if (pos >= 0 && !(cur[pos] && [str(m.month), lastM].includes(str(cur[pos].month)))) pos = cur.findIndex(x=>x && [str(m.month), lastM].includes(str(x.month)) && str(x.month));
+    if (pos >= 0 && pos < cur.length) cur[pos] = data; else { cur.push(data); pos = cur.length-1; }
+    if (!undoPushed){ calUndoPush(live0, (isNew ? "新增月份" : "修改月份")+"："+(str(m.month)||data.month)); undoPushed = true; }
+    const upd = { months: cur };
+    if (ds.value && ds.value!==str(live0.startDate)) upd.startDate = ds.value;
+    if (changedAny){
+      const by = calWho(), entry = { at: now, by, sid, act: isNew ? "新增月份" : "修改月份", month: data.month, added: df.added, removed: df.removed, changed: df.changed };
+      upd.changeLog = (Array.isArray(live0.changeLog) ? live0.changeLog : []).filter(e=>!(e && e.sid===sid)).concat([entry]).slice(-80);
+      upd.updatedAt = now; upd.updatedBy = by;
+    }
+    await S.db.doc(cal._col+"/"+calId).update(upd); lastM = str(data.month);
+  };
+  const autoSave = async () => {
+    clearTimeout(at); if (!dirty) return true;
+    if (busy){ again = true; return false; }
+    if (!f.month.value.trim()){ setSt("✏️ 填好月份後才會自動儲存","wait"); return false; }
+    busy = true; setSt("💾 儲存中…","wait"); const snap = JSON.stringify(raw());
+    try{ await persist(readData());
+      if (JSON.stringify(raw())===snap) dirty = false;
+      const t = new Date(), p = n => String(n).padStart(2,"0");
+      setSt(dirty ? "✏️ 編輯中…" : `✓ 已自動儲存 ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`, dirty?"wait":"ok");
+    }catch(e){ setSt("⚠️ 自動儲存失敗："+errText(e),"bad"); busy = false; return false; }
+    busy = false; if (again){ again = false; if (dirty) return autoSave(); } return true; };
+  /* 返回上一步／下一步：記住每一步的內容 */
+  const raw = () => { const d = { month:f.month.value, weeks:f.weeks.value, from:d0.value, to:d1.value, ds:ds.value }; CAL_CATS.forEach(([k])=>d[k]=tas[k].innerHTML); return d; };
+  let hs = [JSON.stringify(raw())], hi = 0;
+  const ub = h("button",{type:"button",class:"btn sm",title:"返回上一步（Ctrl+Z）",onclick:()=>go(-1)},"↶ 上一步");
+  const rb = h("button",{type:"button",class:"btn sm",title:"重做（Ctrl+Y）",onclick:()=>go(1)},"↷ 下一步");
+  const ubtn = () => { ub.disabled = hi<=0; rb.disabled = hi>=hs.length-1; };
+  const commit = () => { const s0 = JSON.stringify(raw()); if (hs[hi]===s0){ ubtn(); return; } hs = hs.slice(0,hi+1); hs.push(s0); if (hs.length>150) hs.shift(); hi = hs.length-1; ubtn(); };
+  const load = o => { f.month.value=o.month; f.weeks.value=o.weeks; d0.value=o.from; d1.value=o.to; ds.value=o.ds; CAL_CATS.forEach(([k])=>{ tas[k].innerHTML = o[k] || "<div><br></div>"; }); };
+  const go = dir => { clearTimeout(ht); commit(); const ni = hi+dir; if (ni<0||ni>=hs.length){ toast(dir<0?"沒有更早的步驟可以返回":"沒有可以重做的步驟"); return; }
+    hi = ni; load(JSON.parse(hs[hi])); ubtn(); touched(true); runCheck(false); toast(dir<0?"已返回上一步":"已重做"); };
+  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
+  const save = h("button",{class:"btn primary",onclick:async()=>{
+    if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
+    const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
+    err.textContent = ""; clearTimeout(at);
+    save.disabled=true; try{ while (busy) await new Promise(r=>setTimeout(r,100)); await persist(chk.data); dirty = false; closeModal(); toast("已儲存"); }catch(e){ save.disabled=false; err.textContent=errText(e); }
+  }},"完成");
+  const freshen = () => { const lv = calFind(calId); if (lv && Array.isArray(lv.months) && lv.months.length===months.length) lv.months.forEach((x,i)=>{ months[i]=Object.assign({},x); }); };
+  const del = idx>=0 ? h("button",{class:"btn danger",onclick:()=>{ clearTimeout(at); dirty = false; freshen(); confirmBox("刪除這個月份？",`「${str(m.month)}」刪除後，可以在行事曆頁面按「↶ 返回上一步」救回來。`,"刪除",()=>write(months.filter((_,i)=>i!==idx), { act:"刪除月份", month: str(m.month) }).then(()=>toast("已刪除（可按「返回上一步」復原）"))); }},"刪除月份") : null;
+  const up = idx>0 ? h("button",{class:"btn",onclick:async()=>{ if (dirty && !(await autoSave())) return; freshen(); const t=months[idx-1]; months[idx-1]=months[idx]; months[idx]=t; try{ await write(months, { act:"調整月份順序", month: str(m.month) }); closeModal(); }catch(e){ err.textContent=errText(e); } }},"↑ 往前移") : null;
   openModal(h("div",null, h("div",{class:"mh"},h("h2",null,idx>=0?"編輯月份":"新增月份")),
     h("div",{class:"mb f"},
       h("div",{class:"cal-dates"}, h("div",{class:"cal-dl"},"📅 點選日期，自動算出月份和週次"),
@@ -8862,7 +8918,14 @@ function editMonth(calId, idx){
       h("div",{class:"f2"},h("label",{class:"fl"},"月份",f.month),h("label",{class:"fl"},"週次／日期（可自行修改）",f.weeks)),
       calRichBar(),
       CAL_CATS.map(([k,l])=>h("div",{class:"fl"},h("span",null,l+" ",h("small",null,"（一行一項，按 Enter 換下一項）")),tas[k])), dupBox, err),
-    h("div",{class:"mf"},del,up,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"取消"),save)));
+    h("div",{class:"mf"},del,up,ub,rb,st,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"),save)));
+  ubtn();
+  const mb = $("#kb-layer").querySelector(".modal");
+  mb.addEventListener("input", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("change", e=>{ if (e.target.closest(".mf")) return; touched(); });
+  mb.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".cal-dup-btns button, .cal-sw"); if (b) setTimeout(()=>touched(),0); });
+  mb.addEventListener("keydown", e=>{ if (!(e.ctrlKey||e.metaKey)) return; const t=e.target; if (t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA")) return; const k=(e.key||"").toLowerCase(); if (k==="z"&&!e.shiftKey){ e.preventDefault(); go(-1); } else if (k==="y"||(k==="z"&&e.shiftKey)){ e.preventDefault(); go(1); } });
+  S._modalFlush = () => { if (dirty) autoSave(); };
 }
 
 /* ---------- 作息表（自動縮成一頁 A4）與行事曆列印 ---------- */
