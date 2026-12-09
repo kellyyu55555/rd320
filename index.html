@@ -7574,7 +7574,9 @@ function renderActivities(app){
       h("span",{class:"money"},"支出 "+money(sumOf(a.expense))),
       exPill(a),
       statusPill(a.status),
-      h("button",{class:"btn sm",onclick:e=>{ e.stopPropagation(); viewActivity(a.id); }},"👁 檢視")))));
+      h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        h("button",{class:"btn sm",onclick:e=>{ e.stopPropagation(); viewActivity(a.id); }},"👁 檢視"),
+        (S.d && S.d.isViewAll) ? null : h("button",{class:"btn sm primary",title:"直接進入編輯",onclick:e=>{ e.stopPropagation(); editActivity(a.id); }},"✏️ 編輯"))))));
 }
 
 function importActivities(){
