@@ -2325,14 +2325,14 @@ function openImport(){let ci=Math.max(0,D.tpl.findIndex(t=>t.cls===plan.cls)),ai
 function draftBanner(){const dr=getDraft();if(!dr||!dr.plan||plan.name||(plan.areas||[]).length)return "";return `<div class="pu-card" style="background:#fff3cd"><b>發現上次沒有存到資料庫的草稿</b>（${esc((dr.at||"").slice(0,16).replace("T"," "))}，計畫「${esc(dr.plan.name||"未命名")}」）<div class="pu-row"><button id="drr" class="pu-p">還原草稿</button><button id="drd">捨棄草稿</button></div></div>`}
 function rPlan(){const tp=D.tpl.find(t=>t.cls===plan.cls);const mm=String(plan.sem||"").match(/(\d{3})學年度(上|下)學期/),py=mm?mm[1]:"115",pt=mm?mm[2]+"學期":"下學期",yrs=[...new Set(["115","116","117",py])].sort();
   body(`${draftBanner()}<div class="pu-card"><div class="pu-sec s1"><span class="pu-st">① 選擇計畫</span><div class="pu-row"><select id="ps" style="min-width:260px;max-width:100%">${selOpts()}</select>${admin()||allT()||myAges().length*openSems().length>plans.filter(canPlan).length?'<button id="nw">＋新增計畫</button>':""}${admin()?'<button id="sa">另存為新計畫</button>':""}${admin()?'<button id="dp" style="color:#c0392b;border-color:#c0392b">刪除此計畫</button>':""}</div></div><div class="pu-sec s2"><span class="pu-st">② 計畫資料</span><div class="pu-row"><b>學年度</b><select id="py">${yrs.map(y=>`<option value="${y}" ${y===py?"selected":""}>${y} 學年度</option>`).join("")}</select><b>學期</b><select id="pt">${["上學期","下學期"].map(t=>`<option ${t===pt?"selected":""}>${t}</option>`).join("")}</select><b>年齡層</b><select id="pc">${CLS.filter(c=>canCls(c)||c===plan.cls||(allT()&&plan.sem===ALL_SEM)).map(c=>`<option value="${esc(c)}" ${c===plan.cls?"selected":""}>${ageLabel(c)}</option>`).join("")}</select><span class="pu-fix" title="這個欄位固定，不能修改">🔒 📋 課程規劃表（固定）</span></div><div class="pu-nm" id="pnm">計畫名稱：${esc(plan.name)}</div></div>
-  <div class="pu-sec s3"><span class="pu-st">③ 學習區與儲存</span><div class="pu-row"><select id="ar">${AREAS.map(a=>`<option>${a}</option>`).join("")}</select><button id="add" class="pu-bo">＋新增學習區</button><button id="imp" class="pu-bo">從範本匯入學習區</button><button class="pu-p" id="sv">儲存</button><span class="pu-m" id="lvst" title="編輯後約 2 秒會自動存進資料庫">${esc(liveSt||"即時儲存已開啟")}</span>${canPrint(plan)?'<button id="ex" class="pu-bb">匯出列印版（A4橫式）</button><button id="exd" class="pu-bb">☁️ 上傳 PDF 到雲端硬碟</button>':'<span class="pu-m">（列印／匯出 PDF 請洽管理員）</span>'}<button id="oa">全部展開</button><button id="ca">全部收合</button></div></div>
+  <div class="pu-sec s3"><span class="pu-st">③ 學習區與儲存</span><div class="pu-row"><select id="ar">${AREAS.map(a=>`<option>${a}</option>`).join("")}</select><button id="add" class="pu-bo">＋新增學習區</button><button id="imp" class="pu-bo">從範本匯入學習區</button><button class="pu-p" id="sv">儲存</button><span class="pu-m" id="lvst" title="編輯後約 2 秒會自動存進資料庫">${esc(liveSt||"即時儲存已開啟")}</span>${canPrint(plan)?'<button id="ex" class="pu-bb">匯出列印版（A4橫式）</button><button id="exd" class="pu-bb">☁️ 上傳 PDF 到雲端硬碟</button><button id="exs" class="pu-bb">📤 分享 PDF</button>':'<span class="pu-m">（列印／匯出 PDF 請洽管理員）</span>'}<button id="oa">全部展開</button><button id="ca">全部收合</button></div></div>
   <p class="pu-m">教具來自借還系統即時資料：◎＝系統有（顯示剩餘）、△＝自製／新購。每個期別（期初／期中／期末）的教具、參考連結與照片連結分開記錄。範本教具若在多個期別都出現，表示全學期使用，請老師依實際調整。</p></div><details class="pu-card" id="introDet" ${introOpen?"open":""}><summary><b>📘 通用設計融入課程規劃</b>　<span class="pu-m">（點此展開／收合，預設收合）</span></summary>${introHtml("edit",plan.intro)}</details><div class="pu-row" id="af"></div><div id="as"></div>`);
   const pfx=()=>{plan.cls=$("#pc").value;plan.sem=$("#py").value+"學年度"+$("#pt").value;plan.name=planName(plan.sem,plan.cls);{const dup=plans.find(x=>x.id!==plan.id&&String(x.name||"").trim()===plan.name);if(dup){if(!saved()&&!(plan.areas||[]).length){loadPlan(normPlan(JSON.parse(JSON.stringify(dup))));rPlan();d.showToast&&d.showToast("已經有「"+dup.name+"」，已為您開啟原本那份",5000);return}d.showToast&&d.showToast("⚠️ 已經有「"+plan.name+"」，同一個計畫只能有一份，這份不會被儲存。請改學年度／學期／年齡層，或開啟原本那份。",8000)}}const pn=$("#pnm");if(pn)pn.textContent="計畫名稱："+plan.name;const pse=$("#ps");if(pse)pse.innerHTML=selOpts()};$("#py").onchange=$("#pt").onchange=$("#pc").onchange=pfx;
   introWire();
   $("#introDet").addEventListener("toggle",()=>{introOpen=$("#introDet").open});
   $("#add").onclick=()=>{const nm=$("#ar").value;plan.areas.push({name:nm,tiers:[],diff:[],rows:[]});openMap["a"+(plan.areas.length-1)]=true;if(areaSel)areaSel=nm;drawAreas()};
   $("#imp").onclick=openImport;
-  $("#sv").onclick=()=>save();if($("#dp"))$("#dp").onclick=deletePlan;if($("#drr")){$("#drr").onclick=()=>{const dr=getDraft();if(dr&&dr.plan){loadPlan(normPlan(dr.plan));snap="";rPlan()}};$("#drd").onclick=()=>{try{localStorage.removeItem(draftKey())}catch(e){}rPlan()}};if($("#ex"))$("#ex").onclick=async()=>{await ppAll(plan);exportDoc()};if($("#exd"))$("#exd").onclick=uploadPlanPdf;if($("#nw"))$("#nw").onclick=()=>{if(dirty()&&!confirm("目前計畫有未儲存的修改，確定要離開？"))return;loadPlan(newPlan());rPlan()};
+  $("#sv").onclick=()=>save();if($("#dp"))$("#dp").onclick=deletePlan;if($("#drr")){$("#drr").onclick=()=>{const dr=getDraft();if(dr&&dr.plan){loadPlan(normPlan(dr.plan));snap="";rPlan()}};$("#drd").onclick=()=>{try{localStorage.removeItem(draftKey())}catch(e){}rPlan()}};if($("#ex"))$("#ex").onclick=async()=>{await ppAll(plan);exportDoc()};if($("#exd"))$("#exd").onclick=uploadPlanPdf;if($("#exs"))$("#exs").onclick=sharePlanPdf;if($("#nw"))$("#nw").onclick=()=>{if(dirty()&&!confirm("目前計畫有未儲存的修改，確定要離開？"))return;loadPlan(newPlan());rPlan()};
   if($("#sa"))$("#sa").onclick=()=>{const p=normPlan(JSON.parse(JSON.stringify(plan)));p.id="p"+Date.now();p.name=(p.name||"")+"（副本）";delete p.by;delete p.at;loadPlan(p);snap="";rPlan()};
   $("#ps").onchange=e=>{const v=e.target.value;if(v==="__new"||v===plan.id)return;if(dirty()&&!confirm("目前計畫有未儲存的修改，確定要切換？")){rPlan();return}const f=plans.find(x=>x.id===v);if(f){loadPlan(normPlan(JSON.parse(JSON.stringify(f))));rPlan()}};
   $("#oa").onclick=()=>{plan.areas.forEach((a,i)=>openMap["a"+i]=true);drawAreas()};$("#ca").onclick=()=>{Object.keys(openMap).forEach(k=>openMap[k]=false);drawAreas()};drawAreas();}
@@ -2574,6 +2574,13 @@ async function uploadPlanPdf(){if(!canPrint(plan))return;
   const r=await PdfUtil.upload(blob,{filename:nm,subfolder:"",folderId:fid});
   if(confirm("已上傳到雲端硬碟 ✅"+(po.missing?"\n\n⚠️ 有 "+po.missing+" 張照片無法放進 PDF（PDF 中會顯示紅色提示文字）。\n請到雲端硬碟把這些照片的共用設定改成「知道連結的任何人」，再重新上傳一次。":"")+"\n要現在開啟檔案嗎？")&&r.url)window.open(r.url,"_blank")}
  catch(e){alert("上傳失敗："+(e.message||e))}finally{btn.disabled=false;btn.textContent=old}}
+/* 分享 PDF 給系統以外的人（公開連結／傳送檔案／下載），版面與「上傳 PDF 到雲端硬碟」相同 */
+async function sharePlanPdf(){if(!canPrint(plan))return;
+ if(!window.PdfUtil||!window.SharePdf){alert("PDF 工具載入失敗，請重新整理頁面");return}
+ const title=(plan.name||plan.cls+"課程規劃")+"_"+(plan.sem||"");
+ SharePdf.open({title,kind:"plan",make:async()=>{await ppAll(plan);const html=exportDoc(true);if(!html)throw new Error("沒有可分享的內容");
+  const po={landscape:true,margin:8,units:".intro,.area",keepRows:true};const blob=await PdfUtil.htmlToPdf(html,po);
+  return{blob,warn:po.missing?"有 "+po.missing+" 張照片無法放進 PDF（會顯示紅色提示文字）。請到雲端硬碟把照片的共用設定改成「知道連結的任何人」後再分享一次。":""}}})}
 function exportDoc(pdf){if(!ed()||!canPrint(plan))return;
   const tl=(a,pics)=>a.map(t=>{const x=findInv(t);const u=x?x[5]:((pics||[]).find(p=>p.n===t)||{}).u;const src=u?(x?u:photoSrc(u,"w800")):"";return `<div class="tool">${src?`<img src="${esc(src)}" referrerpolicy="no-referrer" alt="">`:""}<span>${x?"◎":"△"}${esc(x?x[1]:t.replace(/^(自製|新購|待購)[：:]/,"自製："))}</span></div>`}).join("");
   const ph=(r,i)=>`${rtView(r.p[i])}${r.tools[i].length?`<div class="lb">教具</div>${tl(r.tools[i],r.tpics)}`:""}${r.links[i].length?`<div class="lb">參考教學連結</div>${r.links[i].map(l=>`<div class="lk">${esc(l.t||"連結")}：${esc(l.u)}</div>`).join("")}`:""}${r.photos[i].length?`<div class="lb">照片</div><div class="ph">${r.photos[i].map(l=>{const src=photoSrc(l.u,"w1600");return src?`<figure><img${ppA(l.u)} src="${esc(src)}" referrerpolicy="no-referrer" alt=""><figcaption>${esc(l.t||"")}</figcaption></figure>`:`<div class="lk">🖼 ${esc(l.t||"照片")}：${esc(l.u)}</div>`}).join("")}</div>`:""}`;
@@ -2848,6 +2855,71 @@ async function upload(blob,o){
  if(!j.ok)throw new Error(j.error||"上傳失敗");return j}
 function folderId(u){const m=String(u||"").match(/folders\/([\w-]+)/)||String(u||"").match(/[?&]id=([\w-]+)/);return m?m[1]:""}
 return{htmlToPdf:htmlToPdf,upload:upload,folderId:folderId}})();
+</script>
+<script>
+/* 分享 PDF 給系統以外的人（行事曆、課程規劃）：產生 PDF → 建立公開連結（/s/<代碼>，到期自動失效，可隨時停止分享）、用手機分享檔案或下載。
+   伺服器端在 _worker.js 的 /api/share-pdf。 */
+window.SharePdf=(function(){
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KIND={cal:"行事曆",plan:"課程規劃"};
+const CSS=`.spd-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10050;display:flex;align-items:center;justify-content:center;padding:12px}
+.spd{background:#fffdf7;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px 18px 14px;font:15px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#333;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.spd h3{margin:0 0 6px;font-size:18px}.spd .m{color:#777;font-size:13px}.spd .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.spd button{font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid #c9bfa6;background:#fff;cursor:pointer}.spd button.p{background:#3d7a5a;border-color:#3d7a5a;color:#fff}.spd button.d{color:#b03a2e;border-color:#e3b3ab}.spd button:disabled{opacity:.55;cursor:default}
+.spd select{font:inherit;font-size:14px;padding:5px 6px;border-radius:8px;border:1px solid #c9bfa6}.spd input{flex:1;min-width:0;font-size:13px;padding:7px 8px;border:1px solid #c9bfa6;border-radius:8px;background:#fff}
+.spd .box{border:1px solid #e4dccb;border-radius:10px;padding:10px 12px;margin:10px 0;background:#fff}.spd .err{color:#b03a2e}.spd .warn{color:#8a5a00;background:#fff4cc;border-radius:8px;padding:6px 10px;font-size:13px}
+.spd ul{list-style:none;margin:6px 0 0;padding:0}.spd li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #e4dccb}.spd li .t{flex:1;min-width:0;font-size:13px;line-height:1.4}.spd li button{padding:4px 9px;font-size:13px}`;
+let css=false;
+async function api(action,qs,body){
+ const u=window.firebase&&firebase.auth().currentUser;if(!u)throw new Error("請先登入");
+ const r=await fetch("/api/share-pdf?action="+action+(qs?"&"+qs:""),{method:"POST",headers:{Authorization:"Bearer "+(await u.getIdToken()),...(body?{"Content-Type":"application/pdf"}:{})},body:body||undefined});
+ const t=await r.text();let j;try{j=JSON.parse(t)}catch(_){throw new Error(r.status===404?"這個網址的網站不支援分享連結，請改用 Cloudflare 的系統網址開啟":r.status===413?"PDF 太大，請減少照片後再試":"伺服器回應異常（"+r.status+"）")}
+ if(!r.ok||j.ok===false)throw new Error(j.error||("伺服器錯誤（"+r.status+"）"));return j}
+const day=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()};
+const mb=n=>(n/1048576).toFixed(n<1048576?2:1)+" MB";
+function copy(txt,inp){(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>note("已複製連結"),()=>{if(inp){inp.focus();inp.select()}note("請按 Ctrl+C（手機長按）複製")})}
+let noteEl=null;function note(t){if(noteEl){noteEl.textContent=t;clearTimeout(noteEl._t);noteEl._t=setTimeout(()=>{if(noteEl)noteEl.textContent=""},3000)}}
+/* o = { title, kind:"cal"|"plan", make: async () => Blob 或 { blob, warn } } */
+async function open(o){
+ if(!css){const s=document.createElement("style");s.textContent=CSS;document.head.appendChild(s);css=true}
+ const bg=document.createElement("div");bg.className="spd-bg";bg.innerHTML=`<div class="spd" role="dialog" aria-modal="true"><h3>📤 分享 PDF 給系統以外的人</h3><div class="m">${esc(o.title)}</div><div class="main box">正在產生 PDF…（照片多時要等一下）</div><div class="lst"></div><div class="row" style="justify-content:space-between;margin-bottom:0"><span class="m nt"></span><button class="x">關閉</button></div></div>`;
+ document.body.appendChild(bg);const $=q=>bg.querySelector(q),main=$(".main");noteEl=$(".nt");
+ const close=()=>{bg.remove();noteEl=null};$(".x").onclick=close;bg.addEventListener("click",e=>{if(e.target===bg)close()});
+ const drawList=async()=>{const L=$(".lst");try{const j=await api("list");const it=j.items.filter(x=>x.kind===o.kind);
+   if(!it.length){L.innerHTML="";return}
+   L.innerHTML=`<div class="box"><b style="font-size:14px">目前分享中的${esc(KIND[o.kind]||"")}連結</b><div class="m">按「停止分享」後，拿到連結的人就打不開了。</div><ul>${it.map(x=>`<li><span class="t">${esc(x.title)}<br><span class="m">${day(x.at)} 由 ${esc(x.by||"")} 分享・${day(x.expires)} 到期・${mb(x.size||0)}</span></span><button data-c="${esc(x.path)}">複製</button><button class="d" data-r="${esc(x.id)}">停止分享</button></li>`).join("")}</ul></div>`;
+   L.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(location.origin+b.dataset.c));
+   L.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(!confirm("停止分享後，這個連結就打不開了。確定嗎？"))return;b.disabled=true;try{await api("revoke","id="+encodeURIComponent(b.dataset.r));note("已停止分享");drawList()}catch(e){alert("停止分享失敗："+e.message);b.disabled=false}});
+  }catch(e){L.innerHTML=""}};
+ drawList();
+ let blob,warn="";
+ try{const r=await o.make();if(r instanceof Blob)blob=r;else{blob=r.blob;warn=r.warn||""}}
+ catch(e){main.innerHTML=`<div class="err">產生 PDF 失敗：${esc(e.message||e)}</div>`;return}
+ if(!bg.isConnected)return;
+ const fn=String(o.title||"分享檔案").replace(/[\\/:*?"<>|]/g,"_")+".pdf",file=new File([blob],fn,{type:"application/pdf"});
+ const canFile=!!(navigator.canShare&&navigator.share&&(()=>{try{return navigator.canShare({files:[file]})}catch(_){return false}})());
+ main.innerHTML=`${warn?`<div class="warn">${esc(warn)}</div>`:""}<div class="m">PDF 已產生（${mb(blob.size)}）。選一種方式分享：</div>
+<div class="row"><b style="font-size:14px">🔗 分享連結</b><span class="m">有效期</span><select class="dy"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option><option value="180">180 天</option></select><button class="p mk">建立連結</button></div>
+<div class="lk"></div>
+<div class="row">${canFile?'<button class="sf">📤 用手機傳送檔案（LINE、Email…）</button>':""}<button class="dl">⬇️ 下載 PDF</button></div>
+<div class="m">拿到連結的人不用登入系統就能開啟這份 PDF。連結到期會自動失效，也可以在下面「停止分享」。內容有修改時，請重新建立連結。</div>`;
+ const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
+ main.querySelector(".dl").onclick=dl;
+ if(canFile)main.querySelector(".sf").onclick=()=>navigator.share({files:[file],title:fn}).catch(e=>{if(e&&e.name!=="AbortError")alert("無法傳送檔案："+(e.message||e)+"\n請改用「下載 PDF」或「建立連結」。")});
+ const mk=main.querySelector(".mk");
+ mk.onclick=async()=>{mk.disabled=true;const old=mk.textContent;mk.textContent="上傳中…";
+  try{const u=firebase.auth().currentUser||{};const j=await api("create","kind="+encodeURIComponent(o.kind)+"&days="+main.querySelector(".dy").value+"&title="+encodeURIComponent(o.title||"")+"&by="+encodeURIComponent(u.displayName||u.email||""),blob);
+   const url=location.origin+j.path,box=main.querySelector(".lk");
+   box.innerHTML=`<div class="box"><div class="row" style="margin:0 0 6px"><input readonly value="${esc(url)}"><button class="p cp">📋 複製</button></div><div class="row" style="margin:0"><button class="ln">用 LINE 傳送連結</button><button class="op">開啟看看</button><span class="m">${day(j.expires)} 到期</span></div></div>`;
+   const inp=box.querySelector("input");inp.onfocus=()=>inp.select();
+   box.querySelector(".cp").onclick=()=>copy(url,inp);
+   box.querySelector(".ln").onclick=()=>window.open("https://line.me/R/share?text="+encodeURIComponent((o.title||"")+"\n"+url),"_blank");
+   box.querySelector(".op").onclick=()=>window.open(url,"_blank");
+   copy(url,inp);mk.textContent="再建立一個";drawList()}
+  catch(e){alert("建立連結失敗："+(e.message||e));mk.textContent=old}
+  finally{mk.disabled=false}};
+}
+return{open:open}})();
 </script>
 <script>
 window.WeeklyUI=(function(){
@@ -8496,6 +8568,7 @@ function renderCalendar(app){
       h("button",{class:"kchip","aria-pressed":String(str(m.month)===nowM), onclick:()=>{ const t=document.getElementById("kb-m"+i); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); }}, str(m.month)+(str(m.month)===nowM?"（本月）":"")+(calIsNew(m.upd)?" 🆕":"")))) : null,
     h("div",{class:"abs",style:"display:flex;gap:8px"},
       h("button",{class:"btn",onclick:()=>printCalendar(cur)},"🖨 列印"),
+      h("button",{class:"btn",title:"產生 PDF，給系統以外的人（家長、來賓）看",onclick:()=>shareCalendar(cur)},"📤 分享 PDF"),
       uploadBtn(cur._col, cur),
       S.isAdmin ? h("button",{class:"btn",onclick:()=>editCalendar(cur.id)},"編輯標題") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calDupReport(cur)},"🔍 檢查重複") : null,
@@ -9295,6 +9368,12 @@ ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成
 ${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script>'}</body></html>`;
 }
 function printCalendar(cur){ openPrint(calendarHtml(cur, false)); }
+/* 分享 PDF 給系統以外的人：版面與「上傳雲端」的 PDF 相同 */
+function shareCalendar(cur){
+  if (!window.PdfUtil || !window.SharePdf){ alert("PDF 工具載入失敗，請重新整理頁面"); return; }
+  SharePdf.open({ title: str(cur.title) || "行事曆", kind: "cal",
+    make: () => PdfUtil.htmlToPdf(calendarHtml(cur, true), { landscape:true, margin:10, units:".wrap", keepRows:true }) });
+}
 
 /* 上傳雲端硬碟（沿用系統的 PdfUtil 與管理者後台設定的上傳網址） */
 const BOARD_FOLDERS = {

@@ -6,6 +6,7 @@
 // 老師綁定 LINE 另需要 KV 儲存空間，綁定名稱：LINE_KV（沒有設定時，只有「老師綁定」不能用，管理員通知不受影響）
 // 會議紀錄「上傳錄音產生草稿」需要 Workers AI，綁定名稱：AI（已寫在 wrangler.jsonc，部署時會自動加上）
 // 行事曆訂閱連結（/cal/<密碼>.ics）也用 LINE_KV 儲存，不需要另外設定
+// 分享 PDF 給系統以外的人（/s/<代碼>）也用 LINE_KV 儲存，不需要另外設定
 
 const DEFAULT_API_KEY = 'AIzaSyC9xKAQYcfyUyA815fUD3I-T3fVIikW0jU';
 const DEFAULT_PROJECT = 'rd320-3681667';
@@ -455,16 +456,101 @@ async function calFeed(token, env) {
   return new Response(ics, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=300' } });
 }
 
+// ───────── 分享 PDF 給系統以外的人（行事曆、課程規劃）─────────
+//   網頁產生 PDF 後送到 POST /api/share-pdf?action=create（要登入），存在 LINE_KV，回傳 /s/<代碼> 公開連結。
+//   拿到連結的人不用登入就能開啟 PDF；到期（預設 30 天）自動失效，也可以隨時「停止分享」（本人或管理員）。
+//   KV 單筆上限 25 MB，所以 PDF 切成每塊 20 MB 存。
+const SP_PART = 20 * 1024 * 1024, SP_MAX = 95 * 1024 * 1024;
+const SP_KINDS = { cal: '行事曆', plan: '課程規劃' };
+const spDays = v => { const n = Math.round(+v || 30); return Math.min(365, Math.max(1, n)); };
+
+async function sharePdf(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'Method Not Allowed' });
+  const me = await whoami(request, env);
+  if (!me) return json(401, { ok: false, error: '請先登入' });
+  const store = kv(env);
+  const q = new URL(request.url).searchParams, action = q.get('action') || '';
+
+  if (action === 'create') {
+    const buf = await request.arrayBuffer();
+    if (!buf.byteLength) return json(400, { ok: false, error: '沒有收到 PDF 檔案' });
+    if (buf.byteLength > SP_MAX) return json(413, { ok: false, error: 'PDF 太大（超過 95 MB），請減少照片後再試' });
+    const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(5, buf.byteLength)));
+    if (head !== '%PDF-') return json(400, { ok: false, error: '收到的不是 PDF 檔案' });
+    const kind = SP_KINDS[q.get('kind')] ? q.get('kind') : 'cal';
+    const title = String(q.get('title') || SP_KINDS[kind]).replace(/[\r\n]+/g, ' ').trim().slice(0, 60) || SP_KINDS[kind];
+    const days = spDays(q.get('days')), ttl = days * 86400, exp = Date.now() + ttl * 1000;
+    const id = randToken().slice(0, 16), n = Math.ceil(buf.byteLength / SP_PART);
+    for (let i = 0; i < n; i++) await store.put('sp:d:' + id + ':' + i, buf.slice(i * SP_PART, (i + 1) * SP_PART), { expirationTtl: ttl });
+    const meta = { t: title, k: kind, u: me.uid, b: String(q.get('by') || me.email).slice(0, 30), a: Date.now(), e: exp, s: buf.byteLength, n };
+    await store.put('sp:m:' + id, '', { expirationTtl: ttl, metadata: meta });
+    return json(200, { ok: true, id, path: '/s/' + id, expires: exp });
+  }
+
+  if (action === 'list') {
+    const admin = await isAdmin(me, env).catch(() => false), out = [];
+    let cursor;
+    for (let i = 0; i < 10; i++) {
+      const r = await store.list({ prefix: 'sp:m:', cursor });
+      r.keys.forEach(k => { const m = k.metadata || {}; if (m.e > Date.now() && (admin || m.u === me.uid)) out.push({ id: k.name.slice(5), title: m.t, kind: m.k, by: m.b, at: m.a, expires: m.e, size: m.s, mine: m.u === me.uid, path: '/s/' + k.name.slice(5) }); });
+      if (r.list_complete) break;
+      cursor = r.cursor;
+    }
+    out.sort((a, b) => b.at - a.at);
+    return json(200, { ok: true, admin, items: out });
+  }
+
+  if (action === 'revoke') {
+    const id = String(q.get('id') || '');
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return json(400, { ok: false, error: '連結代碼不正確' });
+    const r = await store.getWithMetadata('sp:m:' + id);
+    if (r.value === null) return json(200, { ok: true, gone: true });
+    const m = r.metadata || {};
+    if (m.u !== me.uid && !(await isAdmin(me, env))) return json(403, { ok: false, error: '只有分享的人或管理員可以停止分享' });
+    await store.delete('sp:m:' + id);
+    for (let i = 0; i < (m.n || 1); i++) await store.delete('sp:d:' + id + ':' + i);
+    return json(200, { ok: true });
+  }
+  return json(400, { ok: false, error: 'unknown action' });
+}
+
+// GET /s/<代碼>：公開的 PDF（不用登入）。停止分享或過期就顯示說明頁。
+async function sharedPdf(id, env) {
+  const store = env.LINE_KV;
+  const r = store ? await store.getWithMetadata('sp:m:' + id) : { value: null };
+  const m = r.metadata || {};
+  if (r.value === null || !(m.e > Date.now())) {
+    return new Response('<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連結已失效</title></head><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#444"><h2>這個分享連結已經失效</h2><p>可能已經過期，或分享的人已停止分享。<br>請向仁德非營利幼兒園索取新的連結。</p></body></html>',
+      { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  }
+  const parts = [];
+  for (let i = 0; i < (m.n || 1); i++) {
+    const p = await store.get('sp:d:' + id + ':' + i, 'arrayBuffer');
+    if (!p) return new Response('檔案讀取失敗，請稍後再試', { status: 500 });
+    parts.push(new Uint8Array(p));
+  }
+  const body = parts.length === 1 ? parts[0] : new Blob(parts);
+  const fn = (String(m.t || '分享檔案').replace(/[\\/:*?"<>|]/g, '_')) + '.pdf';
+  return new Response(body, { headers: {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': "inline; filename=\"share.pdf\"; filename*=UTF-8''" + encodeURIComponent(fn),
+    'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer',
+  } });
+}
+
 // ───────── 路由 ─────────
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
-    const m = path.match(/^(?:\/\.netlify\/functions|\/api)?\/(line-notify|line-bind|line-webhook|meeting-ai|cal-ics)$/);
+    const m = path.match(/^(?:\/\.netlify\/functions|\/api)?\/(line-notify|line-bind|line-webhook|meeting-ai|cal-ics|share-pdf)$/);
+    const shared = path.match(/^\/s\/([A-Za-z0-9_-]{8,40})(?:\.pdf)?$/);
     const feed = path.match(/^\/cal\/([A-Za-z0-9_-]{16,64})\.ics$/);
     try {
       if (feed) return await calFeed(feed[1], env);
+      if (shared && request.method === 'GET') return await sharedPdf(shared[1], env);
       if (m) {
         if (m[1] === 'cal-ics') return await calIcs(request, env);
+        if (m[1] === 'share-pdf') return await sharePdf(request, env);
         if (m[1] === 'meeting-ai') return await meetingAi(request, env);
         if (m[1] === 'line-notify') return await notify(request, env);
         if (m[1] === 'line-bind') return await bind(request, env);
