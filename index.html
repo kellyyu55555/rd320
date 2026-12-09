@@ -8178,7 +8178,7 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px so
 .flow th{text-align:center;font-weight:normal}.flow td.n{text-align:center}
 .p2,.p3{break-before:page;page-break-before:always}.p3{padding-top:10mm}.p3 .st{margin-bottom:8px}.st{font-weight:bold;margin:0 0 6px}
 .flowin{margin:6px 0 4px}.flowin .st{margin:4px 0}.flow tr{break-inside:avoid}.fimg{text-align:center;margin-top:8px}.fimg img{max-width:100%;max-height:240mm}
-.ph td{text-align:center;vertical-align:middle;padding:3px;height:70mm;border:0}.ph img{max-width:100%;max-height:66mm;display:block;margin:0 auto}.ph tr{break-inside:avoid}`;
+.ph td{text-align:center;vertical-align:middle;padding:3mm;height:72mm;border:1px solid #000}.ph img{max-width:100%;max-height:65mm;display:block;margin:0 auto}.ph tr{break-inside:avoid}`;
   const photoRows = [];
   for (let i=0;i<photos.length;i+=2) photoRows.push(`<tr>${[0,1].map(k=>`<td>${photos[i+k]?`<img src="${pics[photos[i+k]]}" alt="">`:""}</td>`).join("")}</tr>`);
   const photoPages = []; for (let i=0;i<photoRows.length;i+=3) photoPages.push(photoRows.slice(i,i+3).join(""));
