@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L172</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L173</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L172</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L173</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6973,6 +6973,10 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .af-n{flex:1;min-width:200px;font-weight:600;word-break:break-all}#kb .af-n small{color:var(--muted);font-weight:400}
 #kb .af-b{display:flex;gap:6px;flex-wrap:wrap}
 #kb .act-attwrap{margin-top:14px}
+#kb .act-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#kb .act-cmpcol{min-width:0}#kb .act-cmp .act-viewwrap{margin-top:8px}
+#kb .act-cmphd{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;position:sticky;top:0;z-index:2}#kb .act-cmpsel{width:100%;font-weight:700}#kb .act-cmpbtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}#kb .act-cmpbtns .sp{flex:1}
+#kb .act-cmptb .btn{white-space:nowrap}
+@media (max-width:900px){#kb .act-cmp{grid-template-columns:1fr}#kb .act-cmphd{position:static}#kb .act-cmptb .hint{display:none}}
 #kb .af-prev{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f3f1ec}
 #kb .af-ph{padding:6px 10px;font-weight:700;background:#efe9db}
 #kb iframe.af-frame{display:block;width:100%;height:85vh;border:0;background:#fff}
@@ -7685,6 +7689,7 @@ function showActivity(id){
         if (S.assets) for (const x of ids){ try{ await photoStore.delete(x); }catch(_){} } })},"刪除"),
       h("span",{class:"sp"}),
       h("button",{class:"btn",onclick:()=>viewActivity(a.id)},"👁 檢視"),
+      h("button",{class:"btn",title:"再選一份活動計畫，左右並排對照",onclick:()=>pickCompare(a.id)},"⇆ 對照"),
       h("button",{class:"btn",onclick:()=>printAct(a.id)},"🖨 列印"),
       (()=>{ const st=h("span",{class:"err",style:"align-self:center"}); const b=h("button",{class:"btn",onclick:()=>uploadAct(a.id,b,st)},"☁️ 上傳雲端硬碟"); return [st,b]; })(),
       h("button",{class:"btn",onclick:()=>editActivity(a.id,true)},"複製成新計畫"),
@@ -8049,10 +8054,12 @@ async function uploadAct(id, btn, status){
 
 
 /* 活動計畫：整頁檢視（版面同列印） */
-function viewActivity(id){ S.viewAct = id; if ($("#kb-layer").firstChild) closeModal(); render(); window.scrollTo(0,0); }
+function viewActivity(id){ S.viewAct = id; S.cmpAct = null; if ($("#kb-layer").firstChild) closeModal(); render(); window.scrollTo(0,0); }
 function renderActView(app){
-  const a = S.activities.find(x=>x.id===S.viewAct); if (!a){ S.viewAct = null; return renderActivities(app); }
-  const back = () => { S.viewAct = null; render(); };
+  const a = S.activities.find(x=>x.id===S.viewAct); if (!a){ S.viewAct = null; S.cmpAct = null; return renderActivities(app); }
+  const b = S.cmpAct && S.cmpAct!==a.id ? S.activities.find(x=>x.id===S.cmpAct) : null; if (!b) S.cmpAct = null;
+  const back = () => { S.viewAct = null; S.cmpAct = null; render(); };
+  if (b) return renderActCompare(app, a, b, back);
   const list = S.activities.filter(x=>typeOf(x)===typeOf(a)).sort((x,y)=>str(x.date).localeCompare(str(y.date)));
   const i = list.findIndex(x=>x.id===a.id), prev = list[i-1], next = list[i+1];
   app.append(h("div",{class:"toolbar"},
@@ -8060,21 +8067,64 @@ function renderActView(app){
     prev ? h("button",{class:"btn",title:str(prev.name),onclick:()=>viewActivity(prev.id)},"‹ 上一份") : null,
     next ? h("button",{class:"btn",title:str(next.name),onclick:()=>viewActivity(next.id)},"下一份 ›") : null,
     h("span",{class:"sp"}),
+    h("button",{class:"btn",title:"再選一份活動計畫，左右並排對照",onclick:()=>pickCompare(a.id)},"⇆ 對照"),
     h("button",{class:"btn",onclick:()=>showActivity(a.id)},"照片／流程表"),
     h("button",{class:"btn",onclick:()=>editActivity(a.id)},"編輯"),
     h("button",{class:"btn primary",onclick:()=>printAct(a.id)},"🖨 列印")));
+  app.append(actFrame(a, ()=>S.viewAct===a.id && !S.cmpAct));
+  { const sec = typeof afSection==="function" ? afSection(a, true) : null; if (sec) app.append(h("div",{class:"act-attwrap"}, sec)); }
+}
+/* 活動計畫整頁版面（同列印），放在 iframe 裡；still() 回傳 false 表示畫面已換掉，不用再填 */
+function actFrame(a, still){
   const fr = h("iframe",{class:"act-view",title:str(a.name)});
   const wrap = h("div",{class:"act-viewwrap"}, h("div",{class:"hint",style:"padding:20px"},"載入中…"));
-  app.append(wrap);
-  { const sec = typeof afSection==="function" ? afSection(a, true) : null; if (sec) app.append(h("div",{class:"act-attwrap"}, sec)); }
-  const myId = a.id;
   photosOf(idsOf(a.photos).concat(idsOf(a.flowImages))).catch(()=>({})).then(pics=>{
-    if (S.viewAct!==myId || !wrap.isConnected) return;
+    if (!still() || !wrap.isConnected) return;
     wrap.replaceChildren(fr);
-    fr.onload = () => { try{ const d = fr.contentDocument; const st = d.createElement("style"); st.textContent = ".bar{display:none!important}body{margin:0;padding:18px 0;background:#fff}"; d.head.appendChild(st);
+    fr.onload = () => { try{ const d = fr.contentDocument; const st = d.createElement("style"); st.textContent = ".bar{display:none!important}body{margin:0;padding:18px 0;background:#fff}.wrap{padding-left:12px!important;padding-right:12px!important}"; d.head.appendChild(st);
       const fit = () => { fr.style.height = (d.documentElement.scrollHeight+20)+"px"; }; fit(); setTimeout(fit,300); setTimeout(fit,1200); d.querySelectorAll("img").forEach(im=>im.addEventListener("load",fit)); }catch(_){} };
     fr.srcdoc = actPrintHtml(a, pics||{}, false).replace(/<script[\s\S]*?<\/script>/gi,"");
   });
+  return wrap;
+}
+/* 對照：下拉選單列出所有活動計畫（依分類分組，日期新→舊） */
+function actSelect(cur, exclude, onpick){
+  return h("select",{class:"in act-cmpsel",onchange:e=>onpick(e.target.value)},
+    exclude==null ? h("option",{value:"",selected:!cur},"— 請選擇要對照的活動計畫 —") : null,
+    ACT_TYPES.map(t=>{ const l = S.activities.filter(x=>typeOf(x)===t && x.id!==exclude).sort((x,y)=>str(y.date).localeCompare(str(x.date)));
+      return l.length ? h("optgroup",{label:t}, l.map(x=>h("option",{value:x.id,selected:x.id===cur},[str(x.name)||"（未命名）",str(x.date)].filter(Boolean).join("｜")))) : null; }));
+}
+function pickCompare(id){
+  const a = S.activities.find(x=>x.id===id); if (!a) return;
+  let pick = "";
+  const go = h("button",{class:"btn primary",disabled:true,onclick:()=>{ if (!pick) return; S.viewAct = id; S.cmpAct = pick; closeModal(); render(); window.scrollTo(0,0); }},"⇆ 開始對照");
+  const sel = actSelect("", null, v=>{ pick = v; go.disabled = !v; });
+  sel.querySelectorAll("option").forEach(o=>{ if (o.value===id) o.remove(); });
+  openModal(h("div",null,
+    h("div",{class:"mh"},h("h2",null,"選一份活動計畫來對照")),
+    h("div",{class:"mb"},
+      h("p",{class:"note",style:"margin:0 0 8px"},"左邊：",h("b",null,str(a.name))),
+      h("label",{style:"display:block"},"右邊：",sel),
+      h("p",{class:"hint",style:"margin-top:8px"},"兩份會左右並排顯示（手機上會上下排列），對照時只能看，不會改到內容。")),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:()=>closeModal()},"取消"),go)), true);
+}
+function renderActCompare(app, a, b, back){
+  const key = a.id+"|"+b.id;
+  app.append(h("div",{class:"toolbar act-cmptb"},
+    h("button",{class:"btn",onclick:back},"← 返回清單"),
+    h("button",{class:"btn",onclick:()=>{ S.cmpAct = null; render(); }},"✕ 結束對照"),
+    h("button",{class:"btn",title:"左右交換",onclick:()=>{ S.viewAct = b.id; S.cmpAct = a.id; render(); }},"⇄ 左右交換"),
+    h("span",{class:"sp"}),
+    h("span",{class:"hint"},"對照模式：只能看，不會改到內容")));
+  const col = (x, other, side) => h("div",{class:"act-cmpcol"},
+    h("div",{class:"act-cmphd"},
+      actSelect(x.id, other.id, v=>{ if (!v) return; if (side==="L") S.viewAct = v; else S.cmpAct = v; render(); }),
+      h("div",{class:"act-cmpbtns"},
+        statusPill(x.status), h("span",{class:"money"},"支出 "+money(sumOf(x.expense))), h("span",{class:"sp"}),
+        h("button",{class:"btn sm",onclick:()=>showActivity(x.id)},"照片／流程表"),
+        h("button",{class:"btn sm",onclick:()=>printAct(x.id)},"🖨 列印"))),
+    actFrame(x, ()=>S.viewAct+"|"+S.cmpAct===key));
+  app.append(h("div",{class:"act-cmp"}, col(a,b,"L"), col(b,a,"R")));
 }
 
 /* 活動計畫：只開放編輯「經費支出」的帳號（不能看照片、附件，也不能改其他欄位） */
