@@ -2068,7 +2068,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L180</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L181</footer>
     </div>
   </template>
 
@@ -4988,7 +4988,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L180</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L181</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6763,6 +6763,7 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .fr .hd button{border:1px solid var(--line);background:#fff;border-radius:8px;color:var(--muted);padding:0 8px}
 #kb .fr textarea.in{min-height:60px}
 #kb .photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#kb .pcell{display:flex;flex-direction:column;gap:6px;min-width:0}#kb .pcell .pcap{font-size:14px;padding:6px 8px}#kb .pcapv{font-size:14px;color:var(--muted)}
 #kb .photos .photo[draggable=true]{cursor:grab}#kb .photos .photo.dragging{opacity:.4}#kb .photos .photo.over{outline:3px dashed var(--accent);outline-offset:-3px}
 #kb .photo .no{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;min-width:26px;height:26px;line-height:26px;text-align:center;font-size:13px;padding:0 6px;pointer-events:none}
 #kb .photo .mvbar{position:absolute;bottom:6px;right:6px;display:flex;gap:6px}
@@ -7780,9 +7781,20 @@ function photoGrid(a, imgs, status){
     if (busy || i===j || i<0 || j<0 || i>=order.length || j>=order.length) return;
     const prev = order.slice(); [order[i], order[j]] = [order[j], order[i]]; draw(); save(prev);
   };
-  const tiles = {};
+  const tiles = {}, cells = {}, caps = () => (a.photoCaps && typeof a.photoCaps==="object") ? a.photoCaps : {};
   imgs.forEach(id=>{
     const t = imgTile(a,"photos",id,false); tiles[id] = t;
+    let capEl;
+    if (can){
+      capEl = h("input",{class:"in pcap",placeholder:"照片說明（列印時印在照片下方）",value:str(caps()[id])});
+      let last = str(caps()[id]);
+      const saveCap = async () => { const v = capEl.value.trim(); if (v===last) return;
+        try{ await S.db.doc(ACT_COL+"/"+a.id).update({["photoCaps."+id]: v}); last = v; a.photoCaps = Object.assign({}, caps(), {[id]: v}); status.textContent = ""; toast("已儲存說明"); }
+        catch(e){ status.textContent = "說明儲存失敗：" + errText(e); } };
+      capEl.addEventListener("change", saveCap);
+      capEl.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); capEl.blur(); } });
+    } else capEl = str(caps()[id]) ? h("div",{class:"pcapv"},"說明："+str(caps()[id])) : null;
+    cells[id] = h("div",{class:"pcell"}, t, capEl);
     if (!can) return;
     const no = h("span",{class:"no"}), L = h("button",{class:"mv","aria-label":"往前移",title:"和前一張互換",onclick:e=>{e.stopPropagation(); swap(order.indexOf(id), order.indexOf(id)-1);}},"◀"),
           R = h("button",{class:"mv","aria-label":"往後移",title:"和後一張互換",onclick:e=>{e.stopPropagation(); swap(order.indexOf(id), order.indexOf(id)+1);}},"▶");
@@ -7797,7 +7809,7 @@ function photoGrid(a, imgs, status){
   const draw = () => {
     grid.replaceChildren(...order.map((id,i)=>{ const t = tiles[id];
       if (t._no){ t._no.textContent = String(i+1); t._L.disabled = i===0; t._R.disabled = i===order.length-1; }
-      return t; }));
+      return cells[id]; }));
   };
   draw();
   return grid;
@@ -7807,7 +7819,7 @@ function photoSection(a){
   const status = h("span",{class:"hint"});
   return h("div",{class:"sec"},h("h3",null,`活動照片（${imgs.length}）`),
     imgs.length ? photoGrid(a, imgs, status) : h("p",{class:"empty"},"還沒有照片。"),
-    imgs.length>1 && S.assets ? h("div",{class:"hint",style:"margin-top:6px"},"要換位置：用滑鼠把照片拖到另一張上面就會互換，手機可按照片右下角的 ◀ ▶。列印時每頁 2 欄 × 3 列（6 張）。") : null,
+    imgs.length>1 && S.assets ? h("div",{class:"hint",style:"margin-top:6px"},"要換位置：用滑鼠把照片拖到另一張上面就會互換，手機可按照片右下角的 ◀ ▶。照片下方可以打說明。列印時每頁 2 欄 × 3 列（6 張），有格線。") : null,
     S.assets ? h("div",{class:"uprow"},
       h("button",{class:"btn primary",onclick:()=>pickImages(true,fs=>uploadTo(a.id,"photos",fs,status))},"＋ 上傳照片"),
       h("span",{class:"hint"},"可一次選多張"), status)
@@ -8178,9 +8190,10 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px so
 .flow th{text-align:center;font-weight:normal}.flow td.n{text-align:center}
 .p2,.p3{break-before:page;page-break-before:always}.p3{padding-top:10mm}.p3 .st{margin-bottom:8px}.st{font-weight:bold;margin:0 0 6px}
 .flowin{margin:6px 0 4px}.flowin .st{margin:4px 0}.flow tr{break-inside:avoid}.fimg{text-align:center;margin-top:8px}.fimg img{max-width:100%;max-height:240mm}
-.ph td{text-align:center;vertical-align:middle;padding:3mm;height:72mm;border:1px solid #000}.ph img{max-width:100%;max-height:65mm;display:block;margin:0 auto}.ph tr{break-inside:avoid}`;
+.ph{border:1.5px solid #000}.ph td{border:1px solid #000;padding:2mm}.ph td.pi{text-align:center;vertical-align:middle;height:70mm}.ph td.pc{height:9mm;vertical-align:middle;font-size:11.5pt;line-height:1.3}.ph img{max-width:100%;max-height:65mm;display:block;margin:0 auto}.ph tbody{break-inside:avoid}.ph tr{break-inside:avoid}`;
   const photoRows = [];
-  for (let i=0;i<photos.length;i+=2) photoRows.push(`<tr>${[0,1].map(k=>`<td>${photos[i+k]?`<img src="${pics[photos[i+k]]}" alt="">`:""}</td>`).join("")}</tr>`);
+  const pcaps = (a.photoCaps && typeof a.photoCaps==="object") ? a.photoCaps : {};
+  for (let i=0;i<photos.length;i+=2) photoRows.push(`<tbody><tr>${[0,1].map(k=>`<td class="pi">${photos[i+k]?`<img src="${pics[photos[i+k]]}" alt="">`:""}</td>`).join("")}</tr><tr>${[0,1].map(k=>`<td class="pc">${photos[i+k]?"說明："+esc(str(pcaps[photos[i+k]])):""}</td>`).join("")}</tr></tbody>`);
   const photoPages = []; for (let i=0;i<photoRows.length;i+=3) photoPages.push(photoRows.slice(i,i+3).join(""));
   const head = `<div class="hd"><div class="o">${ORG_L1}</div><div class="o">${ORG_L2}</div>
 <div class="t">*-${esc(a.semester)}-${esc(a.name)}</div></div>`;
@@ -8207,7 +8220,7 @@ ${[a.partner,a.staff,a.prep,a.contact].some(v=>str(v).trim()) ? `<div class="kvs
 <div class="kv nt"><div class="k">注意事項</div><div class="v">${actNoteAll(a).map((t,i)=>`<div class="nl"><span>${i+1}.</span><span>${esc(t)}</span></div>`).join("")}</div></div>
 ${sign}
 </div>
-${photoPages.map((rows,pi)=>`<div class="p3">${pi?"":'<p class="st">活動照片</p>'}<table class="ph"><colgroup><col style="width:50%"><col style="width:50%"></colgroup><tbody>${rows}</tbody></table></div>`).join("")}
+${photoPages.map((rows,pi)=>`<div class="p3">${pi?"":'<p class="st">活動照片</p>'}<table class="ph"><colgroup><col style="width:50%"><col style="width:50%"></colgroup>${rows}</table></div>`).join("")}
 </div>${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script>'}</body></html>`;
 }
 
@@ -14058,7 +14071,7 @@ function sync(d, view){
     if (S.realAdmin || S.isEditor || d.restrictedPW) unsubs.push(subscribe(d.db.collection(ACT_COL),S.got,"activities",snap=>{
       S.activities=snap.docs.map(x=>({id:x.id,...x.data()}));
       if (S.tc && !snap.metadata.fromCache){ S.tc.actLive = true; tcSyncSoon(); }
-      if (S.openAct && $("#kb-layer .modal") && !$("#kb-layer .lightbox") && !$("#kb-layer input:not(.buy), #kb-layer textarea") && !$("#kb-layer .modal.sm")) showActivity(S.openAct);
+      if (S.openAct && $("#kb-layer .modal") && !$("#kb-layer .lightbox") && !$("#kb-layer input:not(.buy):not(.pcap), #kb-layer textarea") && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("pcap")) && !$("#kb-layer .modal.sm")) showActivity(S.openAct);
     }));
     else S.got.activities = true;
     S.assets = (S.realAdmin || S.isEditor) && !d.restrictedPW ? photoStore : null;
