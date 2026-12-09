@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L173</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L174</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L173</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L174</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6976,7 +6976,9 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .act-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#kb .act-cmpcol{min-width:0}#kb .act-cmp .act-viewwrap{margin-top:8px}
 #kb .act-cmphd{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;position:sticky;top:0;z-index:2}#kb .act-cmpsel{width:100%;font-weight:700}#kb .act-cmpbtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}#kb .act-cmpbtns .sp{flex:1}
 #kb .act-cmptb .btn{white-space:nowrap}
-@media (max-width:900px){#kb .act-cmp{grid-template-columns:1fr}#kb .act-cmphd{position:static}#kb .act-cmptb .hint{display:none}}
+#kb .act-inedit{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-top:8px}#kb .act-inedit .mh h2{margin-right:0;font-size:18px}#kb .act-inedit .mf{position:sticky;bottom:0;background:var(--paper);border-radius:0 0 14px 14px;z-index:1}
+#kb .act-cmp.editing .act-cmpcol{max-height:calc(100vh - 90px);overflow:auto;position:sticky;top:8px}
+@media (max-width:900px){#kb .act-cmp{grid-template-columns:1fr}#kb .act-cmphd{position:static}#kb .act-cmp.editing .act-cmpcol{max-height:none;overflow:visible;position:static}#kb .act-cmptb .hint{display:none}}
 #kb .af-prev{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f3f1ec}
 #kb .af-ph{padding:6px 10px;font-weight:700;background:#efe9db}
 #kb iframe.af-frame{display:block;width:100%;height:85vh;border:0;background:#fff}
@@ -7203,6 +7205,7 @@ function renderTabs(){
 
 /* ---------- render ---------- */
 function render(){
+  if (S._cmpForm){ const cf = S._cmpForm; cf.used = false; queueMicrotask(()=>{ if (S._cmpForm===cf && !cf.used){ try{ cf.node._flush(); }catch(_){} S._cmpForm = null; S.cmpEdit = null; } }); }
   const canE = () => !!S.realAdmin || (!!S.calAdmin && S.view==="calendar") || (!!S.isEditor && ["walk","motor","schedule","calendar","activities"].includes(S.view)) || (!!(S.d && S.d.restrictedPW) && S.view==="activities");
   S.isAdmin = canE();
   if (!S.isAdmin && S.view==="activities") S.view="walk";
@@ -7835,7 +7838,7 @@ function sessEditor(list, onTop){
   wrap.first = () => box.firstElementChild;
   return wrap;
 }
-function editActivity(id, copy, focus){
+function editActivity(id, copy, focus, inline){   // inline：對照畫面右邊直接編輯（不開視窗），傳入 { done:()=>{} }，回傳表單節點
   const a = id ? S.activities.find(x=>x.id===id) : null;
   const v = k => a ? str(a[k]) : "";
   const inp = (k,ph) => h("input",{class:"in",value:v(k),placeholder:ph||null});
@@ -7894,12 +7897,14 @@ function editActivity(id, copy, focus){
     save.disabled=true; err.textContent="";
     try{
       if (busy) await busy;
-      dirty = false; await write(data); closeModal(); toast("已儲存"); S.actType=data.type; render();
+      dirty = false; await write(data);
+      if (inline){ save.disabled=false; const t=new Date(), p=n=>String(n).padStart(2,"0"); setSt(`✓ 已儲存 ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`,"ok"); toast("已儲存"); return; }
+      closeModal(); toast("已儲存"); S.actType=data.type; render();
     }catch(e){ dirty = true; save.disabled=false; err.textContent=errText(e); }
   }},"儲存");
   const L = (label, el, hint) => h("label",{class:"fl"}, hint ? h("span",null,label+" ",h("small",null,hint)) : label, el);
-  openModal(h("div",null,
-    h("div",{class:"mh"},h("h2",null, copy?"複製成新活動計畫":(id?"編輯活動計畫":"新增活動計畫"))),
+  const body = h("div",inline?{class:"act-inedit"}:null,
+    h("div",{class:"mh"},h("h2",null, inline?"✏️ 編輯中："+str(a&&a.name):(copy?"複製成新活動計畫":(id?"編輯活動計畫":"新增活動計畫")))),
     h("div",{class:"mb f"},
       L("活動名稱",f.name),
       h("div",{class:"f2"},L("計畫分類",f.type),L("學期",f.semester)),
@@ -7922,8 +7927,16 @@ function editActivity(id, copy, focus){
       h("div",{class:"f2"},L("計畫類別",f.planType),L("狀態",f.status)),
       L("承辦人",f.handler),
       L("園長",f.director), err),
-    h("div",{class:"mf"},st,h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"),save)));
+    h("div",{class:"mf"},st,h("span",{class:"sp"}),h("button",{class:"btn",onclick:inline?(()=>{ if (dirty) autoSave(); inline.done(); }):closeModal},inline?"結束編輯":"關閉"),save));
+  if (!inline) openModal(body);
   setSt("☁️ 修改會自動儲存","ok");
+  if (inline){
+    body.addEventListener("input", e=>{ if (!e.target.closest(".mf")) touched(); });
+    body.addEventListener("change", e=>{ if (!e.target.closest(".mf")) touched(); });
+    body.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".mb button"); if (b) setTimeout(touched,0); });
+    body._flush = () => { if (dirty) autoSave(); };
+    return body;
+  }
   { const mb = $("#kb-layer").querySelector(".modal");
     mb.addEventListener("input", e=>{ if (!e.target.closest(".mf")) touched(); });
     mb.addEventListener("change", e=>{ if (!e.target.closest(".mf")) touched(); });
@@ -8110,21 +8123,29 @@ function pickCompare(id){
 }
 function renderActCompare(app, a, b, back){
   const key = a.id+"|"+b.id;
+  const editing = S.cmpEdit===b.id;
+  const endEdit = () => { const cf = S._cmpForm; S._cmpForm = null; S.cmpEdit = null; if (cf) try{ cf.node._flush(); }catch(_){} S._cmpPend = false; render(); };
   app.append(h("div",{class:"toolbar act-cmptb"},
     h("button",{class:"btn",onclick:back},"← 返回清單"),
-    h("button",{class:"btn",onclick:()=>{ S.cmpAct = null; render(); }},"✕ 結束對照"),
-    h("button",{class:"btn",title:"左右交換",onclick:()=>{ S.viewAct = b.id; S.cmpAct = a.id; render(); }},"⇄ 左右交換"),
+    h("button",{class:"btn",onclick:()=>{ S.cmpAct = null; S.cmpEdit = null; render(); }},"✕ 結束對照"),
+    h("button",{class:"btn",title:"左右交換",onclick:()=>{ S.cmpEdit = null; S.viewAct = b.id; S.cmpAct = a.id; render(); }},"⇄ 左右交換"),
     h("span",{class:"sp"}),
-    h("span",{class:"hint"},"對照模式：只能看，不會改到內容")));
+    h("span",{class:"hint"}, editing ? "左邊只能看，右邊直接編輯（會自動儲存）" : "對照模式：只能看；按右邊「✏️ 編輯這份」可邊看邊改")));
+  const form = () => {
+    let cf = S._cmpForm;
+    if (!cf || cf.id!==b.id){ if (cf) try{ cf.node._flush(); }catch(_){} cf = S._cmpForm = { id:b.id, node:editActivity(b.id, false, null, { done:endEdit }) }; }
+    cf.used = true; return cf.node;
+  };
   const col = (x, other, side) => h("div",{class:"act-cmpcol"},
     h("div",{class:"act-cmphd"},
-      actSelect(x.id, other.id, v=>{ if (!v) return; if (side==="L") S.viewAct = v; else S.cmpAct = v; render(); }),
+      actSelect(x.id, other.id, v=>{ if (!v) return; if (S._cmpForm){ try{ S._cmpForm.node._flush(); }catch(_){} S._cmpForm = null; } S.cmpEdit = null; if (side==="L") S.viewAct = v; else S.cmpAct = v; render(); }),
       h("div",{class:"act-cmpbtns"},
         statusPill(x.status), h("span",{class:"money"},"支出 "+money(sumOf(x.expense))), h("span",{class:"sp"}),
+        side==="R" ? (editing ? h("button",{class:"btn sm",onclick:endEdit},"👁 結束編輯") : h("button",{class:"btn sm primary",onclick:()=>{ S.cmpEdit = b.id; render(); }},"✏️ 編輯這份")) : null,
         h("button",{class:"btn sm",onclick:()=>showActivity(x.id)},"照片／流程表"),
         h("button",{class:"btn sm",onclick:()=>printAct(x.id)},"🖨 列印"))),
-    actFrame(x, ()=>S.viewAct+"|"+S.cmpAct===key));
-  app.append(h("div",{class:"act-cmp"}, col(a,b,"L"), col(b,a,"R")));
+    side==="R" && editing ? form() : actFrame(x, ()=>S.viewAct+"|"+S.cmpAct===key));
+  app.append(h("div",{class:"act-cmp"+(editing?" editing":"")}, col(a,b,"L"), col(b,a,"R")));
 }
 
 /* 活動計畫：只開放編輯「經費支出」的帳號（不能看照片、附件，也不能改其他欄位） */
@@ -13732,7 +13753,7 @@ function subscribe(query, gotObj, key, map){
   const timer = setTimeout(()=>{ if(!gotObj[key]){ S.stale=true; render(); } },10000);
   return query.onSnapshot(snap=>{
     if (!snap.metadata.fromCache){ clearTimeout(timer); S.stale=false; }
-    map(snap); gotObj[key]=true; if (typeof edCtx==="function" && edCtx()) return; if (typeof exBusy==="function" && exBusy()){ S._exPend = true; return; } render();
+    map(snap); gotObj[key]=true; if (typeof edCtx==="function" && edCtx()) return; if (typeof exBusy==="function" && exBusy()){ S._exPend = true; return; } if (S._cmpForm && S.view==="activities" && S.viewAct){ S._cmpPend = true; return; } render();
   }, e=>{
     clearTimeout(timer); gotObj[key]=true;
     if (e && e.code==="permission-denied"){ S.failed="沒有權限讀取這些資料，請確認 Firestore 規則已開放（見說明）。"; }
