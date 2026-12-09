@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L176</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L177</footer>
     </div>
   </template>
 
@@ -4987,7 +4987,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L176</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L177</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7338,7 +7338,7 @@ function renderCourses(app){
       p.theme ? h("span",null,"主題：",h("b",null,str(p.theme))) : null,
       p.cls ? h("span",null,"適用班級：",h("b",null,str(p.cls))) : null,
       p.period ? h("span",null,"實施期間：",h("b",null,str(p.period))) : null),
-    arr(p.goals).length ? [h("h3",null,"課程目標"), h("ul",null, arr(p.goals).map(g=>h("li",null,g)))] : null,
+    arr(p.goals).length ? [h("h3",null,"課程目標"), h("ul",{style:lmUl(arr(p.goals))}, arr(p.goals).map(g=>h("li",null,g)))] : null,
     S.isAdmin ? h("button",{class:"btn abs", onclick:()=>editProgram(k.program)},"編輯課程資訊") : null));
 
   const list = k.courses.filter(c=>c.program===k.program).sort((a,b)=>num(a.order)-num(b.order));
@@ -7391,7 +7391,7 @@ function errText(e){
 }
 
 /* ---------- course detail & edit ---------- */
-const listSec = (title, items) => h("div",{class:"sec"},h("h3",null,title), items.length ? h("ul",null,items.map(g=>h("li",null,g))) : h("p",{class:"empty"},"未填寫"));
+const listSec = (title, items) => h("div",{class:"sec"},h("h3",null,title), items.length ? h("ul",{style:lmUl(items)},items.map(g=>h("li",null,g))) : h("p",{class:"empty"},"未填寫"));
 const textSec = (title, text) => h("div",{class:"sec"},h("h3",null,title), h("p",null,str(text)||"未填寫"));
 const stationsOf = c => (Array.isArray(c.stations)?c.stations:[]).filter(x=>x&&typeof x==="object");
 const partOf = v => (v && typeof v==="object") ? v : {};
@@ -7755,7 +7755,7 @@ function showActivity(id){
     h("div",{class:"mb"},
       h("table",{class:"form"},h("tbody",null,
         tr("活動地點",str(a.location)), tr("舉辦時間",str(a.time)),
-        tr("宗旨或目的", arr(a.purpose).map((p,i)=>`${i+1}. ${p}`).join("\n")),
+        tr("宗旨或目的", lmNum(arr(a.purpose)).join("\n")),
         tr("服務對象及人數",str(a.target)), actSess(a).length ? tr("活動內容（第1天）",str(a.content)||"—") : opt("活動內容",a.content),
         ...actSess(a).map((x,i)=>tr(`第${i+2}天`,[str(x.time)||str(x.date),str(x.location)&&str(x.location)!==str(a.location)?"地點："+str(x.location):"",str(x.content)].filter(Boolean).join("\n"))))),
       flowSection(a, flow),
@@ -8095,7 +8095,7 @@ ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成
 ${(()=>{ const ss=actSess(a); if(!ss.length) return `<div class="sec"><p>一、活動名稱：${esc(a.name)}</p><p>二、活動地點：${esc(a.location)}</p><p>三、舉辦時間：${esc(a.time)}</p></div>`;
   const locs=[...new Set([str(a.location)].concat(ss.map(x=>str(x.location))).map(x=>x.trim()).filter(Boolean))];
   return `<div class="sec"><p>一、活動名稱：${esc(a.name)}</p><p>二、活動地點：${esc(locs.join("、"))}</p><p>三、舉辦時間：</p><p class="ind">第1天：${esc(a.time)}</p>${ss.map((x,i)=>`<p class="ind">第${i+2}天：${esc(str(x.time)||str(x.date))}${str(x.location)&&locs.length>1?"（"+esc(x.location)+"）":""}</p>`).join("")}</div>`; })()}
-<div class="sec"><p>四、舉辦宗旨或目的：</p>${arr(a.purpose).map((x,i)=>`<p class="ind">${i+1}.${esc(x)}</p>`).join("")}</div>
+<div class="sec"><p>四、舉辦宗旨或目的：</p>${lmNum(arr(a.purpose),".").map(x=>`<p class="ind">${esc(x)}</p>`).join("")}</div>
 <div class="sec"><p>五、服務對象及人數：</p><p class="ind">${lines(a.target)}</p></div>
 <div class="sec"><p>六、活動內容（必要時另附檔案說明內容）：</p>${actSess(a).length ? [{time:a.time,content:a.content}].concat(actSess(a)).map((x,i)=>`<p class="ind">第${i+1}天${str(x.time)||str(x.date)?"（"+esc(str(x.time)||str(x.date))+"）":""}：</p>${str(x.content).trim()?`<p class="ind">${lines(x.content)}</p>`:""}`).join("") : (str(a.content).trim()?`<p class="ind">${lines(a.content)}</p>`:(flow.length||fimgs.length?"":"<p>&nbsp;</p>"))}
 ${flow.length||fimgs.length ? `<div class="flowin"><p class="st">活動流程與道具規劃</p>
@@ -12899,7 +12899,7 @@ function coteachImport(cur){
 /* ---------- 社區踏查／出汗性大肌肉：列印單月或全部月份（A4 直式） ---------- */
 function coursePrintHtml(kind, prog, courses){
   const motor = kind==="motor", cfg = KINDS[kind];
-  const ul = a => arr(a).length ? `<ul>${arr(a).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="em">未填寫</p>`;
+  const ul = a => arr(a).length ? `<ul${lmMarked(arr(a))?' style="list-style:none;padding-left:.4em"':""}>${arr(a).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="em">未填寫</p>`;
   const tx = t => str(t).trim() ? `<p>${lines(t)}</p>` : `<p class="em">未填寫</p>`;
   const sec = (t, inner) => `<div class="sec"><h3>${t}</h3>${inner}</div>`;
   const page = c => {
@@ -15549,6 +15549,104 @@ window.WorksheetUI={sync,CATS};
 })();
 </script>
 
+<script>
+/* ========== 全系統文字欄位：高度跟著內容自動長高／縮回 ＋「一行一項」欄位的項目編號／符號工具 ========== */
+/* 項目符號辨識（列印時用：已自己加編號／符號的清單，就照原樣印，不再重複自動編號） */
+var LM_RE=/^\s*(?:\d{1,3}\s*[.．、)）](?!\d)|[（(]\d{1,3}[)）]|[•●○■□◆◇▪▸►✓✔・‧*]|[-–—](?=\s))\s*/;
+function lmStrip(s){return String(s==null?"":s).replace(LM_RE,"")}
+function lmMarked(a){a=(Array.isArray(a)?a:String(a==null?"":a).split("\n")).map(function(x){return String(x==null?"":x)}).filter(function(x){return x.trim()});return a.length>0&&a.every(function(x){return LM_RE.test(x)})}
+/* 清單逐項加編號：每項都已有編號／符號時照原樣，否則自動補 1. 2. 3. */
+function lmNum(a,sep){a=Array.isArray(a)?a:[];if(lmMarked(a))return a.map(function(x){return String(x)});return a.map(function(x,i){return (i+1)+(sep==null?". ":sep)+x})}
+/* <ul> 的樣式：項目已自帶編號／符號時就不再顯示圓點 */
+function lmUl(a){return lmMarked(a)?"list-style:none;padding-left:.4em":null}
+(function(){
+ if(window.__agAll)return;window.__agAll=1;
+ /* ---- 自動長高 ---- */
+ function scrollers(t){var a=[],p=t.parentElement;while(p&&p!==document.body){if(p.scrollHeight>p.clientHeight)a.push([p,p.scrollTop]);p=p.parentElement}return a}
+ function grow(t){
+  if(!t||!t.isConnected||!t.offsetWidth||t.closest("[data-noag]"))return;
+  var y=window.scrollY,x=window.scrollX,sc=scrollers(t),b=t.offsetHeight-t.clientHeight;
+  t.style.overflowY="hidden";t.style.height="auto";t.style.height=(t.scrollHeight+b)+"px";
+  for(var i=0;i<sc.length;i++)if(sc[i][0].scrollTop!==sc[i][1])sc[i][0].scrollTop=sc[i][1];
+  if(window.scrollY!==y)window.scrollTo(x,y);
+ }
+ window.agGrow=grow;
+ var W=new WeakMap(),ro=window.ResizeObserver?new ResizeObserver(function(es){es.forEach(function(e){var t=e.target;if(!t.isConnected){ro.unobserve(t);return}var w=Math.round(e.contentRect.width);if(W.get(t)!==w){W.set(t,w);grow(t)}})}):null;
+ var Q=new Set(),qf=0;function later(t){Q.add(t);if(!qf)qf=requestAnimationFrame(function(){qf=0;var a=[...Q];Q.clear();a.forEach(grow)})}
+ function seen(t){if(t.__ag)return;t.__ag=1;if(ro)ro.observe(t);later(t);lmSetup(t)}
+ function scan(n){if(n.nodeType!==1)return;if(n.tagName==="TEXTAREA")seen(n);else if(n.firstElementChild)n.querySelectorAll("textarea").forEach(seen)}
+ /* 程式改內容（帶入範本、讀取資料）時也跟著調整 */
+ var vd=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
+ if(vd&&vd.set)Object.defineProperty(HTMLTextAreaElement.prototype,"value",{configurable:true,enumerable:vd.enumerable,get:vd.get,set:function(v){vd.set.call(this,v);if(this.__ag)later(this)}});
+ document.addEventListener("input",function(e){if(e.target&&e.target.tagName==="TEXTAREA")grow(e.target)},true);
+ document.addEventListener("focusin",function(e){if(e.target&&e.target.tagName==="TEXTAREA"){seen(e.target);later(e.target)}},true);
+ window.addEventListener("resize",function(){if(!ro)document.querySelectorAll("textarea").forEach(later)});
+ new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(scan)})}).observe(document.documentElement,{childList:true,subtree:true});
+ function start(){scan(document.body);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){document.querySelectorAll("textarea").forEach(later)})}
+ if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
+
+ /* ---- 「一行一項」欄位：1. 編號／• 項目符號 ---- */
+ var css=document.createElement("style");
+ css.textContent=".lm-bar{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin:2px 0 4px;font-weight:400}.lm-bar span{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;line-height:1;padding:4px 9px;border:1px solid #d9cfb8;border-radius:999px;background:#fffdf7;color:#5b4f3a;cursor:pointer;user-select:none;-webkit-user-select:none}.lm-bar span:hover{background:#f3ead7}.lm-bar span.on{background:#e8f1e4;border-color:#9bbf8f;color:#2f5d2a;font-weight:700}@media print{.lm-bar{display:none!important}}";
+ document.head.appendChild(css);
+ var NUM=/^(\s*)(\d{1,3})(\s*[.．、)）])(?!\d)\s*/,BUL=/^(\s*)([•●○■□◆◇▪▸►✓✔・‧*]|[-–—](?=\s))\s*/;
+ function hintOf(t){var box=t.closest("label,.fl,.he-f");var s=box?box.textContent.replace(t.textContent||"",""):"";return s+" "+(t.placeholder||"")}
+ function wants(t){
+  var d=t.dataset&&t.dataset.lm;if(d==="off")return false;if(d==="on")return true;
+  if(t.disabled||t.readOnly||t.hidden)return false;
+  var s=hintOf(t);
+  if(/自動編號|不用打編號|Enter\s*換下一項|【/.test(s))return false;
+  return /一行一[項點]/.test(s)||/^\s*1\s*[.．、]/.test(t.placeholder||"");
+ }
+ function kindOf(lines){var ne=lines.filter(function(x){return x.trim()});if(!ne.length)return "";if(ne.every(function(x){return NUM.test(x)}))return "num";if(ne.every(function(x){return BUL.test(x)}))return "bul";return ""}
+ function put(t,s,e,txt,caret){
+  t.focus();t.setSelectionRange(s,e);var ok=false;
+  try{ok=txt?document.execCommand("insertText",false,txt):document.execCommand("delete",false)}catch(_){}
+  if(!ok||t.value.slice(s,s+txt.length)!==txt){t.setRangeText(txt,s,e,"end");t.dispatchEvent(new Event("input",{bubbles:true}))}
+  if(caret!=null)t.setSelectionRange(caret,caret);
+ }
+ function range(t){var v=t.value,a=t.selectionStart,b=t.selectionEnd;if(a===b||document.activeElement!==t)return [0,v.length];var s=v.lastIndexOf("\n",a-1)+1,e=v.indexOf("\n",b>a&&v[b-1]==="\n"?b-1:b);return [s,e<0?v.length:e]}
+ function apply(t,kind){
+  var r=range(t),seg=t.value.slice(r[0],r[1]),lines=seg.split("\n"),cur=kindOf(lines),n=0;
+  var plain=lines.map(function(x){return x.trim()?x.replace(LM_RE,""):x});
+  var inOrder=cur==="num"&&lines.filter(function(x){return x.trim()}).every(function(x,i){return +x.match(NUM)[2]===i+1});
+  var out=(kind==="none"||(kind===cur&&(kind!=="num"||inOrder)))?plain:plain.map(function(x){return x.trim()?(kind==="num"?(++n)+". ":"• ")+x:x});
+  var txt=out.join("\n");if(txt!==seg)put(t,r[0],r[1],txt,r[0]+txt.length);
+  sync(t);
+ }
+ function sync(t){var b=t.__lmBar;if(!b)return;var k=kindOf(t.value.split("\n"));b.children[0].className=k==="num"?"on":"";b.children[1].className=k==="bul"?"on":""}
+ function btn(label,title,fn){var s=document.createElement("span");s.setAttribute("role","button");s.tabIndex=0;s.title=title;s.textContent=label;
+  s.addEventListener("mousedown",function(e){e.preventDefault()});
+  s.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn()});
+  s.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();fn()}});return s}
+ function lmSetup(t){
+  if(t.__lmBar||!t.parentNode||!wants(t))return;
+  var bar=document.createElement("div");bar.className="lm-bar";bar.setAttribute("data-noundo","");
+  bar.append(btn("1. 編號","每一行前面加上 1. 2. 3.（再按一次取消）；先選取幾行就只改那幾行",function(){apply(t,"num")}),
+   btn("• 項目符號","每一行前面加上 •（再按一次取消）",function(){apply(t,"bul")}),
+   btn("✕ 清除","拿掉每一行前面的編號或符號",function(){apply(t,"none")}));
+  t.parentNode.insertBefore(bar,t);t.__lmBar=bar;t.dataset.lmOn="1";sync(t);
+  t.addEventListener("input",function(){sync(t)});
+ }
+ /* 在有編號／符號的那一行按 Enter：下一行自動接著 2. 3. 或 •；空的項目再按一次 Enter 就結束清單 */
+ document.addEventListener("keydown",function(e){
+  var t=e.target;if(e.key!=="Enter"||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.keyCode===229)return;
+  if(!t||t.tagName!=="TEXTAREA"||!t.__lmBar||t.selectionStart!==t.selectionEnd)return;
+  var v=t.value,c=t.selectionStart,ls=v.lastIndexOf("\n",c-1)+1,le=v.indexOf("\n",c);if(le<0)le=v.length;
+  var line=v.slice(ls,c),m=line.match(NUM),k="num";if(!m){m=line.match(BUL);k="bul"}if(!m)return;
+  e.preventDefault();
+  if(!line.slice(m[0].length).trim()&&!v.slice(c,le).trim()){put(t,ls,le,"",ls);return}
+  var mk=k==="num"?m[1]+(+m[2]+1)+m[3].trim()+" ":m[1]+m[2]+" ";
+  put(t,c,c,"\n"+mk,c+1+mk.length);
+  if(k==="num"){ /* 後面接著的編號順延 */
+   var val=t.value,p=c+1+mk.length,ne=val.indexOf("\n",p);if(ne<0)return;
+   var s0=ne+1,st=s0,end=s0,n=+m[2]+1,parts=[];
+   while(st<=val.length){var en=val.indexOf("\n",st);if(en<0)en=val.length;var ln=val.slice(st,en),mm=ln.match(NUM);if(!mm)break;parts.push(ln.replace(NUM,mm[1]+(++n)+mm[3].trim()+" "));end=en;if(en>=val.length)break;st=en+1}
+   if(parts.length){var nt=parts.join("\n");if(val.slice(s0,end)!==nt)put(t,s0,end,nt,p)}
+  }
+ },true);
+})();
+</script>
 <script>
 /* ===== 通用：復原上一步／重做 =====
    沒有自己「復原」功能的編輯畫面（活動計畫、特教業務、幼生名冊、各式表格、學習觀察、衛教宣導、學習單…）都適用：
