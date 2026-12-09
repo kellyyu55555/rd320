@@ -6980,6 +6980,9 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .act-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}#kb .act-cmpcol{min-width:0}#kb .act-cmp .act-viewwrap{margin-top:8px}
 #kb .act-cmphd{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;position:sticky;top:0;z-index:2}#kb .act-cmpsel{width:100%;font-weight:700}#kb .act-cmpbtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}#kb .act-cmpbtns .sp{flex:1}
 #kb .act-cmptb .btn{white-space:nowrap}
+/* 對照畫面：拿掉主內容的最大寬度，左右兩份用滿整個螢幕 */
+main:has(section:not([style*="display: none"]) > #kb .act-cmp){max-width:none!important;padding-left:12px!important;padding-right:12px!important}
+section:not([style*="display: none"]) > #kb:has(.act-cmp){padding:14px!important}
 #kb .act-inedit{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-top:8px}#kb .act-inedit .mh h2{margin-right:0;font-size:18px}#kb .act-inedit .mf{position:sticky;bottom:0;background:var(--paper);border-radius:0 0 14px 14px;z-index:1}
 #kb .act-cmp.editing .act-cmpcol{max-height:calc(100vh - 90px);overflow:auto;position:sticky;top:8px}
 @media (max-width:900px){#kb .act-cmp{grid-template-columns:1fr}#kb .act-cmphd{position:static}#kb .act-cmp.editing .act-cmpcol{max-height:none;overflow:visible;position:static}#kb .act-cmptb .hint{display:none}}
