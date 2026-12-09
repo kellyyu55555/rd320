@@ -195,9 +195,9 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // 系統通知：老師可以送通知給指定帳號（例如研習心得通知 kellyyu1209），只有收件人能讀取、標已讀、刪除
+    // 系統通知：老師（與 rdrd320320 經費帳號）可以送通知給指定帳號（例如研習心得通知 kellyyu1209），只有收件人能讀取、標已讀、刪除
     match /notices/{id} {
-      allow create: if isMember() && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string;
+      allow create: if (isMember() || noPlan()) && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string;
       allow read, update, delete: if isSignedIn() && resource.data.to == myEmail();
     }
 
@@ -334,8 +334,12 @@ service cloud.firestore {
       allow read: if canEdit() || noPlan() || viewAll();
       allow create, delete: if canEdit() && !noPlan();
       allow update: if (canEdit() && !noPlan()) ||
-        (noPlan() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expense', 'expenseBy', 'expenseAt', 'expenseStatus', 'expenseSubmitAt', 'expenseSubmitBy', 'expenseSubmitEmail'])
-          && request.resource.data.get('expenseStatus', '') in ['', 'submitted', 'returned', 'checked']
+        // 園長送來確認（requested）→ noPlan 帳號可確認交回（submitted）或有疑問退回園長（asked，可寫 expenseReplyNote）
+        (noPlan() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expense', 'expenseBy', 'expenseAt', 'expenseStatus', 'expenseSubmitAt', 'expenseSubmitBy', 'expenseSubmitEmail', 'expenseReplyNote'])
+          && request.resource.data.get('expenseStatus', '') in ['', 'submitted', 'returned', 'checked', 'requested', 'asked']
+          && !(request.resource.data.get('expenseStatus', '') == 'requested' && !(resource.data.get('expenseStatus', '') in ['requested', 'submitted']))
+          && !(request.resource.data.get('expenseStatus', '') == 'asked' && !(resource.data.get('expenseStatus', '') in ['requested', 'asked']))
+          && !(resource.data.get('expenseStatus', '') == 'asked' && request.resource.data.get('expenseStatus', '') != 'asked')
           && !(resource.data.get('expenseStatus', '') == 'checked' && request.resource.data.get('expenseStatus', '') != 'checked')
           && !(request.resource.data.get('expenseStatus', '') == 'checked' && resource.data.get('expenseStatus', '') != 'checked')
           && !(request.resource.data.get('expenseStatus', '') == 'returned' && resource.data.get('expenseStatus', '') != 'returned'));

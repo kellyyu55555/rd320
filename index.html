@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L178</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L179</footer>
     </div>
   </template>
 
@@ -4987,7 +4987,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L178</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L179</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7131,6 +7131,15 @@ section:not([style*="display: none"]) > #kb:has(.act-cmp){padding:14px!important
 #kb .pill.exs-sub{background:#fff1c2;color:#8a5a00}
 #kb .pill.exs-ok{background:#e3f3e8;color:#2f6b4f}
 #kb .pill.exs-ret{background:#fde8e1;color:#b4472f}
+#kb .pill.exs-req{background:#efe6fb;color:#5b3596;border:1.5px solid #8e6bc9;font-weight:700}
+#kb .pill.exs-ask{background:#ffe6cc;color:#a0480b;border:1.5px solid #e08a3c;font-weight:700}
+#kb .exs-box.exs-req{border-color:#8e6bc9}
+#kb .exs-box.exs-ask{border-color:#e08a3c}
+#kb .card.exs-card.exs-req{border-color:#8e6bc9;border-left:6px solid #8e6bc9}
+#kb .card.exs-card.exs-ask{border-color:#e08a3c}
+#kb .exs-msg{background:#f3eefc;color:#45297a;border-radius:8px;padding:6px 10px;margin:4px 0 8px;white-space:pre-wrap;font-size:14px}
+#kb .exs-banner.req{background:#f5f0fd;border-color:#8e6bc9}
+#kb .exs-banner.ask{background:#fff0e0;border-color:#e08a3c}
 #kb .exs-box{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fffdf7;white-space:normal}
 #kb .exs-box.exs-sub{border-color:#e0a800}
 #kb .exs-box.exs-ok{border-color:#9cc9ab}
@@ -7564,23 +7573,55 @@ const money = n => n.toLocaleString("zh-TW")+" 元";
 const ACT_TYPES = ["社區活動計畫","研習活動計畫","仁德活動計畫","親職教育活動計畫"];
 const typeOf = a => ACT_TYPES.includes(a.type) ? a.type : ACT_TYPES[0];
 /* ---------- 經費檢核：經費帳號確認後送出，由園方負責人（owner）檢核 ---------- */
-const EXST = { submitted:["📨 經費待檢核","exs-sub"], checked:["✅ 經費已檢核","exs-ok"], returned:["↩ 經費退回修改","exs-ret"] };
+/* 園長也可以先把計畫「送管理員確認經費」（requested）→ 管理員確認完交回（submitted）或有疑問退回園長（asked） */
+const EXST = { requested:["📤 經費確認中","exs-req"], asked:["💬 管理員有疑問","exs-ask"], submitted:["📨 經費已確認・待檢核","exs-sub"], checked:["✅ 經費已檢核","exs-ok"], returned:["↩ 經費退回修改","exs-ret"] };
+const EX_ACCOUNT = "rdrd320320@gmail.com", EX_OWNER = "kellyyu1209@gmail.com";
+/* 系統通知（收件人開啟系統就會跳出提醒）＋ LINE（有綁定才會收到）；失敗不影響儲存 */
+async function exNotice(to, a, title, body, where){
+  to = str(to).trim().toLowerCase(); const fu = (window.firebase && firebase.auth().currentUser) || null;
+  const me = String((fu && fu.email) || "").trim().toLowerCase();
+  if (!to || !fu || to===me) return;
+  try{ await S.db.collection("notices").add({ to, fromUid:fu.uid, fromEmail:me, fromName:exWho(), kind:"actExpense", docId:a.id, title, body, where, createdAt:Date.now(), read:false }); }
+  catch(e){ console.warn("活動計畫經費系統通知未送出", e); }
+  if (S.d && S.d.notifyLineTo) S.d.notifyLineTo(to, title+"\n"+body+"\n請至系統「"+where+"」查看").catch(()=>{});
+}
 const exPill = a => { const x = EXST[str(a && a.expenseStatus)]; return x ? h("span",{class:"pill "+x[1]},x[0]) : null; };
 const exWho = () => str(S.d && S.d.myName) || ((S.d && S.d.currentUser)||{}).email || "";
 const exTime = ms => ms ? new Date(ms).toLocaleString("zh-TW",{hour12:false}) : "";
+/* 園長：把計畫送給管理員（rdrd320320）確認經費 */
+function exSendBox(a, s){
+  const ta = h("textarea",{class:"in",placeholder:"想請管理員特別看的地方（可留空），例如：材料費是否超過預算",style:"min-height:48px"});
+  const err = h("span",{class:"err"});
+  const go = async () => {
+    const nt = ta.value.trim(), me = String(((S.d||{}).currentUser||{}).email||"").toLowerCase();
+    try{ await S.db.doc(ACT_COL+"/"+a.id).update({ expenseStatus:"requested", expenseReqAt:Date.now(), expenseReqBy:exWho(), expenseReqEmail:me, expenseReqNote:nt, expenseReplyNote:"" }); }
+    catch(e){ err.textContent = errText(e); return; }
+    exNotice(EX_ACCOUNT, a, "📤 活動計畫經費請你確認", `活動：${str(a.name)}\n類別：${typeOf(a)}\n目前支出合計：${money(sumOf(a.expense))}\n送出者：${exWho()}${nt?"\n說明："+nt:""}`, "活動計畫・經費支出");
+    toast("已送給管理員確認經費 📤"); setTimeout(()=>{ if (S.openAct===a.id) showActivity(a.id); }, 400);
+  };
+  return h("div",{style:"display:grid;gap:6px;margin-top:6px"}, ta,
+    h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},
+      h("button",{class:"btn primary",onclick:go}, s==="asked" ? "📤 修改好了，再送管理員確認" : (s==="checked" ? "📤 重新送管理員確認經費" : "📤 送管理員確認經費")), err),
+    h("div",{class:"note",style:"font-size:12px"},"送出後管理員（rdrd320320）會收到系統通知，可以修改經費支出；確認完成或有疑問時，會通知你。"));
+}
 function exReview(a){
-  const s = str(a.expenseStatus); if (!s) return null;
-  const owner = !!(S.d && S.d.isOwner);
+  const s = str(a.expenseStatus);
+  const owner = !!(S.d && S.d.isOwner) && !(S.d && S.d.isViewAll);
+  if (!s) return owner ? h("div",{class:"exs-box"}, h("b",null,"經費確認"), exSendBox(a, s)) : null;
   const info = h("div",{class:"note",style:"font-size:13px"},
-    s==="submitted" ? `${str(a.expenseSubmitBy)||"經費帳號"} 於 ${exTime(a.expenseSubmitAt)} 送出檢核` :
+    s==="requested" ? `${str(a.expenseReqBy)} 於 ${exTime(a.expenseReqAt)} 送給管理員確認，等待回覆中` :
+    s==="asked" ? `${str(a.expenseSubmitBy)||"管理員"} 於 ${exTime(a.expenseSubmitAt)} 退回，有疑問請你看` :
+    s==="submitted" ? `${str(a.expenseSubmitBy)||"經費帳號"} 於 ${exTime(a.expenseSubmitAt)} 確認完成，送出檢核` :
     s==="checked" ? `${str(a.expenseCheckBy)} 於 ${exTime(a.expenseCheckAt)} 檢核通過` :
     `${str(a.expenseCheckBy)} 於 ${exTime(a.expenseCheckAt)} 退回`);
-  const note = str(a.expenseCheckNote).trim() ? h("div",{class:"exs-note"},"檢核說明：",str(a.expenseCheckNote)) : null;
+  const reqN = (s==="requested") && str(a.expenseReqNote).trim() ? h("div",{class:"exs-msg"},"📤 給管理員的說明：",str(a.expenseReqNote)) : null;
+  const reply = (s==="asked"||s==="submitted") && str(a.expenseReplyNote).trim() ? h("div",{class:s==="asked"?"exs-note":"exs-msg"},"💬 管理員回覆：",str(a.expenseReplyNote)) : null;
+  const note = (s==="checked"||s==="returned") && str(a.expenseCheckNote).trim() ? h("div",{class:"exs-note"},"檢核說明：",str(a.expenseCheckNote)) : null;
   const err = h("span",{class:"err"});
   const set = async (st, nt) => { try{ await S.db.doc(ACT_COL+"/"+a.id).update({ expenseStatus:st, expenseCheckAt:Date.now(), expenseCheckBy:exWho(), expenseCheckNote:nt||"" }); toast(st==="checked"?"經費檢核通過":(st==="returned"?"已退回經費帳號修改":"已改回待檢核"));
       /* LINE 通知送出經費的人（有綁定 LINE 才會收到） */
       const to = str(a.expenseSubmitEmail);
-      if (to && (st==="checked"||st==="returned") && S.d.notifyLineTo){ S.d.notifyLineTo(to, st==="checked" ? `✅ 活動計畫經費已檢核通過\n活動：${str(a.name)}\n檢核者：${exWho()}${nt?"\n說明："+nt:""}` : `↩️ 活動計畫經費被退回，請修改\n活動：${str(a.name)}\n退回者：${exWho()}\n原因：${nt}\n請至系統「活動計畫・經費支出」修改後重新送出`).catch(()=>{}); }
+      if (to && (st==="checked"||st==="returned")) exNotice(to, a, st==="checked" ? "✅ 活動計畫經費已檢核通過" : "↩️ 活動計畫經費被退回，請修改", `活動：${str(a.name)}\n${st==="checked"?"檢核者":"退回者"}：${exWho()}${nt?"\n"+(st==="checked"?"說明":"原因")+"："+nt:""}`, "活動計畫・經費支出");
       setTimeout(()=>{ if (S.openAct===a.id) showActivity(a.id); }, 400); }catch(e){ err.textContent = errText(e); } };
   let btns = null;
   if (owner && s==="submitted"){
@@ -7590,13 +7631,18 @@ function exReview(a){
         h("button",{class:"btn primary",onclick:()=>set("checked", ta.value.trim())},"✅ 檢核通過"),
         h("button",{class:"btn",onclick:()=>{ if (!ta.value.trim()){ err.textContent="退回請寫要修改的地方。"; ta.focus(); return; } set("returned", ta.value.trim()); }},"↩ 退回修改"), err));
   } else if (owner && s==="checked"){
-    btns = h("div",{style:"margin-top:6px"}, h("button",{class:"btn sm",onclick:()=>confirmBox("取消檢核通過？","改回「待檢核」，經費帳號仍不能修改；要讓他修改請改按退回。","改回待檢核",()=>set("submitted",""))},"改回待檢核"), err);
+    btns = h("div",{style:"margin-top:6px"}, h("button",{class:"btn sm",onclick:()=>confirmBox("取消檢核通過？","改回「待檢核」，經費帳號仍不能修改；要讓他修改請改按退回。","改回待檢核",()=>set("submitted",""))},"改回待檢核"), err,
+      h("details",{style:"margin-top:6px"}, h("summary",{class:"note",style:"cursor:pointer"},"要請管理員再確認一次？"), exSendBox(a, s)));
+  } else if (owner && s==="asked"){
+    btns = exSendBox(a, s);
+  } else if (owner && s==="requested"){
+    btns = h("div",{style:"margin-top:6px"}, h("button",{class:"btn sm",onclick:()=>confirmBox("收回經費確認？","管理員那邊會不再顯示要確認。","收回",async()=>{ await S.db.doc(ACT_COL+"/"+a.id).update({ expenseStatus:"" }); toast("已收回"); setTimeout(()=>{ if (S.openAct===a.id) showActivity(a.id); }, 400); })},"↩ 收回"), err);
   }
-  return h("div",{class:"exs-box "+(EXST[s]||["",""])[1]}, h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"}, h("b",null,"經費檢核"), exPill(a)), info, note, btns);
+  return h("div",{class:"exs-box "+(EXST[s]||["",""])[1]}, h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"}, h("b",null,"經費確認／檢核"), exPill(a)), info, reqN, reply, note, btns);
 }
 /* 最後修改：取一般編輯、經費修改、經費檢核中最新的一次（只在系統裡顯示，不會印出） */
 function actLast(a){
-  const c = [[a.updatedAt,a.updatedBy],[a.expenseAt,a.expenseBy],[a.expenseSubmitAt,a.expenseSubmitBy],[a.expenseCheckAt,a.expenseCheckBy]].filter(x=>num(x[0])>0).sort((x,y)=>num(y[0])-num(x[0]))[0];
+  const c = [[a.updatedAt,a.updatedBy],[a.expenseAt,a.expenseBy],[a.expenseSubmitAt,a.expenseSubmitBy],[a.expenseCheckAt,a.expenseCheckBy],[a.expenseReqAt,a.expenseReqBy]].filter(x=>num(x[0])>0).sort((x,y)=>num(y[0])-num(x[0]))[0];
   return c ? { at:num(c[0]), by:str(c[1]) } : null;
 }
 function actLastEl(a, cls){
@@ -7637,7 +7683,13 @@ function renderActivities(app){
   const list = S.activities.filter(a=>typeOf(a)===S.actType).sort(cmp);
   if (S.d && S.d.isOwner){ const wait = S.activities.filter(a=>str(a.expenseStatus)==="submitted");
     if (wait.length) app.append(h("div",{class:"exs-banner"}, h("b",null,`📨 有 ${wait.length} 份活動計畫的經費等你檢核：`),
-      wait.map(a=>h("button",{class:"btn sm",onclick:()=>{ S.actType = typeOf(a); render(); showActivity(a.id); }},`${typeOf(a).replace("活動計畫","")}｜${str(a.name)}`)))); }
+      wait.map(a=>h("button",{class:"btn sm",onclick:()=>{ S.actType = typeOf(a); render(); showActivity(a.id); }},`${typeOf(a).replace("活動計畫","")}｜${str(a.name)}`))));
+    const ask = S.activities.filter(a=>str(a.expenseStatus)==="asked");
+    if (ask.length) app.append(h("div",{class:"exs-banner ask"}, h("b",null,`💬 管理員對 ${ask.length} 份活動計畫的經費有疑問：`),
+      ask.map(a=>h("button",{class:"btn sm",onclick:()=>{ S.actType = typeOf(a); render(); showActivity(a.id); }},`${typeOf(a).replace("活動計畫","")}｜${str(a.name)}`))));
+    const req = S.activities.filter(a=>str(a.expenseStatus)==="requested");
+    if (req.length) app.append(h("div",{class:"exs-banner req"}, h("b",null,`📤 ${req.length} 份在管理員那邊確認經費中：`),
+      req.map(a=>h("button",{class:"btn sm",onclick:()=>{ S.actType = typeOf(a); render(); showActivity(a.id); }},`${typeOf(a).replace("活動計畫","")}｜${str(a.name)}`)))); }
   app.append(h("div",{class:"toolbar"},h("h2",null,S.actType),h("span",{class:"sp"}),
     h("label",{class:"act-sort"},"排序：",h("select",{class:"in",onchange:e=>{ S.actSort=e.target.value; try{ localStorage.setItem("actSort",S.actSort); }catch(_){} render(); }}, SORTS.map(([k,l])=>h("option",{value:k,selected:S.actSort===k},l)))),
     h("button",{class:"btn",onclick:()=>importActivities()},"📥 匯入檔案"),
@@ -8282,17 +8334,21 @@ function exBusy(){
 document.addEventListener("focusout", ()=>setTimeout(()=>{ if (S._exPend && !exBusy()){ S._exPend = false; render(); } }, 300));
 function renderActExpense(app){
   if (!S.actType) S.actType = ACT_TYPES[0];
-  const list = S.activities.filter(a=>typeOf(a)===S.actType).sort((a,b)=>str(b.date).localeCompare(str(a.date)));
+  const isReq = a => str(a.expenseStatus)==="requested";
+  const list = S.activities.filter(a=>typeOf(a)===S.actType).sort((a,b)=>(isReq(b)-isReq(a))||str(b.date).localeCompare(str(a.date)));
   const cnt = st => S.activities.filter(a=>str(a.expenseStatus)===st).length;
+  const reqAll = S.activities.filter(isReq);
   app.append(h("section",{class:"intro"},
     h("h1",null,"活動計畫・經費支出"),
-    h("p",{class:"note"},"這個帳號可以共同編輯每份活動計畫的「經費支出」，其他欄位只能查看。修改會自動儲存；確認完成後按「📨 送出檢核」交給園方檢核。"),
-    h("div",{class:"exs-sum"}, h("span",{class:"pill exs-sub"},`待檢核 ${cnt("submitted")}`), h("span",{class:"pill exs-ret"},`退回修改 ${cnt("returned")}`), h("span",{class:"pill exs-ok"},`已檢核 ${cnt("checked")}`)),
-    h("div",{class:"as-tabs"}, ACT_TYPES.map(t=>h("button",{class:"as-tab"+(S.actType===t?" on":""),onclick:()=>{ S.actType=t; render(); }},`${t}（${S.activities.filter(a=>typeOf(a)===t).length}）`+(S.activities.some(a=>typeOf(a)===t&&str(a.expenseStatus)==="returned")?" ↩":""))))));
+    h("p",{class:"note"},"這個帳號可以共同編輯每份活動計畫的「經費支出」，其他欄位只能查看。修改會自動儲存；確認完成後按「📨 送出檢核」交給園方檢核。園長送來要你確認的計畫會排在最上面。"),
+    reqAll.length ? h("div",{class:"exs-banner req"}, h("b",null,`📤 園長請你確認 ${reqAll.length} 份活動計畫的經費：`),
+      reqAll.map(a=>h("button",{class:"btn sm",onclick:()=>{ S.actType = typeOf(a); render(); setTimeout(()=>{ const el = document.getElementById("exc-"+a.id); if (el) el.scrollIntoView({behavior:"smooth",block:"start"}); }, 60); }},`${typeOf(a).replace("活動計畫","")}｜${str(a.name)}`))) : null,
+    h("div",{class:"exs-sum"}, h("span",{class:"pill exs-req"},`請你確認 ${cnt("requested")}`), h("span",{class:"pill exs-ask"},`已退回園長 ${cnt("asked")}`), h("span",{class:"pill exs-sub"},`待檢核 ${cnt("submitted")}`), h("span",{class:"pill exs-ret"},`退回修改 ${cnt("returned")}`), h("span",{class:"pill exs-ok"},`已檢核 ${cnt("checked")}`)),
+    h("div",{class:"as-tabs"}, ACT_TYPES.map(t=>h("button",{class:"as-tab"+(S.actType===t?" on":""),onclick:()=>{ S.actType=t; render(); }},`${t}（${S.activities.filter(a=>typeOf(a)===t).length}）`+(S.activities.some(a=>typeOf(a)===t&&str(a.expenseStatus)==="requested")?" 📤":"")+(S.activities.some(a=>typeOf(a)===t&&str(a.expenseStatus)==="returned")?" ↩":""))))));
   if (!list.length){ app.append(h("div",{class:"notice"},"這個分類還沒有活動計畫。")); return; }
   S._exAuto = S._exAuto || {};
   list.forEach(a=>{
-    const es = str(a.expenseStatus), locked = es==="submitted" || es==="checked";
+    const es = str(a.expenseStatus), locked = es==="submitted" || es==="checked" || es==="asked";
     const ml = moneyLines(a.expense,{check:true}), st = h("span",{class:"hint",style:"align-self:center;font-size:13px"});
     const tot = h("b",null,money(sumOf(a.expense)));
     const setSt = (t,k) => { st.textContent = t; st.style.color = k==="bad" ? "#b4472f" : (k==="ok" ? "#2f6b4f" : ""); };
@@ -8328,20 +8384,42 @@ function renderActExpense(app){
         toast("已送出經費檢核 📨 已通知管理員");
       });
     }}, es==="returned" ? "📨 修改完成，重新送出" : "📨 送出檢核");
+    /* 園長送來確認：確認完成交回園長，或有疑問退回園長（都可以寫給園長的話） */
+    const replyTa = h("textarea",{class:"in",placeholder:"給園長的話：確認完可留空；有疑問請寫清楚哪裡要園長看",style:"min-height:52px;margin-top:8px"});
+    const reqErr = h("span",{class:"err",style:"align-self:center"});
+    const toOwner = str(a.expenseReqEmail) || EX_OWNER;
+    const reqDone = async (st) => {
+      const nt = replyTa.value.trim();
+      if (st==="asked" && !nt){ reqErr.textContent = "退回請寫有疑問的地方。"; replyTa.focus(); return; }
+      if (!(await saveNow())){ reqErr.textContent = "經費還沒存好，請稍後再試。"; return; }
+      const ex = ml.read();
+      try{ await S.db.doc(ACT_COL+"/"+a.id).update({ expense: ex, expenseBy: exWho(), expenseAt: Date.now(), expenseStatus: st, expenseReplyNote: nt, expenseSubmitAt: Date.now(), expenseSubmitBy: exWho(), expenseSubmitEmail: String((S.d.currentUser||{}).email||"").toLowerCase() }); }
+      catch(e){ reqErr.textContent = String(e && (e.code||e.message)).includes("permission") ? "沒有權限：Firebase 的安全規則還是舊版，請園長到 Firebase 主控台發布最新的 firestore.rules。" : errText(e); return; }
+      exNotice(toOwner, a, st==="asked" ? "💬 活動計畫經費：管理員有疑問" : "✅ 活動計畫經費：管理員已確認", `活動：${str(a.name)}\n支出合計：${money(sumOf(ex))}（${ex.length} 項）\n${st==="asked"?"退回者":"確認者"}：${exWho()}${nt?"\n"+(st==="asked"?"疑問":"說明")+"："+nt:""}`, "活動計畫");
+      toast(st==="asked" ? "已退回園長 💬 已通知" : "已確認完成，交回園長 ✅ 已通知");
+    };
+    const reqBtns = es==="requested" ? h("div",null, replyTa,
+      h("div",{style:"display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px"}, reqErr, h("span",{style:"flex:1"}),
+        h("button",{class:"btn",onclick:()=>reqDone("asked")},"💬 有疑問，退回園長"),
+        h("button",{class:"btn primary",onclick:()=>confirmBox("確認完成，交回園長？",`「${str(a.name)}」經費支出共 ${ml.read().length} 項、合計 ${money(sumOf(ml.read()))}。交回後要等園長檢核完成或退回才能再修改。`,"✅ 確認完成",()=>reqDone("submitted"))},"✅ 確認完成，交回園長"))) : null;
     const withdraw = h("button",{class:"btn",onclick:()=>confirmBox("撤回經費檢核？","撤回後可以再修改，改完要重新送出。","撤回",async()=>{
-      await S.db.doc(ACT_COL+"/"+a.id).update({ expenseStatus:"", expenseBy: exWho(), expenseAt: Date.now() }); toast("已撤回，可以修改了");
+      const back = num(a.expenseReqAt) > num(a.expenseCheckAt) ? "requested" : "";
+      await S.db.doc(ACT_COL+"/"+a.id).update({ expenseStatus:back, expenseBy: exWho(), expenseAt: Date.now() }); toast("已撤回，可以修改了");
     })},"↩ 撤回再修改");
-    app.append(h("div",{class:"card"+(es?" exs-card "+EXST[es][1]:""),style:"cursor:default;display:block;margin-bottom:12px"},
+    app.append(h("div",{id:"exc-"+a.id,class:"card"+(EXST[es]?" exs-card "+EXST[es][1]:""),style:"cursor:default;display:block;margin-bottom:12px"},
       h("div",{style:"display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"},
         h("b",{style:"font-size:17px"},str(a.name)), h("span",{class:"note"},[str(a.semester),str(a.time)].filter(Boolean).join("．")), statusPill(a.status), exPill(a)),
       h("div",{class:"note",style:"margin:4px 0 8px"},[str(a.location)&&"地點："+str(a.location), str(a.target)&&"對象："+str(a.target)].filter(Boolean).join("　")),
       es==="returned" && str(a.expenseCheckNote).trim() ? h("div",{class:"exs-note"},"↩ 退回說明：",str(a.expenseCheckNote)) : null,
       es==="checked" ? h("div",{class:"note",style:"color:#2f6b4f;margin-bottom:6px"},`✅ ${str(a.expenseCheckBy)} 於 ${exTime(a.expenseCheckAt)} 檢核通過`+(str(a.expenseCheckNote).trim()?"：「"+str(a.expenseCheckNote)+"」":"")) : null,
       es==="submitted" ? h("div",{class:"note",style:"margin-bottom:6px"},`📨 已於 ${exTime(a.expenseSubmitAt)} 送出，等待檢核中（不能修改）。`) : null,
+      es==="requested" ? h("div",{class:"exs-msg"},`📤 ${str(a.expenseReqBy)||"園長"} 於 ${exTime(a.expenseReqAt)} 請你確認經費。可以直接修改下面的經費支出，確認後按「✅ 確認完成，交回園長」。`+(str(a.expenseReqNote).trim()?"\n說明："+str(a.expenseReqNote):"")) : null,
+      es==="asked" ? h("div",{class:"note",style:"margin-bottom:6px"},`💬 已於 ${exTime(a.expenseSubmitAt)} 退回園長，等園長修改後再送來（不能修改）。`+(str(a.expenseReplyNote).trim()?"你的疑問：「"+str(a.expenseReplyNote)+"」":"")) : null,
       h("div",{style:"font-weight:700;margin-bottom:4px"},"經費支出 ",h("span",{class:"note"},"（合計 ",tot,"）")),
       ml,
       h("div",{style:"display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"}, st, h("span",{style:"flex:1"}),
-        es==="submitted" ? withdraw : (es==="checked" ? null : submit)),
+        es==="submitted" ? withdraw : (es==="checked"||es==="asked"||es==="requested" ? null : submit)),
+      reqBtns,
       actLast(a) ? h("div",{style:"text-align:right"}, h("span",{class:"note",style:"font-size:12px"},"最後修改："), actLastEl(a)) : null));
   });
 }
