@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L175</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L176</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L175</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L176</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -7574,7 +7574,9 @@ function renderActivities(app){
       h("span",{class:"money"},"支出 "+money(sumOf(a.expense))),
       exPill(a),
       statusPill(a.status),
-      h("button",{class:"btn sm",onclick:e=>{ e.stopPropagation(); viewActivity(a.id); }},"👁 檢視")))));
+      h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        h("button",{class:"btn sm",onclick:e=>{ e.stopPropagation(); viewActivity(a.id); }},"👁 檢視"),
+        (S.d && S.d.isViewAll) ? null : h("button",{class:"btn sm primary",title:"直接進入編輯",onclick:e=>{ e.stopPropagation(); editActivity(a.id); }},"✏️ 編輯"))))));
 }
 
 function importActivities(){
