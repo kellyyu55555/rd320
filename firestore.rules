@@ -72,12 +72,24 @@ service cloud.firestore {
     match /publishers/{id}  { allow read: if isMember() || viewAll(); allow write: if isAdmin(); }
     // 班級、教師與幼兒名單：一般名冊仍由管理者維護；學習區觀察表匯入的幼兒名單，
     // 允許已核准教師新增／更新 roster/children。
-    // 全園幼生名冊：所有管理員（含經費帳號）都可以讀寫，老師看不到
+    // 全園幼生名冊：所有管理員（含經費帳號）都可以讀寫；各班老師可以讀、改、新增自己班級的幼兒（不能刪除、不能移到別班）
     match /students/{id} {
       allow read, write: if isAdmin() || noPlan();
       // 名冊檢視者：可以看全園幼兒，只能修改「身分別」（IEP／疑似特教）
       allow read: if viewAll() || stuViewer() || (isMember() && stuTeacher(resource.data.cls));
-      allow update: if stuViewer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ids', 'updatedAt', 'updatedBy']);
+      allow update: if stuViewer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ids', 'updatedAt', 'updatedBy', 'updatedEmail']);
+      // 各班老師：修改前、修改後的班級都必須是自己的班級，並且要寫上自己的 Email（修改紀錄另存在 studentLog）
+      allow update: if isMember() && !noPlan() && stuTeacher(resource.data.cls) && stuTeacher(request.resource.data.cls) &&
+        request.resource.data.get('updatedEmail', '') == myEmail();
+      allow create: if isMember() && !noPlan() && stuTeacher(request.resource.data.cls) &&
+        request.resource.data.get('updatedEmail', '') == myEmail();
+    }
+    // 幼生名冊編輯紀錄：誰、什麼時候、改了哪位幼兒的哪些欄位。管理員可以看；老師、檢視者只能新增自己的紀錄，不能改也不能刪
+    match /studentLog/{id} {
+      allow read: if isAdmin() || noPlan() || viewAll();
+      allow create: if (isAdmin() || noPlan()) ||
+        (isSignedIn() && request.resource.data.email == myEmail() &&
+          (stuViewer() || (isMember() && stuTeacher(request.resource.data.cls))));
     }
     // 名冊檢視者名單（管理員在名冊頁設定）
     match /config/studentAccess {
