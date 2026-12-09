@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L175</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L176</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L175</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L176</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15465,6 +15465,191 @@ function mount(){
 }
 function sync(d,on){D=d;if(!on)return;mount();if(!me())return;subscribe();render()}
 window.WorksheetUI={sync,CATS};
+})();
+</script>
+
+<script>
+/* ===== 通用：復原上一步／重做 =====
+   沒有自己「復原」功能的編輯畫面（活動計畫、特教業務、幼生名冊、各式表格、學習觀察、衛教宣導、學習單…）都適用：
+   記住每一格（文字、下拉選單、勾選框、可編輯文字區）改之前的內容，按右下角 ↶ 或 Ctrl+Z 就把那一格改回去，
+   並送出原本的 input／change 事件，讓各頁面原本的自動儲存把復原後的內容存回雲端（不會自動儲存的頁面，記得按儲存）。
+   已經有自己復原功能的畫面（教學計畫、週誌、會議紀錄、會議預告、公文、工作計畫、作息表、行事曆…）用原本的，這裡不重複出現。 */
+(function(){
+  const MAX = 200, IDLE = 900;
+  const stacks = new Map();          // 畫面 → { u:[復原], r:[重做] }
+  const known = new WeakMap();       // 欄位 → 目前記住的內容
+  let pend = null, pendT = null, replaying = false, ownC = null, ownT = 0;
+  const SKIP = /^(button|submit|reset|file|image|hidden|password|search)$/i;
+  const DLG = '[role="dialog"],[aria-modal="true"],dialog[open],.modal';
+
+  const host = t => {
+    if (!t || t.nodeType!==1 || t.closest("#rd-undo,[data-noundo]")) return null;
+    if (t.isContentEditable){ let x = t; while (x.parentElement && x.parentElement.isContentEditable) x = x.parentElement; return x; }
+    if (t.matches("textarea,select")) return (t.disabled||t.readOnly) ? null : t;
+    if (t.matches("input")){
+      if (SKIP.test(t.type) || t.disabled || t.readOnly) return null;
+      if (/搜尋|篩選|查詢|search/i.test(t.placeholder||"")) return null;
+      return t; }
+    return null; };
+  const kindOf = el => el.isContentEditable ? "ce" : el.type==="checkbox" ? "check" : el.type==="radio" ? "radio" : (el.tagName==="SELECT" ? (el.multiple ? "multi" : "sel") : "text");
+  const val = el => { const k = kindOf(el);
+    return k==="ce" ? el.innerHTML : (k==="check"||k==="radio") ? el.checked : k==="multi" ? JSON.stringify([...el.options].map(o=>o.selected)) : el.value; };
+  const norm = v => String(v).replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").replace(/\s+/g,"");
+  const sigOf = el => { const a = [el.tagName, el.type||"", el.name||"", el.id||"", el.getAttribute("placeholder")||"", el.getAttribute("aria-label")||""];
+    Object.keys(el.dataset||{}).sort().forEach(k=>a.push(k+"="+el.dataset[k])); return a.join("|"); };
+  const fields = scope => [...(scope||document).querySelectorAll('input,textarea,select,[contenteditable]')].map(host).filter((x,i,arr)=>x && arr.indexOf(x)===i);
+  const vis = el => !!(el && el.isConnected && el.getClientRects().length);
+
+  /* 目前是哪個畫面（開著的視窗優先，否則看目前分頁） */
+  const headOf = d => { const h = d && d.querySelector("h1,h2,h3"); return h ? h.textContent.trim().slice(0,40) : ""; };
+  const viewName = () => { let a = "", b = "";
+    try{ const r = document.querySelector('[x-data="kgApp()"]'); a = (r && r._x_dataStack && r._x_dataStack[0] && r._x_dataStack[0].view) || ""; }catch(_){}
+    try{ if (typeof S!=="undefined" && S && S.view) b = S.view; }catch(_){}
+    return a+"/"+b; };
+  const topDlg = () => { const ds = [...document.querySelectorAll(DLG)].filter(vis); return ds[ds.length-1] || null; };
+  const ctxOf = el => { const d = el.closest(DLG); return d ? "d:"+headOf(d) : "v:"+viewName(); };
+  const curCtx = () => { const d = topDlg(); return d ? "d:"+headOf(d) : "v:"+viewName(); };
+  const scopeOf = ctx => { if (ctx.startsWith("d:")){ const d = topDlg(); return d && "d:"+headOf(d)===ctx ? d : null; } return document; };
+
+  /* 這個畫面已經有自己的復原按鈕，就用原本的 */
+  const ownUndo = () => { const now = Date.now(); if (ownC!==null && now-ownT<400) return ownC; ownT = now;
+    let r = false;
+    try{ if (typeof edCtx==="function" && edCtx()) r = true; }catch(_){}
+    if (!r) r = [...document.querySelectorAll('#tp-undo,#kb-undo,[data-undo],[title*="Ctrl+Z"],[title^="復原"]')].some(e=>!e.closest("#rd-undo") && vis(e));
+    return ownC = r; };
+
+  const stOf = ctx => { let s = stacks.get(ctx); if (!s){ s = { u:[], r:[] }; stacks.set(ctx, s); } return s; };
+  const push = e => { const s = stOf(e.ctx); s.u.push(e); if (s.u.length>MAX) s.u.shift(); s.r = []; ubtn(); };
+  const mk = (el, extra) => { const sg = sigOf(el), sc = scopeOf(ctxOf(el)) || document;
+    return Object.assign({ el, sig:sg, idx:fields(sc).filter(x=>sigOf(x)===sg).indexOf(el), ctx:ctxOf(el), kind:kindOf(el) }, extra); };
+
+  function flush(){
+    clearTimeout(pendT); const p = pend; pend = null; if (!p) return;
+    const after = val(p.el); known.set(p.el, after);
+    if (p.before===after) return;
+    push(mk(p.el, { before:p.before, after }));
+  }
+  function onEv(ev){
+    if (replaying) return;
+    const el = host(ev.target); if (!el) return;
+    if (ownUndo()){ known.set(el, val(el)); return; }
+    const k = kindOf(el);
+    if (k==="radio"){
+      if (ev.type!=="change" || !el.checked) return; flush();
+      const g = el.name ? [...(el.form||document).querySelectorAll('input[type="radio"]')].filter(r=>r.name===el.name) : [el];
+      const prev = g.find(r=>r!==el && known.get(r)===true) || null, was = known.get(el)===true;
+      g.forEach(r=>known.set(r, r.checked));
+      if (was && !prev) return;
+      push(mk(el, { prev: prev ? mk(prev,{}) : null, before:false, after:true })); return;
+    }
+    if (k==="check" || k==="sel" || k==="multi"){
+      if (ev.type!=="change") return; flush();
+      const after = val(el), before = known.has(el) ? known.get(el) : (k==="check" ? !after : undefined);
+      known.set(el, after);
+      if (before===undefined || before===after) return;
+      push(mk(el, { before, after })); return;
+    }
+    /* 文字：連續打字算同一步，停下來（或換一格）才記成一步 */
+    if (ev.type==="change"){ if (pend && pend.el===el) flush(); return; }
+    if (pend && (pend.el===el || (!pend.el.isConnected && pend.sig===sigOf(el)))){ pend.el = el; }
+    else {
+      flush();
+      if (!known.has(el)){ known.set(el, val(el)); return; }
+      pend = { el, sig:sigOf(el), before:known.get(el) }; ubtn();
+    }
+    clearTimeout(pendT); pendT = setTimeout(flush, IDLE);
+  }
+  document.addEventListener("input", onEv, true);
+  document.addEventListener("change", onEv, true);
+  const remember = t => { const el = host(t); if (el && !(pend && pend.el===el)) known.set(el, val(el)); };
+  document.addEventListener("focusin", e => remember(e.target), true);
+  document.addEventListener("pointerdown", e => { const t = e.target; if (!t || !t.closest) return; const lb = t.closest("label"); remember(lb && lb.control ? lb.control : t); }, true);
+  document.addEventListener("focusout", e => { if (pend && pend.el===host(e.target)) flush(); }, true);
+
+  /* 找回要復原的那一格（畫面重畫過的話，用位置＋內容找） */
+  function locate(e, expect){
+    if (e.el && e.el.isConnected) return e.el;
+    const sc = scopeOf(e.ctx); if (!sc) return null;
+    const cand = fields(sc).filter(x=>sigOf(x)===e.sig);
+    const ok = x => e.kind==="check"||e.kind==="radio" ? val(x)===expect : norm(val(x))===norm(expect);
+    if (cand[e.idx] && ok(cand[e.idx])) return cand[e.idx];
+    const m = cand.filter(ok); return m.length===1 ? m[0] : null;
+  }
+  const fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles:true }));
+  function setVal(el, v, k){
+    if (k==="check"){ if (el.checked!==v) el.click(); return; }
+    if (k==="ce"){ el.innerHTML = v; fire(el,"input"); return; }
+    if (k==="multi"){ const a = JSON.parse(v); [...el.options].forEach((o,i)=>o.selected=!!a[i]); fire(el,"input"); fire(el,"change"); return; }
+    el.value = v; fire(el,"input"); fire(el,"change");
+  }
+  function flash(el){
+    if (!el || !el.isConnected) return;
+    const r = el.getBoundingClientRect(); if (r.top<60 || r.bottom>innerHeight-60) el.scrollIntoView({ block:"center" });
+    const o = el.style.outline, oo = el.style.outlineOffset; el.style.outline = "3px solid #f0b429"; el.style.outlineOffset = "2px";
+    setTimeout(()=>{ el.style.outline = o; el.style.outlineOffset = oo; }, 1000);
+  }
+  function apply(e, undo){
+    replaying = true;
+    try{
+      if (e.kind==="radio"){
+        const me = locate(e, undo ? true : false); if (!me) return false;
+        if (undo){ const p = e.prev && locate(e.prev, false);
+          if (p){ p.click(); known.set(p, true); flash(p); }
+          else { me.checked = false; fire(me,"input"); fire(me,"change"); flash(me); } }
+        else { me.click(); flash(me); }
+        known.set(me, me.checked); return true;
+      }
+      const el = locate(e, undo ? e.after : e.before); if (!el) return false;
+      setVal(el, undo ? e.before : e.after, e.kind);
+      const now = el.isConnected ? el : locate(e, undo ? e.before : e.after);
+      if (now){ known.set(now, val(now)); flash(now); }
+      return true;
+    } finally { replaying = false; }
+  }
+  function go(dir){
+    flush();
+    const s = stacks.get(curCtx()), from = s ? (dir<0 ? s.u : s.r) : [], to = s ? (dir<0 ? s.r : s.u) : [];
+    while (from.length){ const e = from.pop(); if (apply(e, dir<0)){ to.push(e); say(dir<0 ? "已復原上一步" : "已重做"); ubtn(); return; } }
+    say(dir<0 ? "沒有更早的步驟可以復原" : "沒有可以重做的步驟"); ubtn();
+  }
+
+  /* 右下角按鈕＋提示 */
+  let bar = null, tip = null, tipT = null;
+  function say(t){
+    if (!tip){ tip = document.createElement("div"); tip.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;background:#2f2a20;color:#fff;font-size:15px;font-weight:700;padding:8px 16px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none;transition:opacity .2s"; document.body.appendChild(tip); }
+    tip.textContent = t; tip.style.opacity = "1"; clearTimeout(tipT); tipT = setTimeout(()=>tip.style.opacity = "0", 1600);
+  }
+  function ubtn(){
+    if (!bar){
+      bar = document.createElement("div"); bar.id = "rd-undo";
+      bar.style.cssText = "position:fixed;right:16px;bottom:44px;z-index:9998;display:none;gap:8px";
+      const b = (txt, title, dir) => { const x = document.createElement("button"); x.type = "button"; x.textContent = txt; x.title = title; x.setAttribute("aria-label", title);
+        x.style.cssText = "width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)";
+        x.addEventListener("mousedown", ev=>ev.preventDefault());   // 不要搶走游標，打到一半也能按
+        x.onclick = () => go(dir); return x; };
+      bar.append(b("↶","復原上一步（Ctrl+Z）",-1), b("↷","重做（Ctrl+Y）",1));
+      document.body.appendChild(bar);
+    }
+    const c = curCtx(), s = stacks.get(c), u = (s ? s.u.length : 0) + (pend && ctxOf(pend.el)===c ? 1 : 0), r = s ? s.r.length : 0;
+    const show = !ownUndo() && (u>0 || r>0);
+    bar.style.display = show ? "flex" : "none"; if (!show) return;
+    [[bar.children[0], u<=0], [bar.children[1], r<=0]].forEach(([x,off])=>{ x.disabled = off; x.style.opacity = off ? ".45" : "1"; x.style.cursor = off ? "default" : "pointer"; });
+  }
+  /* 定時：記住畫面上每一格目前的內容（程式自己改的值也跟著更新）、關掉的視窗／換掉的分頁就清掉它的步驟 */
+  setInterval(()=>{
+    if (!ownUndo()) fields(document).forEach(el=>{ if (!(pend && pend.el===el)) known.set(el, val(el)); });
+    const cur = curCtx(), dlg = cur.startsWith("d:"), v = "v:"+viewName();
+    [...stacks.keys()].forEach(k=>{ if (k===cur) return; if (k.startsWith("d:") && !dlg) stacks.delete(k); if (k.startsWith("v:") && k!==v) stacks.delete(k); });
+    ubtn();
+  }, 800);
+  document.addEventListener("keydown", e=>{
+    if (!(e.ctrlKey||e.metaKey) || e.altKey || ownUndo()) return;
+    const t = document.activeElement, typing = t && (t.tagName==="TEXTAREA" || (t.tagName==="INPUT" && !/^(checkbox|radio|button|file|date|color|range)$/i.test(t.type)) || t.isContentEditable);
+    if (typing) return;   // 正在打字時，Ctrl+Z 交給瀏覽器（復原這一格剛打的字）
+    const k = (e.key||"").toLowerCase(), s = stacks.get(curCtx());
+    if (k==="z" && !e.shiftKey){ if (!(s && s.u.length) && !pend) return; e.preventDefault(); go(-1); }
+    else if (k==="y" || (k==="z" && e.shiftKey)){ if (!(s && s.r.length)) return; e.preventDefault(); go(1); }
+  });
 })();
 </script>
 
