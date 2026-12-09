@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L174</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L175</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L174</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L175</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6787,6 +6787,10 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .tc-src.tc-manual{background:#e8f3ec;border-color:#bcd8c6;color:#2f6b45}
 #kb .tc-src.tc-ed{background:#fde8e1;border-color:#e9b8a8;color:#9a3a24}
 #kb .tc-a{display:flex;gap:6px;flex-wrap:wrap}
+#kb .tc-g{flex:1;min-width:0;display:flex;flex-direction:column}
+#kb .tc-it{display:flex;gap:12px;align-items:flex-start}
+#kb .tc-it+.tc-it{border-top:1px dotted var(--line);margin-top:8px;padding-top:8px}
+#kb .tc-tm{display:block;color:var(--muted);font-size:12px}
 #kb .tc-pks{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
 #kb .tc-pk{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
 #kb .tc-pk.done{opacity:.6;background:#f6f6f2}
@@ -8661,6 +8665,9 @@ function icsDialog(){
   };
   icsPost("link").then(j=>{ show(j); if (!j.updatedAt) icsPost("refresh").catch(()=>{}); }, e=>box.replaceChildren(h("div",{class:"err"},icsErr(e))));
 }
+/* 老師行事曆：同一天（同樣的起訖日期）的項目合併成一列，只顯示一次日期（只改畫面，不動資料） */
+function tcGroup(items){ const out = []; items.forEach(x=>{ const g = out[out.length-1];
+  if (g && str(g[0].date)===str(x.date) && str(g[0].date2)===str(x.date2)) g.push(x); else out.push([x]); }); return out; }
 function renderTeacherCal(app){
   const T = S.tc;
   if (!T.got){ app.append(h("div",{class:"notice"}, T.err ? "讀不到老師行事曆：請確認已在 Firebase 發布新的 firestore.rules。" : (S.stale ? "目前連不到資料，請稍後再重新整理。" : "老師行事曆載入中…"))); return; }
@@ -8686,17 +8693,18 @@ function renderTeacherCal(app){
     const [y,m] = k.split("-");
     app.append(h("section",{class:"intro calm"+(k===today.slice(0,7)?" now":"")},
       h("div",{class:"calh"},h("b",null,`${+y-1911}年${+m}月`),h("span",null,`${items.length} 項`)),
-      h("div",{class:"tc-list"}, items.map(x=>h("div",{class:"tc-row"+(str(x.date2||x.date)<today?" past":"")},
-        h("div",{class:"tc-d"}, h("b",null,tcWhen(x)), str(x.time) ? h("small",null,str(x.time)) : null),
-        h("div",{class:"tc-t"}, h("div",{style:"white-space:pre-wrap"},str(x.text)),
-          h("div",{class:"tc-m"}, str(x.place) ? h("span",null,"📍 "+str(x.place)) : null,
-            h("span",{class:"tc-src tc-"+(TC_SRC[x.src]?x.src:"manual")}, TC_SRC[x.src]||"其他"),
-            S.isAdmin && x.edited && tcAuto(x) ? h("span",{class:"tc-src tc-ed",title:"管理員修改過，不會再被自動覆蓋"},"已修改") : null)),
-        S.isAdmin ? h("div",{class:"tc-a"},
-          h("button",{class:"btn sm",onclick:()=>tcEdit(x)},"編輯"),
-          h("button",{class:"btn sm danger",onclick:()=>confirmBox("刪除這個項目？", str(x.text).slice(0,80) + (x.src!=="manual" ? "\n（刪除後不會再自動加回來）" : ""), "刪除", ()=>
-            (x.src==="manual" ? S.db.doc(TC_COL+"/"+x.id).delete() : S.db.doc(TC_COL+"/"+x.id).update({ deleted:true, updatedAt:Date.now(), updatedBy:exWho() }))
-              .then(()=>toast("已刪除")))},"刪除")) : null)))));
+      h("div",{class:"tc-list"}, tcGroup(items).map(g=>h("div",{class:"tc-row"+(str(g[0].date2||g[0].date)<today?" past":"")},
+        h("div",{class:"tc-d"}, h("b",null,tcWhen(g[0])), g.length===1 && str(g[0].time) ? h("small",null,str(g[0].time)) : null),
+        h("div",{class:"tc-g"}, g.map(x=>h("div",{class:"tc-it"},
+          h("div",{class:"tc-t"}, g.length>1 && str(x.time) ? h("small",{class:"tc-tm"},str(x.time)) : null, h("div",{style:"white-space:pre-wrap"},str(x.text)),
+            h("div",{class:"tc-m"}, str(x.place) ? h("span",null,"📍 "+str(x.place)) : null,
+              h("span",{class:"tc-src tc-"+(TC_SRC[x.src]?x.src:"manual")}, TC_SRC[x.src]||"其他"),
+              S.isAdmin && x.edited && tcAuto(x) ? h("span",{class:"tc-src tc-ed",title:"管理員修改過，不會再被自動覆蓋"},"已修改") : null)),
+          S.isAdmin ? h("div",{class:"tc-a"},
+            h("button",{class:"btn sm",onclick:()=>tcEdit(x)},"編輯"),
+            h("button",{class:"btn sm danger",onclick:()=>confirmBox("刪除這個項目？", str(x.text).slice(0,80) + (x.src!=="manual" ? "\n（刪除後不會再自動加回來）" : ""), "刪除", ()=>
+              (x.src==="manual" ? S.db.doc(TC_COL+"/"+x.id).delete() : S.db.doc(TC_COL+"/"+x.id).update({ deleted:true, updatedAt:Date.now(), updatedBy:exWho() }))
+                .then(()=>toast("已刪除")))},"刪除")) : null))))))));
   });
   if (S.isAdmin && del.length) app.append(h("details",{class:"tc-del"},
     h("summary",null,`🗑 已刪除的自動項目（${del.length}）`),
