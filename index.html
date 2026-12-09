@@ -2067,7 +2067,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1208-L172</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1209-L173</footer>
     </div>
   </template>
 
@@ -4915,7 +4915,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1208-L172</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1209-L173</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -11720,8 +11720,8 @@ async function odSeed(btn){
     toast("已帶入兩份範例"); render();
   }catch(e){ if (btn) btn.disabled = false; alert("帶入失敗："+errText(e)); }
 }
-/* ---------- 全園幼生名冊（僅管理員；老師看不到） ---------- */
-const STU_COL = "students", STU_UP_COL = "studentUploads";
+/* ---------- 全園幼生名冊（管理員看全園；各班老師看、改自己班級，修改會記錄在 studentLog） ---------- */
+const STU_COL = "students", STU_UP_COL = "studentUploads", STU_LOG_COL = "studentLog";
 const STU_FOLDER = "https://drive.google.com/drive/folders/1iEJl3No3irxFpIqSd97Gjmhvqn3QxMJA";
 const STU_CLS0 = ["梔子花班","山茶花班","風鈴草班","仙草花班","幸運草班"];
 const STU_GR = ["大班","中班","小班","幼幼班"];
@@ -11773,6 +11773,28 @@ function stuEnrollYear(x){
 const stuTime = ms => { const d = new Date(num(ms)), p = n=>String(n).padStart(2,"0"); return `${d.getFullYear()-1911}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const stuLive = x => (str(x.status)||"在學")!=="離園";
 const stuWho = () => str(S.d.myName)||((S.d.currentUser||{}).email||"");
+const stuMail = () => str((S.d.currentUser||{}).email).toLowerCase();
+/* 編輯紀錄：欄位名稱 */
+const STU_FLD = { cls:"班級", no:"座號", name:"姓名", gender:"性別", birthday:"出生日期", idno:"身分證字號", ids:"身分別", grade:"班別", entry:"入園身分",
+  fatherName:"父親姓名", fatherPhone:"父親電話", motherName:"母親姓名", motherPhone:"母親電話", otherName:"其他家人", otherRel:"與幼兒關係", otherPhone:"其他家人電話",
+  parent:"家長（舊欄位）", relation:"關係（舊欄位）", phone:"電話（舊欄位）", address:"地址", enrollDate:"入學日期", enrollYear:"入學學年", status:"狀態", leaveDate:"離園日期", note:"備註" };
+const stuVal = v => Array.isArray(v) ? v.join("、") : str(v);
+/* 比對修改前後，回傳有變的欄位 [{k,from,to}] */
+function stuDiff(before, after){
+  return Object.keys(after).filter(k=>STU_FLD[k] && stuVal((before||{})[k])!==stuVal(after[k])).map(k=>({ k, from:stuVal((before||{})[k]), to:stuVal(after[k]) }));
+}
+/* 寫入幼兒資料，同時留下一筆編輯紀錄（同一批次，一起成功或一起失敗） */
+async function stuWrite(act, x, data){
+  const b = S.db.batch(), ref = x ? S.db.doc(STU_COL+"/"+x.id) : S.db.collection(STU_COL).doc();
+  const ch = act==="刪除" ? [] : stuDiff(act==="新增" ? {} : x, data);
+  if (act==="修改" && !ch.length) return false;
+  if (act==="刪除") b.delete(ref); else if (act==="新增") b.set(ref, data); else b.update(ref, data);
+  const src = Object.assign({}, x||{}, data);
+  b.set(S.db.collection(STU_LOG_COL).doc(), { sid:ref.id, act, year:+src.year||S.stu.year, cls:str(src.cls), oldCls:x?str(x.cls):"", name:str(src.name), changes:ch,
+    at:Date.now(), by:stuWho(), email:stuMail(), role: stuAdm() ? "管理員" : stuVw() ? "名冊檢視者" : "老師" });
+  await b.commit();
+  return true;
+}
 const stuFam = x => [["父",x.fatherName,x.fatherPhone],["母",x.motherName,x.motherPhone],[str(x.otherRel)||"其他",x.otherName||x.parent,x.otherPhone||x.phone]].filter(r=>str(r[1])||str(r[2]));
 /* 身分別；舊資料的「經濟弱勢」一律顯示為「特殊境遇」 */
 const stuIds = x => [...new Set((Array.isArray(x.ids) ? x.ids : str(x.ids).split(/[、,，\s]+/)).map(t=>str(t).trim()).filter(Boolean).map(t=>t==="經濟弱勢"?"特殊境遇":(t==="特殊教育"||/^特殊教育[(（]?IEP[)）]?$/i.test(t))?"特殊教育（IEP）":t))];
@@ -11829,7 +11851,7 @@ function stuStart(){
     const cs = stuMyCls(), part = {}, seen = new Set();
     const subs = cs.map(c=>S.db.collection(STU_COL).where("year","==",T.year).where("cls","==",c).onSnapshot(s=>{
       part[c] = s.docs.map(x=>({id:x.id,...x.data()})); seen.add(c);
-      T.list = [].concat(...Object.values(part)); T.got = seen.size>=cs.length; T.err = ""; if (S.view==="students" && !$("#kb-layer .modal")) render(); },
+      T.list = [].concat(...Object.values(part)); T.got = seen.size>=cs.length; T.err = ""; if (S.view==="students" && !$("#kb-layer .modal") && !(T.inline && document.activeElement && document.activeElement.classList.contains("stu-ci"))) render(); },
       e=>{ T.got = true; T.err = errText(e); if (S.view==="students") render(); }));
     T.unsub = () => subs.forEach(f=>f());
     if (!cs.length){ T.got = true; T.list = []; }
@@ -11847,6 +11869,7 @@ const stuAdm = () => !!S.realAdmin || !!(S.d && S.d.restrictedPW);
 const stuVw = () => !stuAdm() && !!(S.d && S.d.isStuViewer);            // 名冊檢視者：全園
 const stuTch = () => !stuAdm() && !stuVw();                              // 一般老師：只看自己班
 const stuRO = () => !stuAdm();
+const stuCanEdit = () => stuAdm() || stuTch();                       // 管理員、各班老師（自己班級）可以編輯
 /* 老師的班級：管理者後台「老師／班級配對」中，名字和自己的帳號姓名相同的班級 */
 function stuMyCls(){
   const nm = t => String(t||"").replace(/\s+/g,"").replace(/老師$/,""), me = nm(S.d && S.d.myName);
@@ -11861,23 +11884,28 @@ function renderStudents(app){
   app.append(h("section",{class:"intro"},
     h("p",{class:"note"},ORG_NAME),
     h("h1",null,"全園幼生名冊"),
-    stuTch() ? h("p",{class:"note",style:"color:#2f5597;font-weight:700"},`👀 您可以查看自己班上（${stuMyCls().join("、")}）的幼兒資料；如需修改請告訴管理員。`) : null,
+    stuTch() ? h("p",{class:"note",style:"color:#2f5597;font-weight:700"},`✏️ 您可以查看並修改自己班上（${stuMyCls().join("、")}）的幼兒資料。每次修改都會記錄修改的人和時間，管理員看得到。`) : null,
     stuVw() ? h("p",{class:"note",style:"color:#2f5597;font-weight:700"},"👀 檢視權限：可以查看全園幼兒資料，並勾選或取消每位幼兒的「IEP」「疑似特教」。其他資料只有管理員可以修改。") : null,
-    stuRO() ? null : h("p",{class:"note"},"🔑 只有管理員看得到，老師看不到。可以手動新增，或從 Excel 匯入。「今天年紀」以今天日期計算；「班別」依出生日期與該學年度 9 月 1 日自動判斷（也可以手動指定）。"),
+    stuRO() ? null : h("p",{class:"note"},"🔑 管理員看得到全園；各班老師只看得到、改得到自己班級（修改會留下紀錄）。可以手動新增，或從 Excel 匯入。「今天年紀」以今天日期計算；「班別」依出生日期與該學年度 9 月 1 日自動判斷（也可以手動指定）。"),
     (S.realAdmin && !(S.d && S.d.restrictedPW)) ? h("button",{class:"btn sm",style:"margin-top:6px",onclick:()=>stuAccessView()},"👥 名冊檢視權限設定") : null,
+    stuAdm() ? h("button",{class:"btn sm",style:"margin-top:6px;margin-left:6px",onclick:()=>stuLogView(null)},"📝 編輯紀錄") : null,
     h("div",{class:"stu-top"},
       h("label",{class:"stu-yr"},"學年度 ", h("select",{class:"in",onchange:e=>{ T.year=+e.target.value; render(); }}, years.map(y=>h("option",{value:y,selected:y===T.year},y+" 學年度")))),
-      h("div",{class:"as-tabs"}, (stuTch() ? [["class","🏫 班級"]] : [["class","🏫 班級"],["all","🌳 全園"],["left",`🚪 已離園（${T.list.filter(x=>str(x.status)==="離園").length}）`]]).map(([k,l])=>h("button",{class:"as-tab"+(T.tab===k?" on":""),onclick:()=>{ T.tab=k; render(); }},l))))));
+      h("div",{class:"as-tabs"}, (stuTch() ? [["class","🏫 班級"],["left",`🚪 已離園（${T.list.filter(x=>str(x.status)==="離園").length}）`]] : [["class","🏫 班級"],["all","🌳 全園"],["left",`🚪 已離園（${T.list.filter(x=>str(x.status)==="離園").length}）`]]).map(([k,l])=>h("button",{class:"as-tab"+(T.tab===k?" on":""),onclick:()=>{ T.tab=k; render(); }},l))))));
   if (T.err){ app.append(h("div",{class:"notice"},"讀取名冊失敗：",T.err,"（如果顯示沒有權限，請先部署最新的 firestore.rules）")); return; }
   if (!T.got){ app.append(h("div",{class:"notice"},"讀取中…")); return; }
   /* 最新修改：整份名冊最近一次的修改日期與人員 */
   const last = T.list.filter(x=>num(x.updatedAt)>0).sort((a,b)=>num(b.updatedAt)-num(a.updatedAt))[0];
   if (last) app.append(h("div",{class:"stu-last"},"🕒 名冊最新修改：", h("b",null,stuTime(last.updatedAt)), str(last.updatedBy)?`　${str(last.updatedBy)}`:"", h("span",{class:"note"},`（${str(last.cls)} ${str(last.name)}）`)));
-  if (stuTch()) T.tab = "class";
+  if (stuTch() && T.tab==="all") T.tab = "class";
   return T.tab==="all" ? stuRenderAll(app, T) : T.tab==="left" ? stuRenderLeft(app, T) : stuRenderClass(app, T);
 }
 
 function stuToolbar(T, list, title){
+  if (stuTch()) return h("div",{class:"toolbar stu-tools"},
+    h("button",{class:"btn primary",onclick:()=>stuEdit(null, T.cls)},"＋ 新增幼兒"),
+    h("button",{class:"btn"+(T.inline?" primary":""),onclick:()=>{ T.inline=!T.inline; render(); }}, T.inline ? "✅ 完成表格編輯" : "✏️ 直接在表格中編輯"),
+    h("button",{class:"btn",onclick:()=>stuPrint(list, title, T)},"🖨️ 列印"));
   if (stuRO()) return h("div",{class:"toolbar stu-tools"}, h("button",{class:"btn",onclick:()=>stuPrint(list, title, T)},"🖨️ 列印"));
   return h("div",{class:"toolbar stu-tools"},
     h("button",{class:"btn primary",onclick:()=>stuEdit(null, T.tab==="class" ? T.cls : "")},"＋ 新增幼兒"),
@@ -11913,9 +11941,9 @@ function stuCell(x, k, opt){
     if (nv===val) return;
     if (k==="name" && !nv){ el.value = val; toast("姓名不能空白"); return; }
     el.classList.add("saving");
-    const up = { [k]:nv, updatedAt:Date.now(), updatedBy:stuWho() };
+    const up = { [k]:nv, updatedAt:Date.now(), updatedBy:stuWho(), updatedEmail:stuMail() };
     if (k==="status" && nv==="離園"){ const ld = prompt(`「${str(x.name)}」的離園日期？（例如 115.11.20 或 2026-11-20）`, str(x.leaveDate) ? stuRoc(x.leaveDate) : stuTime(Date.now()).slice(0,9)); if (ld===null){ el.value = val; return; } up.leaveDate = stuDate(ld); }
-    try{ await S.db.doc(STU_COL+"/"+x.id).update(up); Object.assign(x, up); el.classList.remove("saving"); el.classList.add("saved"); setTimeout(()=>el.classList.remove("saved"),1200); }
+    try{ await stuWrite("修改", x, up); Object.assign(x, up); el.classList.remove("saving"); el.classList.add("saved"); setTimeout(()=>el.classList.remove("saved"),1200); }
     catch(e){ el.classList.remove("saving"); el.classList.add("bad"); toast("儲存失敗："+errText(e)); }
   };
   el.addEventListener("change", save);
@@ -11940,7 +11968,7 @@ function stuTableInline(list, T, withCls){
 }
 function stuTable(list, T, withCls){
   if (!list.length) return h("div",{class:"notice"},"沒有符合的幼兒資料。");
-  if (T.inline && !stuRO()) return stuTableInline(list, T, withCls);
+  if (T.inline && stuCanEdit()) return stuTableInline(list, T, withCls);
   const th = ["座號",...(withCls?["班級"]:[]),"姓名","性別","班別","出生日期","身分證字號","今天年紀","入學學年／日期","父親","母親","其他家人","身分別","最後修改",""];
   const fam = (n,p,r) => (str(n)||str(p)) ? h("div",{class:"stu-fam"}, r?h("small",null,r+"　"):null, h("b",null,str(n)||"—"), str(p)?h("div",{class:"ph"},"📞 "+str(p)):null) : h("span",{class:"note"},"—");
   return h("div",{class:"stu-wrap stu-full"}, h("table",{class:"stu-tb"},
@@ -11951,9 +11979,9 @@ function stuTable(list, T, withCls){
       h("td",{class:"c"},stuBirthEl(x.birthday)), h("td",{class:"c idno"},str(x.idno)||h("span",{class:"note"},"—")), h("td",{class:"c"},stuAgeNow(x.birthday)),
       h("td",{class:"c"}, stuEnrollYear(x) ? h("div",null,stuEnrollYear(x)+" 學年") : h("span",{class:"note"},"—"), str(x.enrollDate) ? h("div",{class:"note",style:"font-size:11px"},stuRoc(x.enrollDate)) : null),
       h("td",null,fam(x.fatherName,x.fatherPhone)), h("td",null,fam(x.motherName,x.motherPhone)), h("td",null,fam(x.otherName||x.parent,x.otherPhone||x.phone,str(x.otherRel)||str(x.relation))),
-      h("td",null, stuRO() ? stuSpedChips(x) : stuIds(x).filter(t=>t!=="一般生").map(t=>h("span",{class:"stu-tag"},t))),
+      h("td",null, stuVw() ? stuSpedChips(x) : stuIds(x).filter(t=>t!=="一般生").map(t=>h("span",{class:"stu-tag"},t))),
       h("td",{class:"upd"}, num(x.updatedAt) ? [h("div",null,stuTime(x.updatedAt)), h("div",{class:"note"},str(x.updatedBy))] : h("span",{class:"note"},"—")),
-      h("td",{class:"c act"}, stuRO() ? null : h("button",{class:"btn sm",onclick:()=>stuEdit(x)},"編輯")))))));
+      h("td",{class:"c act"}, stuCanEdit() ? h("button",{class:"btn sm",onclick:()=>stuEdit(x)},"編輯") : null))))));
 }
 function stuRenderClass(app, T){
   const L = stuClsList(); if (!T.cls || !L.includes(T.cls) || (!T.picked && !T.list.some(x=>x.cls===T.cls))) T.cls = L.find(c=>T.list.some(x=>x.cls===c)) || L[0];
@@ -12001,7 +12029,7 @@ function stuSpedChips(x){
     return h("button",{type:"button",class:"stu-chip"+(on?" on":""),title:on?"按一下取消":"按一下勾選",onclick:async e=>{
       const nx = on ? cur.filter(v=>v!==t) : [...cur.filter(v=>v!=="一般生"), t];
       e.target.disabled = true;
-      try{ await S.db.doc(STU_COL+"/"+x.id).update({ ids: nx.length ? nx : ["一般生"], updatedAt:Date.now(), updatedBy:stuWho() }); toast(`${str(x.name)}：${on?"取消":"勾選"}「${t}」`); }
+      try{ await stuWrite("修改", x, { ids: nx.length ? nx : ["一般生"], updatedAt:Date.now(), updatedBy:stuWho(), updatedEmail:stuMail() }); toast(`${str(x.name)}：${on?"取消":"勾選"}「${t}」`); }
       catch(er){ e.target.disabled = false; toast("儲存失敗："+errText(er)); }
     }}, (on?"☑ ":"☐ ")+(t==="特殊教育（IEP）"?"IEP":t)); }), other.map(t=>h("span",{class:"stu-tag"},t)));
 }
@@ -12021,6 +12049,35 @@ function stuAccessView(){
         err.textContent = ""; list.push(m); inp.value = ""; await save(); }},"＋ 開放")), err),
     h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"))));
 }
+/* 管理員：編輯紀錄（誰、什麼時候、改了什麼）。x 有值＝只看這位幼兒 */
+function stuLogView(x){
+  const box = h("div",null,h("p",{class:"note"},"讀取中…")), T = S.stu;
+  let q = S.db.collection(STU_LOG_COL);
+  q = x ? q.where("sid","==",x.id) : q.where("year","==",T.year);
+  const fCls = h("select",{class:"in",style:"width:auto"}, [h("option",{value:""},"全部班級"), ...stuClsList().map(c=>h("option",{value:c},c))]);
+  const fQ = h("input",{class:"in",placeholder:"🔍 搜尋幼兒或修改人",style:"max-width:220px"});
+  let rows = [];
+  const draw = () => {
+    const c = fCls.value, kw = fQ.value.trim();
+    const L = rows.filter(r=>(!c || r.cls===c || r.oldCls===c) && (!kw || [r.name,r.by,r.email].some(v=>str(v).includes(kw))));
+    box.replaceChildren(!L.length ? h("p",{class:"note"},"目前沒有編輯紀錄。（啟用這個功能之後的修改才會記錄）") :
+      h("div",{class:"stu-wrap"}, h("table",{class:"stu-tb"},
+        h("thead",null,h("tr",null,["時間","修改人","班級","幼兒","動作","修改內容"].map(t=>h("th",null,t)))),
+        h("tbody",null, L.slice(0,500).map(r=>h("tr",null,
+          h("td",{class:"c",style:"white-space:nowrap"},stuTime(r.at)),
+          h("td",null, h("b",null,str(r.by)||"—"), h("div",{class:"note",style:"font-size:11px"},[str(r.role),str(r.email)].filter(Boolean).join("・"))),
+          h("td",null, r.oldCls && r.oldCls!==r.cls ? `${r.oldCls} → ${r.cls}` : str(r.cls)), h("td",{class:"nm"},str(r.name)),
+          h("td",{class:"c"},str(r.act)),
+          h("td",null, r.act==="刪除" ? h("span",{class:"err"},"刪除整筆資料") : (r.changes||[]).map(ch=>h("div",{style:"font-size:12px"},
+            h("b",null,(STU_FLD[ch.k]||ch.k)+"："), r.act==="新增" ? str(ch.to) : [h("span",{style:"color:#999;text-decoration:line-through"},str(ch.from)||"（空白）")," → ",h("span",null,str(ch.to)||"（空白）")])))))))));
+  };
+  fCls.addEventListener("change", draw); fQ.addEventListener("input", draw);
+  q.get().then(s=>{ rows = s.docs.map(d=>d.data()).sort((a,b)=>num(b.at)-num(a.at)); draw(); })
+    .catch(e=>box.replaceChildren(h("div",{class:"notice"},"讀取失敗：",errText(e),"（如果是沒有權限，請先部署最新的 firestore.rules）")));
+  openModal(h("div",{style:"max-width:980px"}, h("div",{class:"mh"},h("h2",null, x ? `📝 編輯紀錄：${str(x.cls)} ${str(x.name)}` : `📝 ${T.year} 學年度 幼生名冊編輯紀錄`)),
+    h("div",{class:"mb"}, x ? null : h("div",{style:"display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"}, fCls, fQ), box),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn",onclick:closeModal},"關閉"))));
+}
 function stuRenderLeft(app, T){
   const all = T.list.filter(x=>!stuLive(x)).sort(stuCmp(T)), list = stuFilter(T, all);
   app.append(h("div",{class:"stu-sum"}, h("b",null,"🚪 已離園幼兒"), `共 ${all.length} 位`, h("span",{class:"note"},"　預設依離園日期排列（最近的在上面），可以用「排序」改。要復學請按「編輯」把狀態改回「在學」。")));
@@ -12038,7 +12095,7 @@ function stuRenderLeft(app, T){
       h("td",null, stuFam(x).map(([r,n,p])=>h("div",null,`${r}：${str(n)} ${str(p)}`))),
       h("td",null,str(x.note)),
       h("td",{class:"upd"}, num(x.updatedAt) ? [h("div",null,stuTime(x.updatedAt)), h("div",{class:"note"},str(x.updatedBy))] : "—"),
-      h("td",{class:"c"}, stuRO() ? null : h("button",{class:"btn sm",onclick:()=>stuEdit(x)},"編輯"))))))));
+      h("td",{class:"c"}, stuCanEdit() ? h("button",{class:"btn sm",onclick:()=>stuEdit(x)},"編輯") : null)))))));
 }
 function stuEdit(x, cls){
   const T = S.stu, v = k => x ? str(x[k]) : "";
@@ -12071,11 +12128,11 @@ function stuEdit(x, cls){
       fatherName:f.fatherName.value.trim(), fatherPhone:f.fatherPhone.value.trim(), motherName:f.motherName.value.trim(), motherPhone:f.motherPhone.value.trim(),
       otherName:f.otherName.value.trim(), otherRel:f.otherRel.value.trim(), otherPhone:f.otherPhone.value.trim(), parent:"", relation:"", phone:"",
       address:f.address.value.trim(), enrollDate:f.enrollDate.value, enrollYear:f.enrollYear.value.trim().replace(/\D/g,""), status:f.status.value, leaveDate:f.leaveDate.value, note:f.note.value.trim(),
-      updatedAt:Date.now(), updatedBy:stuWho() };
+      updatedAt:Date.now(), updatedBy:stuWho(), updatedEmail:stuMail() };
+    if (stuTch() && !stuMyCls().includes(clsV)){ err.textContent = "只能放在自己的班級。"; return; }
     save.disabled = true;
-    try{ if (x) await S.db.doc(STU_COL+"/"+x.id).update(d);
-         else await S.db.collection(STU_COL).doc().set(Object.assign(d,{createdAt:Date.now()}));
-         closeModal(); toast("已儲存"); }
+    try{ const ok = x ? await stuWrite("修改", x, d) : await stuWrite("新增", null, Object.assign(d,{createdAt:Date.now()}));
+         closeModal(); toast(ok ? "已儲存" : "沒有修改任何資料"); }
     catch(e){ save.disabled = false; err.textContent = errText(e); }
   }},"儲存");
   openModal(h("div",null, h("div",{class:"mh"},h("h2",null, x ? "編輯幼兒資料："+str(x.name) : "新增幼兒")),
@@ -12094,9 +12151,10 @@ function stuEdit(x, cls){
       L2("狀態",f.status),
       L2("離園日期（狀態為離園時填寫）",f.leaveDate),
       L2("備註",f.note),
-      x && num(x.updatedAt) ? h("p",{class:"note",style:"margin:0"},`🕒 最後修改：${stuTime(x.updatedAt)}${str(x.updatedBy)?"　"+str(x.updatedBy):""}`) : null, err),
+      x && num(x.updatedAt) ? h("p",{class:"note",style:"margin:0"},`🕒 最後修改：${stuTime(x.updatedAt)}${str(x.updatedBy)?"　"+str(x.updatedBy):""}`, stuAdm() ? h("button",{class:"btn sm",style:"margin-left:8px",onclick:()=>stuLogView(x)},"📝 這位幼兒的編輯紀錄") : null) : null,
+      stuTch() ? h("p",{class:"note",style:"margin:0;color:#2f5597"},"✏️ 儲存後會記錄您的姓名與修改時間，管理員看得到。") : null, err),
     h("div",{class:"mf"},
-      x ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這位幼兒？",`「${str(x.cls)} ${str(x.name)}」的資料會刪除，無法復原。若只是離園，建議把狀態改成「離園」保留紀錄。`,"刪除",()=>S.db.doc(STU_COL+"/"+x.id).delete().then(()=>toast("已刪除")))},"刪除") : null,
+      x && stuAdm() ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這位幼兒？",`「${str(x.cls)} ${str(x.name)}」的資料會刪除，無法復原。若只是離園，建議把狀態改成「離園」保留紀錄。`,"刪除",()=>stuWrite("刪除", x, {}).then(()=>toast("已刪除")))},"刪除") : null,
       h("span",{class:"sp"}), h("button",{class:"btn",onclick:closeModal},"取消"), save)));
 }
 
