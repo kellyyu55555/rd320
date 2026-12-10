@@ -2094,7 +2094,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L189</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L190</footer>
     </div>
   </template>
 
@@ -5074,7 +5074,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L189</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L190</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15886,12 +15886,16 @@ function editForm(id){
 async function submit(){
  const F=form;if(!F)return;const adm=isAdm();
  const date=F.date,sub=F.sub.trim(),phone=F.phone.trim(),note=F.note.trim(),hours=Math.round(Number(F.hours)*2)/2;
- if(!(hours>0&&hours<=8))return alert("請假時數請填 0.5～8 小時");
- if(!okDate(date))return alert("請選擇請假日期");
  if(adm&&!F.email)return alert("請選擇請假的老師");
- if(!F.cat)return alert("請選擇請假類別");
- if(!sub)return alert("請填寫代課老師");
- if(!phone)return alert("請填寫代課老師的電話");
+ {const cur0=F.id?list.find(z=>z.id===F.id):null,haveP=(cur0?myPics(cur0).length:0)+F.files.length,miss=[];
+  if(!okDate(date))miss.push(["date","日期"]);
+  if(!F.cat)miss.push(["cat","類別"]);
+  if(!(hours>0&&hours<=8))miss.push(["hours","請假時數（0.5～8 小時）"]);
+  if(!adm&&!sub)miss.push(["sub","代課老師"]);
+  if(!adm&&!phone)miss.push(["phone","代課老師電話"]);
+  if(!haveP)miss.push(["pic","假單照片"]);
+  F.miss=miss.map(m=>m[0]);
+  if(miss.length){render();return alert("還有欄位沒填，請補上後再送出：\n・"+miss.map(m=>m[1]).join("\n・"))}}
  if(F.files.length&&(F.id?myPics(list.find(z=>z.id===F.id)||{}).length:0)+F.files.length>MAXP)return alert(`假單照片最多 ${MAXP} 張`);
 if(F.cat!=="病假")F.rfiles=[];
 if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles.length>MAXP)return alert(`收據照片最多 ${MAXP} 張`);
@@ -15899,7 +15903,6 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
  try{
   if(!F.id){
    const taken=onDate(date);
-   if(!adm&&!F.files.length)return alert("請先選擇假單照片，上傳假單後才能送出請假");
    if(!adm&&taken.length)return alert(`${full(date)} 已經有 ${taken.map(x=>tName(x.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
    if(taken.some(x=>String(x.email).toLowerCase()===F.email)&&!confirm("這位老師這天已經有請假紀錄了，還要再新增一筆嗎？"))return;
    const id=(!adm||!list.some(x=>x.id===date))?date:date+"_"+rid();
@@ -16064,6 +16067,7 @@ function dayInfo(d,skipId){
  const ev=evOn(d),lv=onDate(d).filter(x=>x.id!==skipId);
  return `<div class="lvday"><div><b>📅 ${esc(full(d))} 學校的活動</b>${ev.length?`<ul>${ev.map(x=>`<li>${esc(String(x.text||"").split("\n")[0])}${x.time?` <small>${esc(x.time)}</small>`:""} <span class="lvsrc">${esc(TCS[x.src]||"行事曆")}</span></li>`).join("")}</ul>`:`<div class="lvnone">這天行事曆沒有活動</div>`}</div>
 <div><b>🙋 這天請假的老師</b>${lv.length?`<ul>${lv.map(x=>`<li><b>${esc(tName(x.name))}</b>${x.sub?`　代課：${esc(x.sub)}`:""}${x.note?`　💬 ${esc(x.note)}`:""}</li>`).join("")}</ul>`:`<div class="lvnone">還沒有老師請假</div>`}</div></div>`}
+const mc=k=>form&&Array.isArray(form.miss)&&form.miss.includes(k)?" lvmiss":"";
 function formHtml(){
  const F=form,adm=isAdm(),taken=F.id?[]:onDate(F.date),blocked=!adm&&!F.id&&taken.length>0;
  const cur=F.id?list.find(z=>z.id===F.id):null,have=cur?myPics(cur).length:0;
@@ -16071,20 +16075,21 @@ function formHtml(){
  const other=adm&&(F.pick||(F.email&&F.email!==myMail()));
  const who=!other?`<b>${esc(tName(F.name))}</b>${adm&&!F.id?` <button class="lvbtn" data-lvpick="1" style="margin-left:6px">替其他老師請假</button>`:""}`:`<select data-f="email" class="lvin">${!F.email?`<option value="">請選擇老師</option>`:""}${(()=>{const ms=[...(members||[])];if(F.email&&!ms.some(m=>m.email===F.email))ms.unshift({email:F.email,name:F.name});return ms.map(m=>`<option value="${esc(m.email)}" ${m.email===F.email?"selected":""}>${esc(m.name||m.email)}</option>`).join("")})()}</select>${members&&!members.length?`<div class="lvtip">讀不到老師名單</div>`:""}`;
  return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?(cur&&cur.status==="returned"&&!adm?"✏️ 修改後重新送出":"✏️ 修改請假"):"＋ 我要請假"}</b>${cur&&cur.status==="returned"?`<div class="lvwarn">↩️ 退回原因：${esc(cur.retNote||"")}</div>`:""}${adm&&!F.id?`<span class="lvtip">（管理員可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
+<div class="lvtip" style="margin:2px 0 4px"><b style="color:#c0392b">*</b> 為必填${adm?"（管理員替老師請假時，代課老師和電話可以不填）":""}</div>
 <div class="lvgrid">
 <span>請假老師</span><div>${who}</div>
-<span>日期</span><div><input type="date" data-f="date" class="lvin" value="${esc(F.date)}" ${F.id?"disabled":""}>${F.id?`<span class="lvtip">日期不能改；填錯請刪除後重新填寫</span>`:`<span class="lvtip">連續請假請一天一筆，送出後可以「複製」到其他日期</span>`}</div>
+<span>日期<b style="color:#c0392b">*</b></span><div><input type="date" data-f="date" class="lvin${mc("date")}" value="${esc(F.date)}" ${F.id?"disabled":""}>${F.id?`<span class="lvtip">日期不能改；填錯請刪除後重新填寫</span>`:`<span class="lvtip">連續請假請一天一筆，送出後可以「複製」到其他日期</span>`}</div>
 </div>
 ${dayInfo(F.date,F.id)}
 ${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有 ${esc(taken.map(x=>tName(x.name)).join("、"))} 請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
 <div class="lvgrid">
-<span>類別</span><div>${cur&&(priv[cur.id]||{}).catAuto&&!adm?`<b>${esc(F.cat)}</b> <span class="lvtip" style="color:#b03a2e">${esc(priv[cur.id].catAuto)}，已改成事假（只有管理員能改）</span></div><span style="display:none"></span><div style="display:none"><select class="lvin">`:`<select data-f="cat" class="lvin">`}${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
-<span>請假時數</span><div><input data-f="hours" class="lvin" type="number" min="0.5" max="8" step="0.5" list="lvHrs" value="${esc(F.hours)}" style="width:6rem"> 小時 <datalist id="lvHrs">${HOURS.map(h=>`<option value="${h}">`).join("")}</datalist><span class="lvtip">整天請填 8；半天填 4</span></div>
-<span>代課老師</span><input data-f="sub" class="lvin" value="${esc(F.sub)}" placeholder="代課老師姓名">
-<span>代課老師電話</span><div><input data-f="phone" class="lvin" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="例如：0912-345-678"> <span class="lvtip">代課老師的姓名、電話全部老師都看得到</span></div>
+<span>類別<b style="color:#c0392b">*</b></span><div>${cur&&(priv[cur.id]||{}).catAuto&&!adm?`<b>${esc(F.cat)}</b> <span class="lvtip" style="color:#b03a2e">${esc(priv[cur.id].catAuto)}，已改成事假（只有管理員能改）</span></div><span style="display:none"></span><div style="display:none"><select class="lvin">`:`<select data-f="cat" class="lvin${mc("cat")}">`}${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
+<span>請假時數<b style="color:#c0392b">*</b></span><div><input data-f="hours" class="lvin${mc("hours")}" type="number" min="0.5" max="8" step="0.5" list="lvHrs" value="${esc(F.hours)}" style="width:6rem"> 小時 <datalist id="lvHrs">${HOURS.map(h=>`<option value="${h}">`).join("")}</datalist><span class="lvtip">整天請填 8；半天填 4</span></div>
+<span>代課老師${adm?"":`<b style="color:#c0392b">*</b>`}</span><input data-f="sub" class="lvin${mc("sub")}" value="${esc(F.sub)}" placeholder="${adm?"代課老師姓名（管理員可不填）":"代課老師姓名（必填）"}">
+<span>代課老師電話${adm?"":`<b style="color:#c0392b">*</b>`}</span><div><input data-f="phone" class="lvin${mc("phone")}" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="${adm?"管理員可不填":"例如：0912-345-678（必填）"}"> <span class="lvtip">代課老師的姓名、電話全部老師都看得到</span></div>
 <span>備註</span><input data-f="note" class="lvin" value="${esc(F.note)}" placeholder="可空白（其他老師看得到）">
 ${F.cat==="病假"?`<span>收據照片</span><div><input type="file" id="lvRFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip" style="color:#b03a2e">${F.rfiles.length?`已選擇 ${F.rfiles.length} 張`:cur&&myRc(cur).length?`已上傳 ${myRc(cur).length} 張，可再加`:"病假要在 "+RC_DAYS+" 天內上傳就醫收據（最多 "+MAXP+" 張），逾期會自動改成事假；可以現在上傳或之後補上"}</div><div class="lvtip">🔒 只有您和管理員看得到</div></div>`:""}
-<span>假單照片</span><div><input type="file" id="lvFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip">${F.files.length?`已選擇 ${F.files.length} 張`:have?`已上傳 ${have} 張，可再加`:(isAdm()?"拍照或選擇假單照片（最多 "+MAXP+" 張）":"請拍照或選擇假單照片（必填，最多 "+MAXP+" 張），上傳後才能送出")}　🔒 只有您和管理員看得到</div></div>
+<span>假單照片<b style="color:#c0392b">*</b></span><div${mc("pic")?' class="lvmiss" style="padding:4px;border-radius:8px"':''}><input type="file" id="lvFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip">${F.files.length?`已選擇 ${F.files.length} 張`:have?`已上傳 ${have} 張，可再加`:"請拍照或選擇假單照片（必填，最多 "+MAXP+" 張），上傳後才能送出"}　🔒 只有您和管理員看得到</div></div>
 </div>`}
 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${blocked?"":`<button class="lvbtn on" data-lvsubmit="1" style="font-size:14px;padding:5px 14px">${F.id?(cur&&cur.status==="returned"&&!adm?"📨 重新送出":"💾 儲存"):"📨 送出請假"}</button>`}<button class="lvbtn" data-lvcancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
 function copyHtml(){
@@ -16121,7 +16126,7 @@ function pvHtml(){
  return `<div class="lvpv" data-lvpvx="1"><div class="lvpvb"><div style="display:flex;align-items:center;gap:8px"><b>${pv.k==="rcpts"?"🧾":"🖼"} ${esc(tName(x.name))} ${esc(md(x.date))} ${LB[pv.k]||"假單"}</b><span style="flex:1"></span><button class="lvbtn" data-lvpvx="1">✕ 關閉</button></div>
 ${pv.loading?`<p>讀取中…</p>`:""}${pv.items.map(i=>`<div style="margin-top:10px">${i.d?`<img src="${esc(i.d)}" style="max-width:100%;border:1px solid #ddd;border-radius:6px">`:i.err?`<p style="color:#b03a2e">${esc(i.err)}</p>`:pv.loading?"":`<p>找不到照片</p>`}${canEdit(x)&&!pv.loading?`<div><button class="lvbtn red" data-lvdelpic="${esc(i.pid)}">🗑 刪除這張</button>${i.d?` <a class="lvbtn" href="${esc(i.d)}" download="${LB[pv.k]||"假單"}_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`:i.d?`<a class="lvbtn" href="${esc(i.d)}" download="${LB[pv.k]||"假單"}_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`).join("")}</div></div>`}
 const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:#3d2e1f}#lvRoot .lvbtn{font-family:inherit;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632;text-decoration:none;white-space:nowrap}#lvRoot .lvbtn:hover{background:#f5ecd6}#lvRoot .lvbtn.on{background:#2F6271;border-color:#2F6271;color:#fff}#lvRoot .lvbtn.ok{background:#e6f4e1;border-color:#9fcf94;color:#2e6b2e}#lvRoot .lvbtn.red{color:#b03a2e;border-color:#e6b3ac}
-#lvRoot .lvcard{border:1px solid #e3d6b8;border-radius:14px;padding:12px 14px;margin:8px 0;background:#fffdf8}#lvRoot .lvform{background:#f2f7fb;border-color:#b9d3ea}#lvRoot .lvcopy{background:#fbf6ea;border-color:#e6d3a3}
+#lvRoot .lvmiss{outline:2px solid #e74c3c!important;background:#fff1ef!important}#lvRoot .lvcard{border:1px solid #e3d6b8;border-radius:14px;padding:12px 14px;margin:8px 0;background:#fffdf8}#lvRoot .lvform{background:#f2f7fb;border-color:#b9d3ea}#lvRoot .lvcopy{background:#fbf6ea;border-color:#e6d3a3}
 #lvRoot .lvgrid{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:8px;font-size:14px}#lvRoot .lvgrid>span{font-weight:700}#lvRoot .lvin{border:1px solid #cdbf9e;border-radius:8px;padding:5px 9px;font-size:14px;background:#fffdf8;max-width:100%}
 #lvRoot .lvtip{font-size:12px;color:#7a6f57;margin-left:4px}#lvRoot .lvwarn{margin-top:8px;background:#fdecea;border:1px solid #e6b3ac;color:#9a2f22;border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px}
 #lvRoot .lvday{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;font-size:13px}#lvRoot .lvday>div{background:#fff;border:1px dashed #cdbf9e;border-radius:10px;padding:7px 10px}#lvRoot .lvday ul{margin:4px 0 0;padding-left:18px}#lvRoot .lvnone{color:#8a7f68;margin-top:3px}#lvRoot .lvsrc{font-size:11px;color:#1f6363;background:#e6f4f4;border-radius:999px;padding:0 6px}
@@ -16188,7 +16193,7 @@ function onChange(e){
  if(t.id==="lvStatM"){statM=t.value;return render()}
  if(t.id==="lvYear"){yearSel=+t.value;return render()}
  if(t.id==="lvCopyDate"&&copy){copy.date=t.value;return render()}
- if(t.id==="lvFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`假單照片最多 ${MAXP} 張`);fs.length=MAXP}form.files=fs;return render()}
+ if(t.id==="lvFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`假單照片最多 ${MAXP} 張`);fs.length=MAXP}form.files=fs;if(form.miss)form.miss=form.miss.filter(k=>k!=="pic");return render()}
  if(t.id==="lvRFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`收據照片最多 ${MAXP} 張`);fs.length=MAXP}form.rfiles=fs;return render()}
  if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs,t.dataset.k)}
  if(form&&t.dataset&&t.dataset.f){
