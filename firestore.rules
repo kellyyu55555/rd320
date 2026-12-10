@@ -497,6 +497,53 @@ service cloud.firestore {
       }
     }
 
+    // 請假：
+    //   - leaves（誰、哪一天、代課老師、備註、狀態）：已核准老師都能看
+    //   - 每天只能一位老師自己請假（文件 ID = 日期）；第二位起由管理員新增（文件 ID = 日期_亂碼）
+    //   - 本人只能在「待完成」時修改代課老師、備註、假單照片清單；只有管理員能按「完成」
+    //   - leavePrivate（類別、代課老師電話）、leavePhotos（假單照片）：只有本人與管理員看得到
+    function lvMine(d) { return d.get('email', '') == myEmail(); }
+    function lvDateOk(id, d) {
+      return d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        (id == d.date || id.matches('^' + d.date + '_[A-Za-z0-9]+$'));
+    }
+    // 本人「待完成」的請假（寫入前或同一批寫入後的狀態都算，方便新增時一起寫）
+    function lvOwnPending(lid) {
+      return (exists(/databases/$(database)/documents/leaves/$(lid)) &&
+              lvMine(get(/databases/$(database)/documents/leaves/$(lid)).data) &&
+              get(/databases/$(database)/documents/leaves/$(lid)).data.status == 'pending') ||
+             (existsAfter(/databases/$(database)/documents/leaves/$(lid)) &&
+              lvMine(getAfter(/databases/$(database)/documents/leaves/$(lid)).data) &&
+              getAfter(/databases/$(database)/documents/leaves/$(lid)).data.status == 'pending');
+    }
+    match /leaves/{id} {
+      allow read: if (isMember() && !noPlan()) || viewAll();
+      allow create: if isMember() && !noPlan() && lvDateOk(id, request.resource.data) &&
+        (isAdmin() || (id == request.resource.data.date && lvMine(request.resource.data) &&
+                       request.resource.data.status == 'pending'));
+      allow update: if isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && resource.data.status == 'pending' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sub', 'note', 'pics', 'name', 'updatedAt', 'updatedBy'])));
+      allow delete: if isMember() && !noPlan() && (isAdmin() || (lvMine(resource.data) && resource.data.status == 'pending'));
+    }
+    match /leavePrivate/{id} {
+      allow read: if viewAll() || isAdmin() || (isMember() && lvMine(resource.data));
+      allow create: if isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(id)));
+      allow update: if isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && lvMine(request.resource.data) && lvOwnPending(id)));
+      allow delete: if isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(id)) || lvOwnPending(id))));
+    }
+    match /leavePhotos/{pid} {
+      allow read: if viewAll() || isAdmin() || (isMember() && lvMine(resource.data));
+      allow create: if isMember() && !noPlan() && request.resource.data.d is string && request.resource.data.d.size() < 1000000 &&
+        request.resource.data.leaveId is string && pid.matches('^' + request.resource.data.leaveId + '_[A-Za-z0-9]+$') &&
+        (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(request.resource.data.leaveId)));
+      allow update: if isAdmin() && !noPlan();
+      allow delete: if isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvOwnPending(resource.data.leaveId))));
+    }
+
     // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
     //   - 老師只能看、新增自己的；狀態只能是上傳中（draft）或送出（submitted），不能自己改成已完成／退件，也不能改審核說明
     //   - 管理員已完成（done）之後，老師不能再修改或刪除
