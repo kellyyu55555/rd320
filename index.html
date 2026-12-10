@@ -2084,7 +2084,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L187</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L188</footer>
     </div>
   </template>
 
@@ -5055,7 +5055,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L187</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L188</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16128,7 +16128,7 @@ function render(){
  :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 天內補上，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
 ${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片，請在期限內上傳（逾期會自動改成事假）</div>`:""}
 ${form?formHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
 ${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(rowHtml).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
@@ -16165,6 +16165,7 @@ function onInput(e){
 function onChange(e){
  const t=e.target;
  if(t.id==="lvPend"){onlyPend=t.checked;return render()}
+ if(t.id==="lvRcLine"){try{localStorage.setItem("lvRcLine",t.checked?"1":"0")}catch(_){}toast(t.checked?"病假收據每日提醒：系統通知＋LINE":"病假收據每日提醒：只送系統通知，不傳 LINE");return}
  if(t.id==="lvStatM"){statM=t.value;return render()}
  if(t.id==="lvYear"){yearSel=+t.value;return render()}
  if(t.id==="lvCopyDate"&&copy){copy.date=t.value;return render()}
@@ -16188,6 +16189,8 @@ const pCache={};
 async function privOf(id){if(priv[id])return priv[id];if(pCache[id]&&Date.now()-pCache[id].at<600000)return pCache[id].v;
  const s=await db().collection("leavePrivate").doc(id).get();const v=s.exists?s.data():{};pCache[id]={v,at:Date.now()};return v}
 let rcBusy=false;
+/* 管理員可以選擇每日收據提醒要不要也傳 LINE（記在這台裝置，預設要傳）；系統通知一律會送 */
+const rcLineOn=()=>{try{return localStorage.getItem("lvRcLine")!=="0"}catch(e){return true}};
 async function rcCheck(app,docs,admin){
  if(rcBusy||!me())return;rcBusy=true;
  try{const t0=today(),u=me();
@@ -16209,7 +16212,7 @@ async function rcCheck(app,docs,admin){
     if(x.rcRemindDay===t0||!x.email||x.email===myMail())continue;
     try{await db().collection("leaves").doc(x.id).update({rcRemindDay:t0})}catch(e){continue}
     try{await db().collection("notices").add({to:x.email,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leaveRc",docId:x.id,title:"請上傳病假收據",body:msg,where:"請假",createdAt:Date.now(),read:false})}catch(e){}
-    if(app&&app.notifyLineTo)app.notifyLineTo(x.email,`🧾 請上傳病假收據\n${who}\n${msg}`).catch(()=>{});
+    if(rcLineOn()&&app&&app.notifyLineTo)app.notifyLineTo(x.email,`🧾 請上傳病假收據\n${who}\n${msg}`).catch(()=>{});
    }else{
     const k="lvrc-"+x.id+"-"+t0;let seen=false;try{seen=localStorage.getItem(k)==="1";localStorage.setItem(k,"1")}catch(e){}
     if(seen)continue;
