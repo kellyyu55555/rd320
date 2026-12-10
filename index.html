@@ -2084,7 +2084,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1210-L184</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1210-L185</footer>
     </div>
   </template>
 
@@ -5051,7 +5051,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1210-L184</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1210-L185</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15763,7 +15763,7 @@ window.WorksheetUI={sync,CATS};
    - 代課老師（姓名、電話）全部老師都看得到；只有本人（待完成／退回時）與管理員能修改
    - 管理員可以「↩️ 退回」（寫原因），老師修改後重新送出；管理員可以刪除
    - 老師送出假單（上傳假單照片、退回後重新送出）時，系統通知 LV_NOTICE_TO（管理員本人與檢視帳號）
-   資料：leaves/{id} { date, email, name, sub, phone, note, status:"pending"|"returned"|"done", pics:[照片ID], retNote, retAt, retBy, retByName, subAt,
+   資料：leaves/{id} { date, email, name, sub, phone, note, status:"pending"|"returned"|"done", pics:[假單照片ID], rcpts:[收據照片ID（病假要上傳）], retNote, retAt, retBy, retByName, subAt,
                        createdAt, createdBy, updatedAt, doneAt, doneBy, doneByName }
          leavePrivate/{id} { email, cat }（舊資料可能也有 phone）
          leavePhotos/{id}_{亂碼} { leaveId, email, d(壓縮後的 JPEG), name, at } ===== */
@@ -15833,22 +15833,28 @@ function shrink(f){return new Promise((ok,bad)=>{const u=URL.createObjectURL(f),
   let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>850000&&q>.45){q-=.1;d=c.toDataURL("image/jpeg",q)}
   if(d.length>850000&&M>800){M-=300;return go()}ok(d)};go()};
  im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error("無法讀取照片「"+f.name+"」，請改用 JPG／PNG 照片"))};im.src=u})}
-async function addPhotos(id,email,files,pics){
+async function addPhotos(id,email,files,pics,lb){
  const out=[...(pics||[])];
- for(let i=0;i<files.length;i++){say(`上傳假單照片 ${i+1}/${files.length}…`);
+ for(let i=0;i<files.length;i++){say(`上傳${lb||"假單"}照片 ${i+1}/${files.length}…`);
   const d=await shrink(files[i]),pid=id+"_"+rid();
   await db().collection("leavePhotos").doc(pid).set({leaveId:id,email,d,name:files[i].name||"",at:Date.now()});out.push(pid)}
  return out}
 const myPics=x=>Array.isArray(x.pics)?x.pics:[];
+/* 病假要另外上傳收據（就醫收據）；病假要假單＋收據都上傳才算送出 */
+const myRc=x=>Array.isArray(x.rcpts)?x.rcpts:[];
+const LB={pics:"假單",rcpts:"收據"};
+const arrOf=(x,k)=>k==="rcpts"?myRc(x):myPics(x);
+const isSick=x=>(priv[x.id]||{}).cat==="病假";
+const readyOf=(np,nr,cat)=>np>0&&(cat!=="病假"||nr>0);
 
 /* ---------- 新增／修改 ---------- */
 function newForm(date){
- copy=null;form={id:null,date:okDate(date)?date:"",email:myMail(),name:myName(),cat:"",hours:"8",sub:"",phone:"",note:"",files:[]};
+ copy=null;form={id:null,date:okDate(date)?date:"",email:myMail(),name:myName(),cat:"",hours:"8",sub:"",phone:"",note:"",files:[],rfiles:[]};
  if(isAdm())loadMembers();
  render();setTimeout(()=>{const e=root&&root.querySelector('[data-f="date"]');if(e&&!form.date)e.focus()},30)}
 function editForm(id){
  const x=list.find(z=>z.id===id);if(!x||!canEdit(x))return;const p=priv[id]||{};copy=null;
- form={id,date:x.date,email:x.email,name:x.name||"",cat:p.cat||"",hours:String(hrs(x)),sub:x.sub||"",phone:phoneOf(x),note:x.note||"",files:[]};
+ form={id,date:x.date,email:x.email,name:x.name||"",cat:p.cat||"",hours:String(hrs(x)),sub:x.sub||"",phone:phoneOf(x),note:x.note||"",files:[],rfiles:[]};
  render();root.scrollIntoView({behavior:"smooth",block:"start"})}
 async function submit(){
  const F=form;if(!F)return;const adm=isAdm();
@@ -15860,6 +15866,8 @@ async function submit(){
  if(!sub)return alert("請填寫代課老師");
  if(!phone)return alert("請填寫代課老師的電話");
  if(F.files.length&&(F.id?myPics(list.find(z=>z.id===F.id)||{}).length:0)+F.files.length>MAXP)return alert(`假單照片最多 ${MAXP} 張`);
+if(F.cat!=="病假")F.rfiles=[];
+if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles.length>MAXP)return alert(`收據照片最多 ${MAXP} 張`);
  const now=Date.now();
  try{
   if(!F.id){
@@ -15872,10 +15880,13 @@ async function submit(){
    b.set(db().collection("leaves").doc(id),{date,email:F.email,name:F.name||F.email,hours,sub,phone,note,status:"pending",pics:[],createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
    b.set(db().collection("leavePrivate").doc(id),{email:F.email,cat:F.cat});
    await b.commit();
-   if(F.files.length){const pics=await addPhotos(id,F.email,F.files,[]);await db().collection("leaves").doc(id).update({pics,subAt:Date.now(),updatedAt:Date.now()});
-    if(!adm)noticeSubmit({id,date,name:F.name,sub,phone},"new")}
+   const up2={};
+   if(F.files.length)up2.pics=await addPhotos(id,F.email,F.files,[],"假單");
+   if(F.rfiles.length)up2.rcpts=await addPhotos(id,F.email,F.rfiles,[],"收據");
+   if(F.files.length||F.rfiles.length){const rd=readyOf(F.files.length,F.rfiles.length,F.cat);if(rd)up2.subAt=Date.now();up2.updatedAt=Date.now();await db().collection("leaves").doc(id).update(up2);
+    if(rd&&!adm)noticeSubmit({id,date,name:F.name,sub,phone},"new")}
    form=null;say("");
-   toast(F.files.length?"已送出請假 ✅ 等管理員確認完成":"已送出請假 ✅ 記得上傳假單照片");
+   toast(readyOf(F.files.length,F.rfiles.length,F.cat)?"已送出請假 ✅ 等管理員確認完成":F.cat==="病假"?"已送出請假 ✅ 病假記得上傳假單和收據照片":"已送出請假 ✅ 記得上傳假單照片");
    copy={id,date:nextWork(date)};render();
   }else{
    const x=list.find(z=>z.id===F.id);if(!x)return alert("找不到這筆請假，可能已被刪除");
@@ -15883,12 +15894,18 @@ async function submit(){
    say("儲存中…");
    const re=!adm&&x.status==="returned";
    if(re&&!myPics(x).length&&!F.files.length)return alert("請先上傳假單照片再重新送出");
+   if(re&&F.cat==="病假"&&!myRc(x).length&&!F.rfiles.length)return alert("病假請先上傳收據照片再重新送出");
    const up={hours,sub,phone,note,updatedAt:now,updatedBy:myMail()};if(adm){up.name=F.name||x.name;up.email=F.email||x.email}
    if(re){up.status="pending";up.subAt=now}
    await db().collection("leaves").doc(F.id).update(up);
    await db().collection("leavePrivate").doc(F.id).set({email:up.email||x.email,cat:F.cat});
    let sent=re;
-   if(F.files.length){const pics=await addPhotos(F.id,up.email||x.email,F.files,myPics(x));await db().collection("leaves").doc(F.id).update({pics,subAt:Date.now(),updatedAt:Date.now()});sent=sent||!adm}
+   const wasReady=readyOf(myPics(x).length,myRc(x).length,(priv[x.id]||{}).cat);
+   if(F.files.length||F.rfiles.length){const up2={updatedAt:Date.now()};
+    if(F.files.length)up2.pics=await addPhotos(F.id,up.email||x.email,F.files,myPics(x),"假單");
+    if(F.rfiles.length)up2.rcpts=await addPhotos(F.id,up.email||x.email,F.rfiles,myRc(x),"收據");
+    const rd=readyOf((up2.pics||myPics(x)).length,(up2.rcpts||myRc(x)).length,F.cat);if(rd)up2.subAt=Date.now();
+    await db().collection("leaves").doc(F.id).update(up2);sent=sent||(rd&&!wasReady&&!re&&x.status==="pending")}
    if(sent&&!adm)noticeSubmit({...x,sub,phone},re?"re":"new");
    form=null;say("");toast(re?"已重新送出 ✅":"已儲存 ✅");render()}
  }catch(e){say("");alert("儲存失敗："+(/permission/i.test(String(e&&e.code))&&!F.id&&!adm?"這天可能剛好有其他老師請假了，請重新整理後再試。\n":"")+perr(e))}}
@@ -15909,10 +15926,11 @@ async function doCopy(){
   b.set(db().collection("leavePrivate").doc(id),{email:x.email,cat:p.cat||""});
   await b.commit();
   /* 假單照片一起複製（同一張假單常常涵蓋好幾天） */
-  const pics=[];
-  for(const pid of myPics(x)){try{const s=await db().collection("leavePhotos").doc(pid).get();if(!s.exists)continue;const v=s.data(),np=id+"_"+rid();
-   await db().collection("leavePhotos").doc(np).set({leaveId:id,email:x.email,d:v.d,name:v.name||"",at:Date.now()});pics.push(np)}catch(e){console.warn("複製假單照片失敗",e)}}
-  if(pics.length){await db().collection("leaves").doc(id).update({pics,subAt:Date.now()});if(!adm)noticeSubmit({id,date:c.date,name:x.name,sub:x.sub,phone:phoneOf(x)},"new")}
+  const cp=async arr=>{const out=[];for(const pid of arr){try{const s=await db().collection("leavePhotos").doc(pid).get();if(!s.exists)continue;const v=s.data(),np=id+"_"+rid();
+   await db().collection("leavePhotos").doc(np).set({leaveId:id,email:x.email,d:v.d,name:v.name||"",at:Date.now()});out.push(np)}catch(e){console.warn("複製照片失敗",e)}}return out};
+  const pics=await cp(myPics(x)),rcpts=await cp(myRc(x));
+  if(pics.length||rcpts.length){const rd=readyOf(pics.length,rcpts.length,p.cat);await db().collection("leaves").doc(id).update(rd?{pics,rcpts,subAt:Date.now()}:{pics,rcpts});
+   if(rd&&!adm)noticeSubmit({id,date:c.date,name:x.name,sub:x.sub,phone:phoneOf(x)},"new")}
   say("");toast(`已複製到 ${md(c.date)} ✅`);
   copy={id,date:nextWork(c.date)};render()}
  catch(e){say("");alert("複製失敗："+perr(e))}}
@@ -15921,7 +15939,7 @@ async function doCopy(){
 async function del(id){
  const x=list.find(z=>z.id===id);if(!x||!canEdit(x))return;
  if(!confirm(`確定要刪除 ${tName(x.name)} ${full(x.date)} 的請假嗎？\n刪除後無法復原。`))return;
- try{say("刪除中…");for(const pid of myPics(x))await db().collection("leavePhotos").doc(pid).delete().catch(()=>{});
+ try{say("刪除中…");for(const pid of [...myPics(x),...myRc(x)])await db().collection("leavePhotos").doc(pid).delete().catch(()=>{});
   await db().collection("leavePrivate").doc(id).delete().catch(()=>{});
   await db().collection("leaves").doc(id).delete();say("");if(form&&form.id===id)form=null;if(copy&&copy.id===id)copy=null;toast("已刪除");render()}
  catch(e){say("");alert("刪除失敗："+perr(e))}}
@@ -15940,25 +15958,28 @@ async function ret(id){
  let tip="老師開啟系統就會看到退回原因。";
  if(D&&D.notifyLineTo&&x.email){try{const r=await D.notifyLineTo(x.email,`↩️ 請假被退回，請修改\n${tName(x.name)} ${full(x.date)}\n退回原因：${note}\n請到系統「🙋 請假」修改後重新送出`);tip=r&&r.noBinding?"這位老師尚未綁定 LINE，所以沒有傳 LINE；老師開啟系統就會看到退回原因。":"已傳 LINE 通知老師。"}catch(e){tip="LINE 通知失敗（老師開啟系統仍會看到退回原因）。"}}
  alert("已退回給 "+tName(x.name)+"\n"+tip)}
-async function openPics(id){
- const x=list.find(z=>z.id===id);if(!x||!canSee(x))return;
- pv={id,items:myPics(x).map(pid=>({pid,d:""})),loading:true};render();
+async function openPics(id,k){
+ const x=list.find(z=>z.id===id);if(!x||!canSee(x))return;k=k==="rcpts"?"rcpts":"pics";
+ pv={id,k,items:arrOf(x,k).map(pid=>({pid,d:""})),loading:true};render();
  for(const it of pv.items){try{const s=await db().collection("leavePhotos").doc(it.pid).get();it.d=s.exists?s.data().d:"";}catch(e){it.err=perr(e)}}
  if(pv&&pv.id===id){pv.loading=false;render()}}
 async function delPic(id,pid){
  const x=list.find(z=>z.id===id);if(!x||!canEdit(x))return;
- if(!confirm("刪除這張假單照片？"))return;
- try{await db().collection("leaves").doc(id).update({pics:myPics(x).filter(p=>p!==pid),updatedAt:Date.now(),updatedBy:myMail()});
+ const k=pv&&pv.k==="rcpts"?"rcpts":"pics";
+ if(!confirm(`刪除這張${LB[k]}照片？`))return;
+ try{await db().collection("leaves").doc(id).update({[k]:arrOf(x,k).filter(p=>p!==pid),updatedAt:Date.now(),updatedBy:myMail()});
   await db().collection("leavePhotos").doc(pid).delete().catch(()=>{});
   if(pv&&pv.id===id){pv.items=pv.items.filter(i=>i.pid!==pid);render()}toast("已刪除照片")}
  catch(e){alert("刪除失敗："+perr(e))}}
-async function quickUpload(id,files){
- const x=list.find(z=>z.id===id);if(!x||!canEdit(x)||!files.length)return;
- if(myPics(x).length+files.length>MAXP)return alert(`假單照片最多 ${MAXP} 張（目前已有 ${myPics(x).length} 張）`);
- try{const pics=await addPhotos(id,x.email,[...files],myPics(x));const pend=x.status==="pending";
-  await db().collection("leaves").doc(id).update(pend?{pics,subAt:Date.now(),updatedAt:Date.now(),updatedBy:myMail()}:{pics,updatedAt:Date.now(),updatedBy:myMail()});say("");
-  if(pend&&!isAdm())noticeSubmit(x,"new");
-  toast(x.status==="returned"?"假單照片已上傳，修改好請按「修改後重新送出」":"假單照片已上傳 ✅")}
+async function quickUpload(id,files,k){
+ const x=list.find(z=>z.id===id);if(!x||!canEdit(x)||!files.length)return;k=k==="rcpts"?"rcpts":"pics";const lb=LB[k],cur=arrOf(x,k);
+ if(cur.length+files.length>MAXP)return alert(`${lb}照片最多 ${MAXP} 張（目前已有 ${cur.length} 張）`);
+ try{const arr=await addPhotos(id,x.email,[...files],cur,lb),cat=(priv[x.id]||{}).cat;
+  const was=readyOf(myPics(x).length,myRc(x).length,cat),now=readyOf(k==="pics"?arr.length:myPics(x).length,k==="rcpts"?arr.length:myRc(x).length,cat),pend=x.status==="pending";
+  const up={[k]:arr,updatedAt:Date.now(),updatedBy:myMail()};if(pend&&now)up.subAt=Date.now();
+  await db().collection("leaves").doc(id).update(up);say("");
+  if(pend&&now&&!was&&!isAdm())noticeSubmit(x,"new");
+  toast(x.status==="returned"?`${lb}照片已上傳，修改好請按「修改後重新送出」`:pend&&!now?(k==="pics"?"假單照片已上傳 ✅ 病假還要上傳收據":"收據照片已上傳 ✅ 還要上傳假單"):`${lb}照片已上傳 ✅`)}
  catch(e){say("");alert("上傳失敗："+perr(e))}}
 
 /* ---------- 每月統計（管理員、行政帳號）：每位老師當月請假天數、時數，匯出總表 ---------- */
@@ -15994,7 +16015,9 @@ ${teachers.length?`<table class="lvtab"><thead><tr><th>老師姓名</th><th>請�
 function stBadge(x){
  if(x.status==="done")return `<span class="lvb ok">✅ 已完成</span>`;
  if(x.status==="returned")return `<span class="lvb need">↩️ 已退回</span>`;
- return myPics(x).length?`<span class="lvb wait">⏳ 待管理員確認</span>`:`<span class="lvb need">📷 待上傳假單</span>`}
+ if(!myPics(x).length)return `<span class="lvb need">📷 待上傳假單</span>`;
+ if(isSick(x)&&!myRc(x).length)return `<span class="lvb need">🧾 待上傳收據</span>`;
+ return `<span class="lvb wait">⏳ 待管理員確認</span>`}
 function dayInfo(d,skipId){
  if(!okDate(d))return "";
  const ev=evOn(d),lv=onDate(d).filter(x=>x.id!==skipId);
@@ -16003,7 +16026,9 @@ function dayInfo(d,skipId){
 function formHtml(){
  const F=form,adm=isAdm(),taken=F.id?[]:onDate(F.date),blocked=!adm&&!F.id&&taken.length>0;
  const cur=F.id?list.find(z=>z.id===F.id):null,have=cur?myPics(cur).length:0;
- const who=adm?`<select data-f="email" class="lvin">${!F.email?`<option value="">請選擇老師</option>`:""}${(()=>{const ms=[...(members||[])];if(F.email&&!ms.some(m=>m.email===F.email))ms.unshift({email:F.email,name:F.name});return ms.map(m=>`<option value="${esc(m.email)}" ${m.email===F.email?"selected":""}>${esc(m.name||m.email)}${m.name?"（"+esc(m.email)+"）":""}</option>`).join("")})()}</select>${members&&!members.length?`<div class="lvtip">讀不到老師名單</div>`:""}`:`<b>${esc(tName(F.name))}</b>`;
+ /* 請假老師：只顯示自己的名字；管理員要替其他老師新增時，按「替其他老師請假」才出現選單 */
+ const other=adm&&(F.pick||(F.email&&F.email!==myMail()));
+ const who=!other?`<b>${esc(tName(F.name))}</b>${adm&&!F.id?` <button class="lvbtn" data-lvpick="1" style="margin-left:6px">替其他老師請假</button>`:""}`:`<select data-f="email" class="lvin">${!F.email?`<option value="">請選擇老師</option>`:""}${(()=>{const ms=[...(members||[])];if(F.email&&!ms.some(m=>m.email===F.email))ms.unshift({email:F.email,name:F.name});return ms.map(m=>`<option value="${esc(m.email)}" ${m.email===F.email?"selected":""}>${esc(m.name||m.email)}</option>`).join("")})()}</select>${members&&!members.length?`<div class="lvtip">讀不到老師名單</div>`:""}`;
  return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?(cur&&cur.status==="returned"&&!adm?"✏️ 修改後重新送出":"✏️ 修改請假"):"＋ 我要請假"}</b>${cur&&cur.status==="returned"?`<div class="lvwarn">↩️ 退回原因：${esc(cur.retNote||"")}</div>`:""}${adm&&!F.id?`<span class="lvtip">（管理員可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
 <div class="lvgrid">
 <span>請假老師</span><div>${who}</div>
@@ -16017,6 +16042,7 @@ ${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有 ${esc(taken
 <span>代課老師</span><input data-f="sub" class="lvin" value="${esc(F.sub)}" placeholder="代課老師姓名">
 <span>代課老師電話</span><div><input data-f="phone" class="lvin" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="例如：0912-345-678"> <span class="lvtip">代課老師的姓名、電話全部老師都看得到</span></div>
 <span>備註</span><input data-f="note" class="lvin" value="${esc(F.note)}" placeholder="可空白（其他老師看得到）">
+${F.cat==="病假"?`<span>收據照片</span><div><input type="file" id="lvRFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip" style="color:#b03a2e">${F.rfiles.length?`已選擇 ${F.rfiles.length} 張`:cur&&myRc(cur).length?`已上傳 ${myRc(cur).length} 張，可再加`:"病假要上傳就醫收據（最多 "+MAXP+" 張）；也可以之後再上傳"}</div><div class="lvtip">🔒 只有您和管理員看得到</div></div>`:""}
 <span>假單照片</span><div><input type="file" id="lvFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip">${F.files.length?`已選擇 ${F.files.length} 張`:have?`已上傳 ${have} 張，可再加`:"拍照或選擇假單照片（最多 "+MAXP+" 張）；也可以之後再上傳"}　🔒 只有您和管理員看得到</div></div>
 </div>`}
 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${blocked?"":`<button class="lvbtn on" data-lvsubmit="1" style="font-size:14px;padding:5px 14px">${F.id?(cur&&cur.status==="returned"&&!adm?"📨 重新送出":"💾 儲存"):"📨 送出請假"}</button>`}<button class="lvbtn" data-lvcancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
@@ -16036,7 +16062,10 @@ function rowHtml(x){
  b+=`</div><div class="lva">`;
  if(see&&!isOff()){
   if(n)b+=`<button class="lvbtn" data-lvpics="${x.id}">🖼 假單（${n}）</button>`;
-  if(canEdit(x)&&n<MAXP)b+=`<label class="lvbtn${n?"":" on"}" style="display:inline-block">📷 ${n?"加照片":"上傳假單"}<input type="file" accept="image/*" multiple data-lvup="${x.id}" style="display:none"></label>`;
+  if(canEdit(x)&&n<MAXP)b+=`<label class="lvbtn${n?"":" on"}" style="display:inline-block">📷 ${n?"加照片":"上傳假單"}<input type="file" accept="image/*" multiple data-lvup="${x.id}" data-k="pics" style="display:none"></label>`;
+  const nr=myRc(x).length;
+  if(nr)b+=`<button class="lvbtn" data-lvpics="${x.id}" data-k="rcpts">🧾 收據（${nr}）</button>`;
+  if(canEdit(x)&&(isSick(x)||nr)&&nr<MAXP)b+=`<label class="lvbtn${nr?"":" on"}" style="display:inline-block">🧾 ${nr?"加收據":"上傳收據"}<input type="file" accept="image/*" multiple data-lvup="${x.id}" data-k="rcpts" style="display:none"></label>`;
   if(adm&&x.status!=="done")b+=`<button class="lvbtn ok" data-lvdone="${x.id}">✅ 完成</button>`;
   if(adm&&x.status==="pending")b+=`<button class="lvbtn red" data-lvret="${x.id}">↩️ 退回</button>`;
   if(adm&&x.status==="done")b+=`<button class="lvbtn" data-lvundo="${x.id}">↺ 改回待完成</button>`;
@@ -16046,8 +16075,8 @@ function rowHtml(x){
  return b+`</div></div>`}
 function pvHtml(){
  const x=list.find(z=>z.id===pv.id);if(!x)return "";
- return `<div class="lvpv" data-lvpvx="1"><div class="lvpvb"><div style="display:flex;align-items:center;gap:8px"><b>🖼 ${esc(tName(x.name))} ${esc(md(x.date))} 假單</b><span style="flex:1"></span><button class="lvbtn" data-lvpvx="1">✕ 關閉</button></div>
-${pv.loading?`<p>讀取中…</p>`:""}${pv.items.map(i=>`<div style="margin-top:10px">${i.d?`<img src="${esc(i.d)}" style="max-width:100%;border:1px solid #ddd;border-radius:6px">`:i.err?`<p style="color:#b03a2e">${esc(i.err)}</p>`:pv.loading?"":`<p>找不到照片</p>`}${canEdit(x)&&!pv.loading?`<div><button class="lvbtn red" data-lvdelpic="${esc(i.pid)}">🗑 刪除這張</button>${i.d?` <a class="lvbtn" href="${esc(i.d)}" download="假單_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`:i.d?`<a class="lvbtn" href="${esc(i.d)}" download="假單_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`).join("")}</div></div>`}
+ return `<div class="lvpv" data-lvpvx="1"><div class="lvpvb"><div style="display:flex;align-items:center;gap:8px"><b>${pv.k==="rcpts"?"🧾":"🖼"} ${esc(tName(x.name))} ${esc(md(x.date))} ${LB[pv.k]||"假單"}</b><span style="flex:1"></span><button class="lvbtn" data-lvpvx="1">✕ 關閉</button></div>
+${pv.loading?`<p>讀取中…</p>`:""}${pv.items.map(i=>`<div style="margin-top:10px">${i.d?`<img src="${esc(i.d)}" style="max-width:100%;border:1px solid #ddd;border-radius:6px">`:i.err?`<p style="color:#b03a2e">${esc(i.err)}</p>`:pv.loading?"":`<p>找不到照片</p>`}${canEdit(x)&&!pv.loading?`<div><button class="lvbtn red" data-lvdelpic="${esc(i.pid)}">🗑 刪除這張</button>${i.d?` <a class="lvbtn" href="${esc(i.d)}" download="${LB[pv.k]||"假單"}_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`:i.d?`<a class="lvbtn" href="${esc(i.d)}" download="${LB[pv.k]||"假單"}_${esc(x.date)}_${esc(x.name||"")}.jpg">⬇️ 下載</a>`:""}</div>`).join("")}</div></div>`}
 const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:#3d2e1f}#lvRoot .lvbtn{font-family:inherit;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632;text-decoration:none;white-space:nowrap}#lvRoot .lvbtn:hover{background:#f5ecd6}#lvRoot .lvbtn.on{background:#2F6271;border-color:#2F6271;color:#fff}#lvRoot .lvbtn.ok{background:#e6f4e1;border-color:#9fcf94;color:#2e6b2e}#lvRoot .lvbtn.red{color:#b03a2e;border-color:#e6b3ac}
 #lvRoot .lvcard{border:1px solid #e3d6b8;border-radius:14px;padding:12px 14px;margin:8px 0;background:#fffdf8}#lvRoot .lvform{background:#f2f7fb;border-color:#b9d3ea}#lvRoot .lvcopy{background:#fbf6ea;border-color:#e6d3a3}
 #lvRoot .lvgrid{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:8px;font-size:14px}#lvRoot .lvgrid>span{font-weight:700}#lvRoot .lvin{border:1px solid #cdbf9e;border-radius:8px;padding:5px 9px;font-size:14px;background:#fffdf8;max-width:100%}
@@ -16065,7 +16094,7 @@ function render(){
  if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
  rows.sort((a,b)=>scope==="up"?a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"):b.date.localeCompare(a.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"));
- const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
+ const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myNeedR=list.filter(x=>mine(x)&&x.status==="pending"&&isSick(x)&&!myRc(x).length).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
  const byM=[];rows.forEach(x=>{const k=x.date.slice(0,7),g=byM[byM.length-1];if(g&&g.k===k)g.items.push(x);else byM.push({k,items:[x]})});
  const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
  const chip=(v,lb)=>`<button class="lvbtn${scope===v?" on":""}" data-lvscope="${v}" style="font-size:13px;padding:4px 12px">${lb}</button>`;
@@ -16073,7 +16102,7 @@ function render(){
 <div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${isOff()?"按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。下方是全部老師的請假紀錄（只能檢視）。":adm
  ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
  :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。填好後請上傳假單照片，管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
-${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}
+${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片</div>`:""}
 ${form?formHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
@@ -16089,6 +16118,7 @@ function onClick(e){
  const b=e.target.closest("button");if(!b||!root.contains(b))return;const ds=b.dataset;
  if(ds.lvnew)return newForm(copy?copy.date:"");
  if(ds.lvcancel){form=null;return render()}
+ if(ds.lvpick&&form){form.pick=true;loadMembers();return render()}
  if(ds.lvsubmit)return submit();
  if(ds.lvscope){scope=ds.lvscope;return render()}
  if(ds.lvexport)return exportStat();
@@ -16100,7 +16130,7 @@ function onClick(e){
  if(ds.lvcopy){const x=list.find(z=>z.id===ds.lvcopy);form=null;copy={id:ds.lvcopy,date:x?nextWork(x.date):""};render();root.scrollIntoView({behavior:"smooth",block:"start"});return}
  if(ds.lvdocopy)return doCopy();
  if(ds.lvcopyx){copy=null;return render()}
- if(ds.lvpics)return openPics(ds.lvpics);
+ if(ds.lvpics)return openPics(ds.lvpics,ds.k);
  if(ds.lvpvx){pv=null;return render()}
  if(ds.lvdelpic&&pv)return delPic(pv.id,ds.lvdelpic);
 }
@@ -16114,10 +16144,11 @@ function onChange(e){
  if(t.id==="lvStatM"){statM=t.value;return render()}
  if(t.id==="lvCopyDate"&&copy){copy.date=t.value;return render()}
  if(t.id==="lvFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`假單照片最多 ${MAXP} 張`);fs.length=MAXP}form.files=fs;return render()}
- if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs)}
+ if(t.id==="lvRFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`收據照片最多 ${MAXP} 張`);fs.length=MAXP}form.rfiles=fs;return render()}
+ if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs,t.dataset.k)}
  if(form&&t.dataset&&t.dataset.f){
   if(t.dataset.f==="email"){form.email=t.value;const m=(members||[]).find(x=>x.email===t.value);form.name=m?(m.name||m.email):form.name;return render()}
-  form[t.dataset.f]=t.value;if(t.dataset.f==="date")return render()}
+  form[t.dataset.f]=t.value;if(t.dataset.f==="date"||t.dataset.f==="cat")return render()}
 }
 function onKey(e){if(e.key==="Escape"&&pv){pv=null;render()}}
 function mount(){
