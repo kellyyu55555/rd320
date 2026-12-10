@@ -2084,7 +2084,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1210-L186</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L187</footer>
     </div>
   </template>
 
@@ -3956,7 +3956,9 @@ function kgApp() {
           const md = d => { const t = new Date(d + 'T00:00:00'); return isNaN(t) ? d : `${t.getMonth() + 1}/${t.getDate()}（${'日一二三四五六'[t.getDay()]}）`; };
           if (this.isAdmin) { let first = true;
             this.unsubs.push(this.db.collection('leaves').where('status', '==', 'pending').onSnapshot(s => {
-              this.leavePending = s.docs.map(d => d.id); first = false;
+              this.leavePending = s.docs.map(d => d.id);
+              if (first && !this.isViewAll && window.LeaveUI && LeaveUI.rcCheck) setTimeout(() => LeaveUI.rcCheck(this, s.docs.map(d => ({ id: d.id, ...d.data() })), true).catch(e => console.warn('病假收據提醒失敗', e)), 4000);
+              first = false;
             }, e => console.warn('讀取請假待完成失敗', e)));
           }
           const seen = new Set(); let first = true;
@@ -3965,7 +3967,9 @@ function kgApp() {
               if (c.type === 'modified' && !c.doc.metadata.hasPendingWrites && x.status === 'returned' && x.retAt > Date.now() - 120000 && x.retBy !== mm && !seen.has('r' + c.doc.id + x.retAt)) { seen.add('r' + c.doc.id + x.retAt); this.notifyMe('請假被退回', `${md(x.date)} 的請假被退回：${x.retNote || ''}`, '請假', 'lvr-' + c.doc.id); return; }
               if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || x.status !== 'done' || !x.doneAt || x.doneAt < Date.now() - 120000 || x.doneBy === mm || seen.has(k)) return;
               seen.add(k); this.notifyMe('請假手續已完成', `${md(x.date)} 的請假，管理員已確認完成`, '請假', 'lvd-' + c.doc.id); });
-            this.leaveNeedPic = s.docs.filter(d => { const x = d.data(); return x.status === 'returned' || (x.status !== 'done' && !(Array.isArray(x.pics) && x.pics.length)); }).map(d => d.id); first = false;
+            this.leaveNeedPic = s.docs.filter(d => { const x = d.data(); return x.status === 'returned' || (x.status !== 'done' && !(Array.isArray(x.pics) && x.pics.length)); }).map(d => d.id);
+            if (first && !this.isViewAll && window.LeaveUI && LeaveUI.rcCheck) setTimeout(() => LeaveUI.rcCheck(this, s.docs.map(d => ({ id: d.id, ...d.data() })), false).catch(e => console.warn('病假收據提醒失敗', e)), 3000);
+            first = false;
           }, () => {}));
         }
       }
@@ -5051,7 +5055,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1210-L186</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L187</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15845,7 +15849,11 @@ const myRc=x=>Array.isArray(x.rcpts)?x.rcpts:[];
 const LB={pics:"假單",rcpts:"收據"};
 const arrOf=(x,k)=>k==="rcpts"?myRc(x):myPics(x);
 const isSick=x=>(priv[x.id]||{}).cat==="病假";
-const readyOf=(np,nr,cat)=>np>0&&(cat!=="病假"||nr>0);
+const readyOf=(np,nr,cat)=>np>0;   /* 送出只要有假單；病假的收據 3 天內補上 */
+/* 病假收據期限：請假日與送出日較晚的那天起算 3 天（含當天之後 3 天，第 4 天起逾期，自動改成事假） */
+const RC_DAYS=3;
+const rcDue=x=>{const c=x.createdAt?isoOf(new Date(x.createdAt)):x.date;return addDays(okDate(x.date)&&x.date>c?x.date:c,RC_DAYS)};
+const rcNeed=x=>isSick(x)&&!myRc(x).length&&x.status!=="done";
 
 /* ---------- 新增／修改 ---------- */
 function newForm(date){
@@ -15873,7 +15881,6 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
   if(!F.id){
    const taken=onDate(date);
    if(!adm&&!F.files.length)return alert("請先選擇假單照片，上傳假單後才能送出請假");
-   if(!adm&&F.cat==="病假"&&!F.rfiles.length)return alert("病假請先選擇收據照片，上傳收據後才能送出請假");
    if(!adm&&taken.length)return alert(`${full(date)} 已經有 ${taken.map(x=>tName(x.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
    if(taken.some(x=>String(x.email).toLowerCase()===F.email)&&!confirm("這位老師這天已經有請假紀錄了，還要再新增一筆嗎？"))return;
    const id=(!adm||!list.some(x=>x.id===date))?date:date+"_"+rid();
@@ -15888,7 +15895,7 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
    if(F.files.length||F.rfiles.length){const rd=readyOf(F.files.length,F.rfiles.length,F.cat);if(rd)up2.subAt=Date.now();up2.updatedAt=Date.now();await db().collection("leaves").doc(id).update(up2);
     if(rd&&!adm)noticeSubmit({id,date,name:F.name,sub,phone},"new")}
    form=null;say("");
-   toast(readyOf(F.files.length,F.rfiles.length,F.cat)?"已送出請假 ✅ 等管理員確認完成":F.cat==="病假"?"已送出請假 ✅ 病假記得上傳假單和收據照片":"已送出請假 ✅ 記得上傳假單照片");
+   toast(readyOf(F.files.length,F.rfiles.length,F.cat)?"已送出請假 ✅ 等管理員確認完成":F.cat==="病假"&&!F.rfiles.length?`已送出請假 ✅ 病假請在 ${RC_DAYS} 天內上傳收據，逾期會改成事假`:"已送出請假 ✅ 記得上傳假單照片");
    copy={id,date:nextWork(date)};render();
   }else{
    const x=list.find(z=>z.id===F.id);if(!x)return alert("找不到這筆請假，可能已被刪除");
@@ -15896,7 +15903,6 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
    say("儲存中…");
    const re=!adm&&x.status==="returned";
    if(re&&!myPics(x).length&&!F.files.length)return alert("請先上傳假單照片再重新送出");
-   if(re&&F.cat==="病假"&&!myRc(x).length&&!F.rfiles.length)return alert("病假請先上傳收據照片再重新送出");
    const up={hours,sub,phone,note,updatedAt:now,updatedBy:myMail()};if(adm){up.name=F.name||x.name;up.email=F.email||x.email}
    if(re){up.status="pending";up.subAt=now}
    await db().collection("leaves").doc(F.id).update(up);
@@ -15948,6 +15954,7 @@ async function del(id){
  catch(e){say("");alert("刪除失敗："+perr(e))}}
 async function done(id,v){
  const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ if(v&&rcNeed(x)&&!confirm(`${tName(x.name)} ${md(x.date)} 是病假，還沒有上傳收據（期限 ${md(rcDue(x))}），確定要按「完成」嗎？`))return;
  if(v&&!myPics(x).length&&!confirm(`${tName(x.name)} ${md(x.date)} 還沒有上傳假單照片，確定要按「完成」嗎？`))return;
  if(!v&&!confirm(`把 ${tName(x.name)} ${md(x.date)} 的請假改回「待完成」嗎？`))return;
  try{await db().collection("leaves").doc(id).update(v?{status:"done",doneAt:Date.now(),doneBy:myMail(),doneByName:myName()}:{status:"pending",doneAt:0})}
@@ -15983,7 +15990,7 @@ async function quickUpload(id,files,k){
   const up={[k]:arr,updatedAt:Date.now(),updatedBy:myMail()};if(pend&&now)up.subAt=Date.now();
   await db().collection("leaves").doc(id).update(up);say("");
   if(pend&&now&&!was&&!isAdm())noticeSubmit(x,"new");
-  toast(x.status==="returned"?`${lb}照片已上傳，修改好請按「修改後重新送出」`:pend&&!now?(k==="pics"?"假單照片已上傳 ✅ 病假還要上傳收據":"收據照片已上傳 ✅ 還要上傳假單"):`${lb}照片已上傳 ✅`)}
+  toast(x.status==="returned"?`${lb}照片已上傳，修改好請按「修改後重新送出」`:pend&&!now?"收據照片已上傳 ✅ 還要上傳假單":`${lb}照片已上傳 ✅`)}
  catch(e){say("");alert("上傳失敗："+perr(e))}}
 
 /* ---------- 每月統計（管理員、行政帳號）：每位老師當月請假天數、時數，匯出總表 ---------- */
@@ -16032,8 +16039,7 @@ function stBadge(x){
  if(x.status==="done")return `<span class="lvb ok">✅ 已完成</span>`;
  if(x.status==="returned")return `<span class="lvb need">↩️ 已退回</span>`;
  if(!myPics(x).length)return `<span class="lvb need">📷 待上傳假單</span>`;
- if(isSick(x)&&!myRc(x).length)return `<span class="lvb need">🧾 待上傳收據</span>`;
- return `<span class="lvb wait">⏳ 待管理員確認</span>`}
+ return `<span class="lvb wait">⏳ 待管理員確認</span>`+(rcNeed(x)?` <span class="lvb need">🧾 收據期限 ${esc(md(rcDue(x)))}</span>`:"")}
 function dayInfo(d,skipId){
  if(!okDate(d))return "";
  const ev=evOn(d),lv=onDate(d).filter(x=>x.id!==skipId);
@@ -16053,12 +16059,12 @@ function formHtml(){
 ${dayInfo(F.date,F.id)}
 ${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有 ${esc(taken.map(x=>tName(x.name)).join("、"))} 請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
 <div class="lvgrid">
-<span>類別</span><div><select data-f="cat" class="lvin">${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
+<span>類別</span><div>${cur&&(priv[cur.id]||{}).catAuto&&!adm?`<b>${esc(F.cat)}</b> <span class="lvtip" style="color:#b03a2e">${esc(priv[cur.id].catAuto)}，已改成事假（只有管理員能改）</span></div><span style="display:none"></span><div style="display:none"><select class="lvin">`:`<select data-f="cat" class="lvin">`}${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
 <span>請假時數</span><div><input data-f="hours" class="lvin" type="number" min="0.5" max="8" step="0.5" list="lvHrs" value="${esc(F.hours)}" style="width:6rem"> 小時 <datalist id="lvHrs">${HOURS.map(h=>`<option value="${h}">`).join("")}</datalist><span class="lvtip">整天請填 8；半天填 4</span></div>
 <span>代課老師</span><input data-f="sub" class="lvin" value="${esc(F.sub)}" placeholder="代課老師姓名">
 <span>代課老師電話</span><div><input data-f="phone" class="lvin" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="例如：0912-345-678"> <span class="lvtip">代課老師的姓名、電話全部老師都看得到</span></div>
 <span>備註</span><input data-f="note" class="lvin" value="${esc(F.note)}" placeholder="可空白（其他老師看得到）">
-${F.cat==="病假"?`<span>收據照片</span><div><input type="file" id="lvRFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip" style="color:#b03a2e">${F.rfiles.length?`已選擇 ${F.rfiles.length} 張`:cur&&myRc(cur).length?`已上傳 ${myRc(cur).length} 張，可再加`:"病假要上傳就醫收據（必填，最多 "+MAXP+" 張）"}</div><div class="lvtip">🔒 只有您和管理員看得到</div></div>`:""}
+${F.cat==="病假"?`<span>收據照片</span><div><input type="file" id="lvRFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip" style="color:#b03a2e">${F.rfiles.length?`已選擇 ${F.rfiles.length} 張`:cur&&myRc(cur).length?`已上傳 ${myRc(cur).length} 張，可再加`:"病假要在 "+RC_DAYS+" 天內上傳就醫收據（最多 "+MAXP+" 張），逾期會自動改成事假；可以現在上傳或之後補上"}</div><div class="lvtip">🔒 只有您和管理員看得到</div></div>`:""}
 <span>假單照片</span><div><input type="file" id="lvFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip">${F.files.length?`已選擇 ${F.files.length} 張`:have?`已上傳 ${have} 張，可再加`:(isAdm()?"拍照或選擇假單照片（最多 "+MAXP+" 張）":"請拍照或選擇假單照片（必填，最多 "+MAXP+" 張），上傳後才能送出")}　🔒 只有您和管理員看得到</div></div>
 </div>`}
 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${blocked?"":`<button class="lvbtn on" data-lvsubmit="1" style="font-size:14px;padding:5px 14px">${F.id?(cur&&cur.status==="returned"&&!adm?"📨 重新送出":"💾 儲存"):"📨 送出請假"}</button>`}<button class="lvbtn" data-lvcancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
@@ -16073,6 +16079,8 @@ function rowHtml(x){
  if(see)b+=`${p.cat?`<span class="lvb cat">${esc(p.cat)}</span> `:""}<span class="lvb cat">${hrs(x)} 小時</span> ${stBadge(x)}`;
  b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${phoneOf(x)?`　📞 <a href="tel:${esc(phoneOf(x).replace(/[^\d+]/g,""))}">${esc(phoneOf(x))}</a>`:""}</div>`;
  if(x.note)b+=`<div class="lvsub">💬 ${esc(x.note)}</div>`;
+ if(see&&(priv[x.id]||{}).catAuto)b+=`<div class="lvsub" style="color:#b03a2e">⚠️ ${esc(priv[x.id].catAuto)}，已自動改成事假</div>`;
+ else if(see&&rcNeed(x))b+=`<div class="lvsub" style="color:#b03a2e">🧾 病假請在 <b>${esc(full(rcDue(x)))}</b> 前上傳收據，逾期會自動改成事假</div>`;
  if(see&&x.status==="returned")b+=`<div class="lvsub" style="color:#b03a2e;font-weight:700">↩️ 退回原因：${esc(x.retNote||"")} <span style="font-weight:400">（${esc(x.retByName||x.retBy||"")}）</span>${mine(x)&&!isAdm()?"　請按「修改後重新送出」":""}</div>`;
  if(see&&x.status==="done")b+=`<div class="lvsub" style="color:#2e6b2e">完成：${esc(x.doneByName||x.doneBy||"")} ${x.doneAt?new Date(x.doneAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):""}</div>`;
  b+=`</div><div class="lva">`;
@@ -16110,15 +16118,15 @@ function render(){
  if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="year"){if(!yearSel)yearSel=syOf(t0);rows=rows.filter(x=>mine(x)&&syOf(x.date)===yearSel)}else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
  rows.sort((a,b)=>scope==="up"?a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"):b.date.localeCompare(a.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"));
- const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myNeedR=list.filter(x=>mine(x)&&x.status==="pending"&&isSick(x)&&!myRc(x).length).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
+ const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myNeedR=list.filter(x=>mine(x)&&rcNeed(x)).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
  const byM=[];rows.forEach(x=>{const k=x.date.slice(0,7),g=byM[byM.length-1];if(g&&g.k===k)g.items.push(x);else byM.push({k,items:[x]})});
  const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
  const chip=(v,lb)=>`<button class="lvbtn${scope===v?" on":""}" data-lvscope="${v}" style="font-size:13px;padding:4px 12px">${lb}</button>`;
  root.innerHTML=CSS+`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:22px;font-weight:900;margin:0">🙋 請假</h2><span style="flex:1"></span>${form||isOff()?"":`<button class="lvbtn on" data-lvnew="1" style="font-size:14px;padding:6px 14px">＋ ${adm?"新增請假":"我要請假"}</button>`}</div>
 <div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${isOff()?"按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。下方是全部老師的請假紀錄（只能檢視）。":adm
  ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
- :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片（病假還要收據）才能送出，管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
-${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片</div>`:""}
+ :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 天內補上，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
+${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片，請在期限內上傳（逾期會自動改成事假）</div>`:""}
 ${form?formHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
@@ -16173,7 +16181,43 @@ function mount(){
  root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("change",onChange);document.addEventListener("keydown",onKey);
 }
 function sync(d,on){D=d;if(!on)return;mount();if(!me())return;subscribe();render()}
-window.LeaveUI={sync,CATS};
+/* ---------- 病假收據：每天提醒、逾期自動改成事假（系統開啟時執行；沒有伺服器排程） ----------
+   老師：每天第一次開系統時跳出提醒；逾期時自己的畫面會把類別改成事假
+   管理員：每天第一次開系統時，替還沒上傳收據的老師各送一次系統通知＋LINE（leaves.rcRemindDay 記錄當天已提醒）；逾期的改成事假並通知老師 */
+const pCache={};
+async function privOf(id){if(priv[id])return priv[id];if(pCache[id]&&Date.now()-pCache[id].at<600000)return pCache[id].v;
+ const s=await db().collection("leavePrivate").doc(id).get();const v=s.exists?s.data():{};pCache[id]={v,at:Date.now()};return v}
+let rcBusy=false;
+async function rcCheck(app,docs,admin){
+ if(rcBusy||!me())return;rcBusy=true;
+ try{const t0=today(),u=me();
+  for(const x of docs){
+   if(x.status==="done"||(Array.isArray(x.rcpts)&&x.rcpts.length))continue;
+   let p;try{p=await privOf(x.id)}catch(e){continue}
+   if(p.cat!=="病假"||p.catAuto)continue;
+   const due=rcDue(x),who=tName(x.name)||x.email;
+   if(t0>due){
+    try{await db().collection("leavePrivate").doc(x.id).update({cat:"事假",catAuto:"病假逾期未上傳收據",catAutoAt:Date.now(),catOrig:"病假"});pCache[x.id]={v:{...p,cat:"事假",catAuto:"病假逾期未上傳收據"},at:Date.now()}}catch(e){console.warn("病假改事假失敗",e);continue}
+    const msg=`${md(x.date)} 的病假，因為 ${full(due)} 前沒有上傳收據，已自動改成事假。`;
+    if(admin&&x.email&&x.email!==myMail()){
+     try{await db().collection("notices").add({to:x.email,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leaveRc",docId:x.id,title:"病假已改成事假",body:msg,where:"請假",createdAt:Date.now(),read:false})}catch(e){}
+     if(app&&app.notifyLineTo)app.notifyLineTo(x.email,`⚠️ 病假已改成事假\n${who}\n${msg}`).catch(()=>{});
+    }else if(!admin&&app&&app.notifyMe)app.notifyMe("病假已改成事假",msg,"請假","lvca-"+x.id);
+    continue}
+   const msg=`${md(x.date)} 的病假還沒有上傳收據，請在 ${full(due)} 前到「🙋 請假」上傳，逾期會自動改成事假。`;
+   if(admin){
+    if(x.rcRemindDay===t0||!x.email||x.email===myMail())continue;
+    try{await db().collection("leaves").doc(x.id).update({rcRemindDay:t0})}catch(e){continue}
+    try{await db().collection("notices").add({to:x.email,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leaveRc",docId:x.id,title:"請上傳病假收據",body:msg,where:"請假",createdAt:Date.now(),read:false})}catch(e){}
+    if(app&&app.notifyLineTo)app.notifyLineTo(x.email,`🧾 請上傳病假收據\n${who}\n${msg}`).catch(()=>{});
+   }else{
+    const k="lvrc-"+x.id+"-"+t0;let seen=false;try{seen=localStorage.getItem(k)==="1";localStorage.setItem(k,"1")}catch(e){}
+    if(seen)continue;
+    if(app&&app.notifyMe)app.notifyMe("請上傳病假收據",msg,"請假","lvrc-"+x.id);
+    if(app&&app.showToast)setTimeout(()=>app.showToast("🧾 "+msg,10000),3500);
+   }}}
+ finally{rcBusy=false}}
+window.LeaveUI={sync,CATS,rcCheck};
 })();
 </script>
 
