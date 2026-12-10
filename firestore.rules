@@ -549,7 +549,7 @@ service cloud.firestore {
 
     // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
     //   - 老師只能看、新增自己的；狀態只能是上傳中（draft）或送出（submitted），不能自己改成已完成／退件，也不能改審核說明
-    //   - 管理員已完成（done）之後，老師不能再修改或刪除
+    //   - 管理員已完成（done）之後，老師不能再修改或刪除；只給連結的要補 PDF 檔（needFile）時，老師只能上傳檔案
     //   - 管理者可以看、修改（已完成／退件、上傳雲端）、刪除全部
     function wsSt(d) { return d.get('status', 'draft'); }
     match /worksheets/{id} {
@@ -562,7 +562,12 @@ service cloud.firestore {
          wsSt(resource.data) != 'done' &&
          wsSt(request.resource.data) in ['draft', 'submitted', resource.data.get('status', 'draft')] &&
          request.resource.data.get('rvNote', '') == resource.data.get('rvNote', '') &&
-         request.resource.data.get('driveUrl', '') == resource.data.get('driveUrl', '')));
+         request.resource.data.get('driveUrl', '') == resource.data.get('driveUrl', '')) ||
+        // 只給連結的學習單：管理員按已完成後要求老師補上 PDF 檔（needFile），老師只能改檔案相關欄位
+        (resource.data.uid == request.auth.uid && wsSt(resource.data) == 'done' &&
+         resource.data.get('needFile', false) == true &&
+         request.resource.data.get('needFile', true) == false &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kind', 'name', 'size', 'chunks', 'needFile', 'fileNew', 'fileAt'])));
       allow delete: if isMember() && (isAdmin() ||
         (resource.data.uid == request.auth.uid && wsSt(resource.data) != 'done'));
       match /chunks/{c} {
@@ -570,7 +575,8 @@ service cloud.firestore {
           get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid)) || viewAll();
         allow write: if isMember() && (isAdmin() ||
           (get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid &&
-           get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done'));
+           (get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done' ||
+            get(/databases/$(database)/documents/worksheets/$(id)).data.get('needFile', false) == true)));
       }
     }
 
