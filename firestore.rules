@@ -502,7 +502,7 @@ service cloud.firestore {
     //   - 每天只能一位老師自己請假（文件 ID = 日期）；第二位起由管理員新增（文件 ID = 日期_亂碼）
     //   - 本人只能在「待完成」或「退回」時修改代課老師、電話、備註、假單照片清單，退回的可以重新送出（改回待完成）
     //   - 只有管理員能按「完成」、「退回」（寫退回原因），管理員可以刪除
-    //   - leavePrivate（類別）、leavePhotos（假單照片）：只有本人與管理員看得到
+    //   - leavePrivate（類別）、leavePhotos（假單照片、病假收據照片 rcpts）：只有本人與管理員看得到
     //   - 行政帳號（rdrd320320，noPlan）：可以讀 leaves 與 leavePrivate（每月統計天數、時數、類別，匯出總表），不能新增修改，看不到假單照片
     function lvMine(d) { return d.get('email', '') == myEmail(); }
     function lvDateOk(id, d) {
@@ -526,7 +526,7 @@ service cloud.firestore {
       allow update: if isMember() && !noPlan() && (isAdmin() ||
         (lvMine(resource.data) && resource.data.status in ['pending', 'returned'] &&
          request.resource.data.status in [resource.data.status, 'pending'] &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy'])));
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy'])));
       allow delete: if isMember() && !noPlan() && (isAdmin() || (lvMine(resource.data) && resource.data.status in ['pending', 'returned']));
     }
     match /leavePrivate/{id} {
