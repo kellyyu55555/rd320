@@ -465,11 +465,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             🖍️ 學習單
             <span x-show="(isAdmin ? worksheetPending.length : worksheetReturned.length)>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="isAdmin ? worksheetPending.length : worksheetReturned.length" :title="isAdmin ? '等待檢視' : '被退件，請修改'"></span>
           </button>
-          <button x-show="currentUser && !restrictedPW" @click="view='leave'"
+          <button x-show="currentUser" @click="view='leave'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='leave' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🙋 請假
-            <span x-show="(isAdmin ? leavePending.length : leaveNeedPic.length)>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="isAdmin ? leavePending.length : leaveNeedPic.length" :title="isAdmin ? '請假待完成' : '請假還沒上傳假單'"></span>
+            <span x-show="(isAdmin ? leavePending.length : leaveNeedPic.length)>0" class="ml-1 px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-num" x-text="isAdmin ? leavePending.length : leaveNeedPic.length" :title="isAdmin ? '請假待完成' : '請假還沒上傳假單或被退回'"></span>
           </button>
           
           
@@ -611,8 +611,8 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">衛教宣導</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">填寫衛教宣導紀錄、列印與上傳雲端硬碟</p>
           </button>
-          <button type="button" x-show="!restrictedPW" @click="view='leave'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
-            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🙋</span><span x-show="(isAdmin ? leavePending.length : leaveNeedPic.length)>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="isAdmin ? `待完成 ${leavePending.length}` : `待上傳假單 ${leaveNeedPic.length}`"></span></div>
+          <button type="button" x-show="true" @click="view='leave'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🙋</span><span x-show="(isAdmin ? leavePending.length : leaveNeedPic.length)>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="isAdmin ? `待完成 ${leavePending.length}` : `待處理 ${leaveNeedPic.length}`"></span></div>
             <h3 class="font-heading font-black text-base mt-3">請假</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">填寫請假與代課老師、上傳假單；先看當天學校活動與其他老師請假</p>
           </button>
@@ -1054,7 +1054,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         </section>
 
         <!-- ============ 請假 ============ -->
-        <section x-show="view==='leave' && currentUser && !restrictedPW" x-effect="window.LeaveUI && LeaveUI.sync($data, view==='leave' && !!currentUser && !restrictedPW)" class="space-y-4">
+        <section x-show="view==='leave' && currentUser" x-effect="window.LeaveUI && LeaveUI.sync($data, view==='leave' && !!currentUser)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="lvRoot" x-ignore></div></div>
         </section>
 
@@ -2084,7 +2084,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1210-L183</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1210-L184</footer>
     </div>
   </template>
 
@@ -3956,16 +3956,16 @@ function kgApp() {
           const md = d => { const t = new Date(d + 'T00:00:00'); return isNaN(t) ? d : `${t.getMonth() + 1}/${t.getDate()}（${'日一二三四五六'[t.getDay()]}）`; };
           if (this.isAdmin) { let first = true;
             this.unsubs.push(this.db.collection('leaves').where('status', '==', 'pending').onSnapshot(s => {
-              if (!first) s.docChanges().forEach(c => { const x = c.doc.data(); if (c.type === 'added' && !c.doc.metadata.hasPendingWrites && x.createdBy !== mm && (x.createdAt || 0) > Date.now() - 120000) this.notifyMe('老師請假', `${x.name || x.email || ''} 請假：${md(x.date)}（代課：${x.sub || ''}）`, '請假', 'lv-' + c.doc.id); });
               this.leavePending = s.docs.map(d => d.id); first = false;
             }, e => console.warn('讀取請假待完成失敗', e)));
           }
           const seen = new Set(); let first = true;
           this.unsubs.push(this.db.collection('leaves').where('email', '==', mm).onSnapshot(s => {
             if (!first) s.docChanges().forEach(c => { const x = c.doc.data(), k = c.doc.id + '-' + x.doneAt;
+              if (c.type === 'modified' && !c.doc.metadata.hasPendingWrites && x.status === 'returned' && x.retAt > Date.now() - 120000 && x.retBy !== mm && !seen.has('r' + c.doc.id + x.retAt)) { seen.add('r' + c.doc.id + x.retAt); this.notifyMe('請假被退回', `${md(x.date)} 的請假被退回：${x.retNote || ''}`, '請假', 'lvr-' + c.doc.id); return; }
               if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || x.status !== 'done' || !x.doneAt || x.doneAt < Date.now() - 120000 || x.doneBy === mm || seen.has(k)) return;
               seen.add(k); this.notifyMe('請假手續已完成', `${md(x.date)} 的請假，管理員已確認完成`, '請假', 'lvd-' + c.doc.id); });
-            this.leaveNeedPic = s.docs.filter(d => { const x = d.data(); return x.status !== 'done' && !(Array.isArray(x.pics) && x.pics.length); }).map(d => d.id); first = false;
+            this.leaveNeedPic = s.docs.filter(d => { const x = d.data(); return x.status === 'returned' || (x.status !== 'done' && !(Array.isArray(x.pics) && x.pics.length)); }).map(d => d.id); first = false;
           }, () => {}));
         }
       }
@@ -5051,7 +5051,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1210-L183</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1210-L184</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15760,17 +15760,27 @@ window.WorksheetUI={sync,CATS};
    - 每天只能一位老師自己請假（文件 ID = 日期）；第二位起由管理員新增（文件 ID = 日期_亂碼）
    - 連續請假一天一筆，可以「📋 複製到其他日期」
    - 其他老師只看得到：誰、哪一天、代課老師、備註；類別、電話、假單照片另外存在 leavePrivate、leavePhotos，規則只開放本人與管理員
-   資料：leaves/{id} { date, email, name, sub, note, status:"pending"|"done", pics:[照片ID], createdAt, createdBy, updatedAt, doneAt, doneBy, doneByName }
-         leavePrivate/{id} { email, cat, phone }
+   - 代課老師（姓名、電話）全部老師都看得到；只有本人（待完成／退回時）與管理員能修改
+   - 管理員可以「↩️ 退回」（寫原因），老師修改後重新送出；管理員可以刪除
+   - 老師送出假單（上傳假單照片、退回後重新送出）時，系統通知 LV_NOTICE_TO（管理員本人與檢視帳號）
+   資料：leaves/{id} { date, email, name, sub, phone, note, status:"pending"|"returned"|"done", pics:[照片ID], retNote, retAt, retBy, retByName, subAt,
+                       createdAt, createdBy, updatedAt, doneAt, doneBy, doneByName }
+         leavePrivate/{id} { email, cat }（舊資料可能也有 phone）
          leavePhotos/{id}_{亂碼} { leaveId, email, d(壓縮後的 JPEG), name, at } ===== */
 (function(){
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CATS=["事假","病假","公假","特休假","補休","婚假","喪假","產假","陪產假","生理假","家庭照顧假","其他"];
 const MAXP=3,WD="日一二三四五六";
+const LV_NOTICE_TO=["kellyyu1209@gmail.com","babyanitacvc@gmail.com"];
 const TCS={cal:"學期行事曆",act:"活動計畫",mn:"會議",mt:"會議紀錄",manual:"行事曆"};
-let D=null,root=null,list=[],priv={},tc=[],err="",unsubs=[],subKey="",form=null,copy=null,busy="",scope="up",onlyPend=false,members=null,pv=null;
+let D=null,root=null,list=[],priv={},tc=[],err="",unsubs=[],subKey="",form=null,copy=null,busy="",scope="up",onlyPend=false,members=null,pv=null,statM="";
+const HOURS=[8,7,6,5,4,3,2,1];
+const hrs=x=>{const v=Number(x&&x.hours);return v>0?v:8};   /* 沒填時數的舊資料算一整天 8 小時 */
+const fullName=x=>String(x.name||x.email||"").trim().replace(/\s*老師$/,"");
 const db=()=>firebase.firestore(),me=()=>firebase.auth().currentUser;
-const isAdm=()=>!!(D&&D.isAdmin);
+const isOff=()=>!!(D&&D.restrictedPW);   /* 行政帳號（rdrd320320）：只看每月統計、匯出總表 */
+const isAdm=()=>!!(D&&D.isAdmin)&&!isOff();
+const canStat=()=>isAdm()||isOff();
 const myMail=()=>String((me()||{}).email||"").trim().toLowerCase();
 const myName=()=>String((D&&D.myName)||(me()||{}).displayName||myMail()||"").trim();
 const perr=e=>e&&e.code==="permission-denied"?"沒有權限（請管理員到 Firebase 發布最新的 firestore.rules，加入 leaves、leavePrivate、leavePhotos）":(e&&(e.message||e.code))||String(e);
@@ -15785,8 +15795,16 @@ const md=d=>okDate(d)?`${+d.slice(5,7)}/${+d.slice(8,10)}（${WD[dObj(d).getDay(
 const full=d=>okDate(d)?`${+d.slice(0,4)-1911}年${+d.slice(5,7)}月${+d.slice(8,10)}日（${WD[dObj(d).getDay()]}）`:"";
 const tName=n=>{n=String(n||"").trim();return !n?"":/老師$/.test(n)?n:n+"老師"};
 const mine=x=>String(x.email||"").toLowerCase()===myMail();
-const canSee=x=>isAdm()||mine(x);
+const canSee=x=>canStat()||mine(x);
 const canEdit=x=>isAdm()||(mine(x)&&x.status!=="done");
+const phoneOf=x=>String(x.phone||(priv[x.id]||{}).phone||"");
+/* 老師送出假單後通知管理員本人與檢視帳號（系統通知；自己送給自己的略過） */
+async function noticeSubmit(x,what){
+ const u=me();if(!u)return;const who=tName(x.name)||myMail();
+ for(const to of LV_NOTICE_TO){if(to===myMail())continue;
+  try{await db().collection("notices").add({to,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leave",docId:x.id,title:what==="re"?"請假重新送出":"老師送出假單",
+   body:`${who} ${md(x.date)} 請假${what==="re"?"已修改後重新送出":"已上傳假單"}（代課：${x.sub||""}${x.phone?" "+x.phone:""}）`,where:"請假",createdAt:Date.now(),read:false})}
+  catch(e){console.warn("請假系統通知未送出",e)}}}
 const onDate=d=>list.filter(x=>x.date===d);
 const evOn=d=>tc.filter(x=>!x.deleted&&okDate(x.date)&&x.date<=d&&(okDate(x.date2)&&x.date2>x.date?x.date2:x.date)>=d);
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -15795,10 +15813,10 @@ function say(m){busy=m;const e=root&&root.querySelector("#lvSt");if(e)e.textCont
 
 /* ---------- 資料 ---------- */
 function subscribe(){
- const k=myMail()+"|"+(isAdm()?"a":"t");if(k===subKey&&unsubs.length)return;
+ const k=myMail()+"|"+(isAdm()?"a":isOff()?"o":"t");if(k===subKey&&unsubs.length)return;
  unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];subKey=k;err="";priv={};
  unsubs.push(db().collection("leaves").onSnapshot(s=>{err="";list=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{err=perr(e);render()}));
- const pq=isAdm()?db().collection("leavePrivate"):db().collection("leavePrivate").where("email","==",myMail());
+ const pq=canStat()?db().collection("leavePrivate"):db().collection("leavePrivate").where("email","==",myMail());
  unsubs.push(pq.onSnapshot(s=>{priv={};s.docs.forEach(d=>priv[d.id]=d.data());render()},e=>console.warn("讀取請假類別失敗",e)));
  unsubs.push(db().collection("teacherCalendar").onSnapshot(s=>{tc=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
 }
@@ -15825,16 +15843,17 @@ const myPics=x=>Array.isArray(x.pics)?x.pics:[];
 
 /* ---------- 新增／修改 ---------- */
 function newForm(date){
- copy=null;form={id:null,date:okDate(date)?date:"",email:myMail(),name:myName(),cat:"",sub:"",phone:"",note:"",files:[]};
+ copy=null;form={id:null,date:okDate(date)?date:"",email:myMail(),name:myName(),cat:"",hours:"8",sub:"",phone:"",note:"",files:[]};
  if(isAdm())loadMembers();
  render();setTimeout(()=>{const e=root&&root.querySelector('[data-f="date"]');if(e&&!form.date)e.focus()},30)}
 function editForm(id){
  const x=list.find(z=>z.id===id);if(!x||!canEdit(x))return;const p=priv[id]||{};copy=null;
- form={id,date:x.date,email:x.email,name:x.name||"",cat:p.cat||"",sub:x.sub||"",phone:p.phone||"",note:x.note||"",files:[]};
+ form={id,date:x.date,email:x.email,name:x.name||"",cat:p.cat||"",hours:String(hrs(x)),sub:x.sub||"",phone:phoneOf(x),note:x.note||"",files:[]};
  render();root.scrollIntoView({behavior:"smooth",block:"start"})}
 async function submit(){
  const F=form;if(!F)return;const adm=isAdm();
- const date=F.date,sub=F.sub.trim(),phone=F.phone.trim(),note=F.note.trim();
+ const date=F.date,sub=F.sub.trim(),phone=F.phone.trim(),note=F.note.trim(),hours=Math.round(Number(F.hours)*2)/2;
+ if(!(hours>0&&hours<=8))return alert("請假時數請填 0.5～8 小時");
  if(!okDate(date))return alert("請選擇請假日期");
  if(adm&&!F.email)return alert("請選擇請假的老師");
  if(!F.cat)return alert("請選擇請假類別");
@@ -15850,10 +15869,11 @@ async function submit(){
    const id=(!adm||!list.some(x=>x.id===date))?date:date+"_"+rid();
    say("儲存中…");
    const b=db().batch();
-   b.set(db().collection("leaves").doc(id),{date,email:F.email,name:F.name||F.email,sub,note,status:"pending",pics:[],createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
-   b.set(db().collection("leavePrivate").doc(id),{email:F.email,cat:F.cat,phone});
+   b.set(db().collection("leaves").doc(id),{date,email:F.email,name:F.name||F.email,hours,sub,phone,note,status:"pending",pics:[],createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
+   b.set(db().collection("leavePrivate").doc(id),{email:F.email,cat:F.cat});
    await b.commit();
-   if(F.files.length){const pics=await addPhotos(id,F.email,F.files,[]);await db().collection("leaves").doc(id).update({pics,updatedAt:Date.now()})}
+   if(F.files.length){const pics=await addPhotos(id,F.email,F.files,[]);await db().collection("leaves").doc(id).update({pics,subAt:Date.now(),updatedAt:Date.now()});
+    if(!adm)noticeSubmit({id,date,name:F.name,sub,phone},"new")}
    form=null;say("");
    toast(F.files.length?"已送出請假 ✅ 等管理員確認完成":"已送出請假 ✅ 記得上傳假單照片");
    copy={id,date:nextWork(date)};render();
@@ -15861,11 +15881,16 @@ async function submit(){
    const x=list.find(z=>z.id===F.id);if(!x)return alert("找不到這筆請假，可能已被刪除");
    if(!canEdit(x))return alert("管理員已經完成這筆請假，不能再修改");
    say("儲存中…");
-   const up={sub,note,updatedAt:now,updatedBy:myMail()};if(adm){up.name=F.name||x.name;up.email=F.email||x.email}
+   const re=!adm&&x.status==="returned";
+   if(re&&!myPics(x).length&&!F.files.length)return alert("請先上傳假單照片再重新送出");
+   const up={hours,sub,phone,note,updatedAt:now,updatedBy:myMail()};if(adm){up.name=F.name||x.name;up.email=F.email||x.email}
+   if(re){up.status="pending";up.subAt=now}
    await db().collection("leaves").doc(F.id).update(up);
-   await db().collection("leavePrivate").doc(F.id).set({email:up.email||x.email,cat:F.cat,phone});
-   if(F.files.length){const pics=await addPhotos(F.id,up.email||x.email,F.files,myPics(x));await db().collection("leaves").doc(F.id).update({pics,updatedAt:Date.now()})}
-   form=null;say("");toast("已儲存 ✅");render()}
+   await db().collection("leavePrivate").doc(F.id).set({email:up.email||x.email,cat:F.cat});
+   let sent=re;
+   if(F.files.length){const pics=await addPhotos(F.id,up.email||x.email,F.files,myPics(x));await db().collection("leaves").doc(F.id).update({pics,subAt:Date.now(),updatedAt:Date.now()});sent=sent||!adm}
+   if(sent&&!adm)noticeSubmit({...x,sub,phone},re?"re":"new");
+   form=null;say("");toast(re?"已重新送出 ✅":"已儲存 ✅");render()}
  }catch(e){say("");alert("儲存失敗："+(/permission/i.test(String(e&&e.code))&&!F.id&&!adm?"這天可能剛好有其他老師請假了，請重新整理後再試。\n":"")+perr(e))}}
 
 /* ---------- 複製到其他日期（連續請假一天一筆） ---------- */
@@ -15880,14 +15905,14 @@ async function doCopy(){
  try{
   say("複製中…");
   const b=db().batch();
-  b.set(db().collection("leaves").doc(id),{date:c.date,email:x.email,name:x.name||"",sub:x.sub||"",note:x.note||"",status:"pending",pics:[],copiedFrom:x.id,createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
-  b.set(db().collection("leavePrivate").doc(id),{email:x.email,cat:p.cat||"",phone:p.phone||""});
+  b.set(db().collection("leaves").doc(id),{date:c.date,email:x.email,name:x.name||"",hours:hrs(x),sub:x.sub||"",phone:phoneOf(x),note:x.note||"",status:"pending",pics:[],copiedFrom:x.id,createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
+  b.set(db().collection("leavePrivate").doc(id),{email:x.email,cat:p.cat||""});
   await b.commit();
   /* 假單照片一起複製（同一張假單常常涵蓋好幾天） */
   const pics=[];
   for(const pid of myPics(x)){try{const s=await db().collection("leavePhotos").doc(pid).get();if(!s.exists)continue;const v=s.data(),np=id+"_"+rid();
    await db().collection("leavePhotos").doc(np).set({leaveId:id,email:x.email,d:v.d,name:v.name||"",at:Date.now()});pics.push(np)}catch(e){console.warn("複製假單照片失敗",e)}}
-  if(pics.length)await db().collection("leaves").doc(id).update({pics});
+  if(pics.length){await db().collection("leaves").doc(id).update({pics,subAt:Date.now()});if(!adm)noticeSubmit({id,date:c.date,name:x.name,sub:x.sub,phone:phoneOf(x)},"new")}
   say("");toast(`已複製到 ${md(c.date)} ✅`);
   copy={id,date:nextWork(c.date)};render()}
  catch(e){say("");alert("複製失敗："+perr(e))}}
@@ -15906,6 +15931,15 @@ async function done(id,v){
  if(!v&&!confirm(`把 ${tName(x.name)} ${md(x.date)} 的請假改回「待完成」嗎？`))return;
  try{await db().collection("leaves").doc(id).update(v?{status:"done",doneAt:Date.now(),doneBy:myMail(),doneByName:myName()}:{status:"pending",doneAt:0})}
  catch(e){alert("操作失敗："+perr(e))}}
+async function ret(id){
+ const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ let note=prompt(`退回 ${tName(x.name)} ${full(x.date)} 的請假\n\n請輸入退回原因（老師會看到，修改後可以重新送出）：`,x.retNote||"");
+ if(note===null)return;note=note.trim();if(!note)return alert("退回請寫下原因");
+ try{await db().collection("leaves").doc(id).update({status:"returned",retNote:note,retAt:Date.now(),retBy:myMail(),retByName:myName(),doneAt:0})}
+ catch(e){return alert("退回失敗："+perr(e))}
+ let tip="老師開啟系統就會看到退回原因。";
+ if(D&&D.notifyLineTo&&x.email){try{const r=await D.notifyLineTo(x.email,`↩️ 請假被退回，請修改\n${tName(x.name)} ${full(x.date)}\n退回原因：${note}\n請到系統「🙋 請假」修改後重新送出`);tip=r&&r.noBinding?"這位老師尚未綁定 LINE，所以沒有傳 LINE；老師開啟系統就會看到退回原因。":"已傳 LINE 通知老師。"}catch(e){tip="LINE 通知失敗（老師開啟系統仍會看到退回原因）。"}}
+ alert("已退回給 "+tName(x.name)+"\n"+tip)}
 async function openPics(id){
  const x=list.find(z=>z.id===id);if(!x||!canSee(x))return;
  pv={id,items:myPics(x).map(pid=>({pid,d:""})),loading:true};render();
@@ -15921,12 +15955,45 @@ async function delPic(id,pid){
 async function quickUpload(id,files){
  const x=list.find(z=>z.id===id);if(!x||!canEdit(x)||!files.length)return;
  if(myPics(x).length+files.length>MAXP)return alert(`假單照片最多 ${MAXP} 張（目前已有 ${myPics(x).length} 張）`);
- try{const pics=await addPhotos(id,x.email,[...files],myPics(x));await db().collection("leaves").doc(id).update({pics,updatedAt:Date.now(),updatedBy:myMail()});say("");toast("假單照片已上傳 ✅")}
+ try{const pics=await addPhotos(id,x.email,[...files],myPics(x));const pend=x.status==="pending";
+  await db().collection("leaves").doc(id).update(pend?{pics,subAt:Date.now(),updatedAt:Date.now(),updatedBy:myMail()}:{pics,updatedAt:Date.now(),updatedBy:myMail()});say("");
+  if(pend&&!isAdm())noticeSubmit(x,"new");
+  toast(x.status==="returned"?"假單照片已上傳，修改好請按「修改後重新送出」":"假單照片已上傳 ✅")}
  catch(e){say("");alert("上傳失敗："+perr(e))}}
+
+/* ---------- 每月統計（管理員、行政帳號）：每位老師當月請假天數、時數，匯出總表 ---------- */
+function statRows(m){
+ const rows=list.filter(x=>okDate(x.date)&&x.date.slice(0,7)===m).sort((a,b)=>a.date.localeCompare(b.date)),by={};
+ rows.forEach(x=>{const k=String(x.email||x.name).toLowerCase(),g=by[k]=by[k]||{name:fullName(x),days:new Set(),hours:0,cats:{},done:0,todo:0};
+  g.days.add(x.date);g.hours+=hrs(x);const c=(priv[x.id]||{}).cat||"未填";g.cats[c]=(g.cats[c]||0)+hrs(x);if(x.status==="done")g.done++;else g.todo++});
+ return {rows,teachers:Object.values(by).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}}
+const dayTxt=g=>g.days.size;
+function exportStat(){
+ const m=statM||today().slice(0,7),{rows,teachers}=statRows(m);
+ if(!window.XLSX)return alert("匯出元件尚未載入，請重新整理頁面");
+ if(!rows.length)return alert("這個月沒有請假紀錄");
+ const ci=c=>{const i=CATS.indexOf(c);return i<0?99:i};
+ const cats=[...new Set(teachers.flatMap(g=>Object.keys(g.cats)))].sort((a,b)=>ci(a)-ci(b));
+ const title=`${+m.slice(0,4)-1911}年${+m.slice(5,7)}月 老師請假總表`;
+ const sum=[[title],["老師姓名","請假天數","請假時數",...cats.map(c=>c+"（時）"),"已完成手續（筆）","未完成手續（筆）"]];
+ teachers.forEach(g=>sum.push([g.name,dayTxt(g),g.hours,...cats.map(c=>g.cats[c]||0),g.done,g.todo]));
+ sum.push(["合計",teachers.reduce((a,g)=>a+dayTxt(g),0),teachers.reduce((a,g)=>a+g.hours,0),...cats.map(c=>teachers.reduce((a,g)=>a+(g.cats[c]||0),0)),teachers.reduce((a,g)=>a+g.done,0),teachers.reduce((a,g)=>a+g.todo,0)]);
+ const det=[["日期","星期","老師姓名","類別","時數","代課老師","代課老師電話","備註","手續"]];
+ rows.forEach(x=>det.push([x.date,WD[dObj(x.date).getDay()],fullName(x),(priv[x.id]||{}).cat||"",hrs(x),x.sub||"",phoneOf(x),x.note||"",x.status==="done"?"已完成":x.status==="returned"?"退回":"未完成"]));
+ const wb=XLSX.utils.book_new(),s1=XLSX.utils.aoa_to_sheet(sum),s2=XLSX.utils.aoa_to_sheet(det);
+ s1["!cols"]=[{wch:14},{wch:10},{wch:10},...cats.map(()=>({wch:12})),{wch:16},{wch:16}];s2["!cols"]=[{wch:12},{wch:6},{wch:14},{wch:10},{wch:6},{wch:14},{wch:16},{wch:30},{wch:8}];
+ XLSX.utils.book_append_sheet(wb,s1,"總表");XLSX.utils.book_append_sheet(wb,s2,"明細");
+ XLSX.writeFile(wb,title.replace(/\s+/g,"_")+".xlsx")}
+function statHtml(){
+ const m=statM||today().slice(0,7),{rows,teachers}=statRows(m);
+ return `<div class="lvcard"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">📊 每月請假統計</b><input type="month" id="lvStatM" class="lvin" value="${esc(m)}"><span style="flex:1"></span><button class="lvbtn on" data-lvexport="1" style="font-size:14px;padding:5px 14px">⬇️ 匯出總表（Excel）</button></div>
+<div class="lvtip" style="margin:4px 0 0">天數＝當月請假的日數；時數＝每筆請假時數加總（沒填時數的舊資料以 8 小時計）。匯出檔有「總表」和「明細」兩頁，老師姓名用全名。</div>
+${teachers.length?`<table class="lvtab"><thead><tr><th>老師姓名</th><th>請假天數</th><th>請假時數</th><th>類別（時數）</th><th>手續</th></tr></thead><tbody>${teachers.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td>${dayTxt(g)} 天</td><td>${g.hours} 小時</td><td>${Object.entries(g.cats).map(([c,h])=>esc(c)+" "+h).join("、")}</td><td>${g.todo?`<span style="color:#b03a2e">未完成 ${g.todo}</span>　`:""}已完成 ${g.done}</td></tr>`).join("")}<tr class="tot"><td>合計（${teachers.length} 人）</td><td>${teachers.reduce((a,g)=>a+dayTxt(g),0)} 天</td><td>${teachers.reduce((a,g)=>a+g.hours,0)} 小時</td><td></td><td>${rows.length} 筆</td></tr></tbody></table>`:`<p class="lvnone">這個月沒有請假紀錄。</p>`}</div>`}
 
 /* ---------- 畫面 ---------- */
 function stBadge(x){
  if(x.status==="done")return `<span class="lvb ok">✅ 已完成</span>`;
+ if(x.status==="returned")return `<span class="lvb need">↩️ 已退回</span>`;
  return myPics(x).length?`<span class="lvb wait">⏳ 待管理員確認</span>`:`<span class="lvb need">📷 待上傳假單</span>`}
 function dayInfo(d,skipId){
  if(!okDate(d))return "";
@@ -15937,7 +16004,7 @@ function formHtml(){
  const F=form,adm=isAdm(),taken=F.id?[]:onDate(F.date),blocked=!adm&&!F.id&&taken.length>0;
  const cur=F.id?list.find(z=>z.id===F.id):null,have=cur?myPics(cur).length:0;
  const who=adm?`<select data-f="email" class="lvin">${!F.email?`<option value="">請選擇老師</option>`:""}${(()=>{const ms=[...(members||[])];if(F.email&&!ms.some(m=>m.email===F.email))ms.unshift({email:F.email,name:F.name});return ms.map(m=>`<option value="${esc(m.email)}" ${m.email===F.email?"selected":""}>${esc(m.name||m.email)}${m.name?"（"+esc(m.email)+"）":""}</option>`).join("")})()}</select>${members&&!members.length?`<div class="lvtip">讀不到老師名單</div>`:""}`:`<b>${esc(tName(F.name))}</b>`;
- return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?"✏️ 修改請假":"＋ 我要請假"}</b>${adm&&!F.id?`<span class="lvtip">（管理員可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
+ return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?(cur&&cur.status==="returned"&&!adm?"✏️ 修改後重新送出":"✏️ 修改請假"):"＋ 我要請假"}</b>${cur&&cur.status==="returned"?`<div class="lvwarn">↩️ 退回原因：${esc(cur.retNote||"")}</div>`:""}${adm&&!F.id?`<span class="lvtip">（管理員可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
 <div class="lvgrid">
 <span>請假老師</span><div>${who}</div>
 <span>日期</span><div><input type="date" data-f="date" class="lvin" value="${esc(F.date)}" ${F.id?"disabled":""}>${F.id?`<span class="lvtip">日期不能改；填錯請刪除後重新填寫</span>`:`<span class="lvtip">連續請假請一天一筆，送出後可以「複製」到其他日期</span>`}</div>
@@ -15946,12 +16013,13 @@ ${dayInfo(F.date,F.id)}
 ${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有 ${esc(taken.map(x=>tName(x.name)).join("、"))} 請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
 <div class="lvgrid">
 <span>類別</span><div><select data-f="cat" class="lvin">${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
+<span>請假時數</span><div><input data-f="hours" class="lvin" type="number" min="0.5" max="8" step="0.5" list="lvHrs" value="${esc(F.hours)}" style="width:6rem"> 小時 <datalist id="lvHrs">${HOURS.map(h=>`<option value="${h}">`).join("")}</datalist><span class="lvtip">整天請填 8；半天填 4</span></div>
 <span>代課老師</span><input data-f="sub" class="lvin" value="${esc(F.sub)}" placeholder="代課老師姓名">
-<span>代課老師電話</span><div><input data-f="phone" class="lvin" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="例如：0912-345-678"> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
+<span>代課老師電話</span><div><input data-f="phone" class="lvin" type="tel" inputmode="tel" value="${esc(F.phone)}" placeholder="例如：0912-345-678"> <span class="lvtip">代課老師的姓名、電話全部老師都看得到</span></div>
 <span>備註</span><input data-f="note" class="lvin" value="${esc(F.note)}" placeholder="可空白（其他老師看得到）">
 <span>假單照片</span><div><input type="file" id="lvFile" accept="image/*" multiple style="font-size:13px"><div class="lvtip">${F.files.length?`已選擇 ${F.files.length} 張`:have?`已上傳 ${have} 張，可再加`:"拍照或選擇假單照片（最多 "+MAXP+" 張）；也可以之後再上傳"}　🔒 只有您和管理員看得到</div></div>
 </div>`}
-<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${blocked?"":`<button class="lvbtn on" data-lvsubmit="1" style="font-size:14px;padding:5px 14px">${F.id?"💾 儲存":"📨 送出請假"}</button>`}<button class="lvbtn" data-lvcancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
+<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${blocked?"":`<button class="lvbtn on" data-lvsubmit="1" style="font-size:14px;padding:5px 14px">${F.id?(cur&&cur.status==="returned"&&!adm?"📨 重新送出":"💾 儲存"):"📨 送出請假"}</button>`}<button class="lvbtn" data-lvcancel="1" style="font-size:14px;padding:5px 14px">取消</button></div></div>`}
 function copyHtml(){
  const c=copy,x=list.find(z=>z.id===c.id);if(!x)return "";
  return `<div class="lvcard lvcopy"><b>📋 複製 ${esc(tName(x.name))} ${esc(md(x.date))} 的請假到其他日期</b><div class="lvtip">類別、代課老師、電話、備註和假單照片都會一起複製；連續請假可以一直按「複製」，日期會自動跳到下一個上班日。</div>
@@ -15960,18 +16028,20 @@ ${dayInfo(c.date)}</div>`}
 function rowHtml(x){
  const see=canSee(x),p=priv[x.id]||{},n=myPics(x).length,adm=isAdm();
  let b=`<div class="lvrow${x.date<today()?" past":""}${mine(x)?" me":""}"><div class="lvd"><b>${esc(md(x.date))}</b></div><div class="lvm"><div><b class="lvname">${esc(tName(x.name)||x.email)}</b> 請假 `;
- if(see)b+=`${p.cat?`<span class="lvb cat">${esc(p.cat)}</span> `:""}${stBadge(x)}`;
- b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${see&&p.phone?`　📞 <a href="tel:${esc(p.phone.replace(/[^\d+]/g,""))}">${esc(p.phone)}</a>`:""}</div>`;
+ if(see)b+=`${p.cat?`<span class="lvb cat">${esc(p.cat)}</span> `:""}<span class="lvb cat">${hrs(x)} 小時</span> ${stBadge(x)}`;
+ b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${phoneOf(x)?`　📞 <a href="tel:${esc(phoneOf(x).replace(/[^\d+]/g,""))}">${esc(phoneOf(x))}</a>`:""}</div>`;
  if(x.note)b+=`<div class="lvsub">💬 ${esc(x.note)}</div>`;
+ if(see&&x.status==="returned")b+=`<div class="lvsub" style="color:#b03a2e;font-weight:700">↩️ 退回原因：${esc(x.retNote||"")} <span style="font-weight:400">（${esc(x.retByName||x.retBy||"")}）</span>${mine(x)&&!isAdm()?"　請按「修改後重新送出」":""}</div>`;
  if(see&&x.status==="done")b+=`<div class="lvsub" style="color:#2e6b2e">完成：${esc(x.doneByName||x.doneBy||"")} ${x.doneAt?new Date(x.doneAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):""}</div>`;
  b+=`</div><div class="lva">`;
- if(see){
+ if(see&&!isOff()){
   if(n)b+=`<button class="lvbtn" data-lvpics="${x.id}">🖼 假單（${n}）</button>`;
   if(canEdit(x)&&n<MAXP)b+=`<label class="lvbtn${n?"":" on"}" style="display:inline-block">📷 ${n?"加照片":"上傳假單"}<input type="file" accept="image/*" multiple data-lvup="${x.id}" style="display:none"></label>`;
   if(adm&&x.status!=="done")b+=`<button class="lvbtn ok" data-lvdone="${x.id}">✅ 完成</button>`;
+  if(adm&&x.status==="pending")b+=`<button class="lvbtn red" data-lvret="${x.id}">↩️ 退回</button>`;
   if(adm&&x.status==="done")b+=`<button class="lvbtn" data-lvundo="${x.id}">↺ 改回待完成</button>`;
   b+=`<button class="lvbtn" data-lvcopy="${x.id}">📋 複製</button>`;
-  if(canEdit(x))b+=`<button class="lvbtn" data-lvedit="${x.id}">✏️ 修改</button><button class="lvbtn red" data-lvdel="${x.id}">🗑</button>`;
+  if(canEdit(x))b+=`<button class="lvbtn${x.status==="returned"&&mine(x)?" on":""}" data-lvedit="${x.id}">✏️ ${x.status==="returned"&&mine(x)&&!adm?"修改後重新送出":"修改"}</button><button class="lvbtn red" data-lvdel="${x.id}" title="刪除">🗑</button>`;
  }
  return b+`</div></div>`}
 function pvHtml(){
@@ -15985,26 +16055,27 @@ const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:
 #lvRoot .lvday{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;font-size:13px}#lvRoot .lvday>div{background:#fff;border:1px dashed #cdbf9e;border-radius:10px;padding:7px 10px}#lvRoot .lvday ul{margin:4px 0 0;padding-left:18px}#lvRoot .lvnone{color:#8a7f68;margin-top:3px}#lvRoot .lvsrc{font-size:11px;color:#1f6363;background:#e6f4f4;border-radius:999px;padding:0 6px}
 #lvRoot .lvb{font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid}#lvRoot .lvb.ok{color:#2e6b2e;background:#e6f4e1;border-color:#9fcf94}#lvRoot .lvb.wait{color:#8a5a00;background:#fff4cc;border-color:#e6c65c}#lvRoot .lvb.need{color:#b03a2e;background:#fdecea;border-color:#e6b3ac}#lvRoot .lvb.cat{color:#4b3a8a;background:#f1ecff;border-color:#cfc3f0}
 #lvRoot .lvmonth{font-weight:900;font-size:15px;margin:14px 0 4px;padding-bottom:3px;border-bottom:2px dashed rgba(200,162,122,.45)}#lvRoot .lvrow{display:grid;grid-template-columns:88px 1fr auto;gap:8px;align-items:start;padding:8px 6px;border-bottom:1px solid #efe6d2;font-size:14px}#lvRoot .lvrow.me{background:#fbf8ef}#lvRoot .lvrow.past{opacity:.6}#lvRoot .lvd b{font-size:15px}#lvRoot .lvname{color:#2f5597}#lvRoot .lvsub{font-size:13px;color:#5a4632;margin-top:2px}#lvRoot .lva{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:330px}
+#lvRoot .lvtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}#lvRoot .lvtab th,#lvRoot .lvtab td{border:1px solid #e3d6b8;padding:5px 8px;text-align:left}#lvRoot .lvtab th{background:#f6f1e4}#lvRoot .lvtab tr.tot td{font-weight:800;background:#fbf8ef}
 #lvRoot .lvpv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}#lvRoot .lvpvb{background:#fff;border-radius:14px;padding:14px;max-width:820px;width:100%}
 @media (max-width:640px){#lvRoot .lvday{grid-template-columns:1fr}#lvRoot .lvrow{grid-template-columns:70px 1fr}#lvRoot .lva{grid-column:1/-1;justify-content:flex-start;max-width:none}#lvRoot .lvgrid{grid-template-columns:1fr}}</style>`;
 function render(){
  if(!root)return;const me0=me();if(!me0){root.innerHTML="";return}
  const adm=isAdm(),t0=today();
  let rows=list.filter(x=>okDate(x.date));
- if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);
+ if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
  rows.sort((a,b)=>scope==="up"?a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"):b.date.localeCompare(a.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"));
- const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status!=="done"&&!myPics(x).length).length;
+ const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
  const byM=[];rows.forEach(x=>{const k=x.date.slice(0,7),g=byM[byM.length-1];if(g&&g.k===k)g.items.push(x);else byM.push({k,items:[x]})});
  const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
  const chip=(v,lb)=>`<button class="lvbtn${scope===v?" on":""}" data-lvscope="${v}" style="font-size:13px;padding:4px 12px">${lb}</button>`;
- root.innerHTML=CSS+`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:22px;font-weight:900;margin:0">🙋 請假</h2><span style="flex:1"></span>${form?"":`<button class="lvbtn on" data-lvnew="1" style="font-size:14px;padding:6px 14px">＋ ${adm?"新增請假":"我要請假"}</button>`}</div>
-<div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${adm
- ?"老師填寫請假並上傳假單照片後，請檢查假單，按「✅ 完成」才算完成請假手續。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
- :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。填好後請上傳假單照片，管理員按「完成」才算完成請假手續。其他老師只看得到誰請假、代課老師和備註。"}</div>
-${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}
-${form?formHtml():""}${copy&&!form?copyHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${chip("mine","我的請假")}${chip("all",`全部（${list.length}）`)}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
+ root.innerHTML=CSS+`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:22px;font-weight:900;margin:0">🙋 請假</h2><span style="flex:1"></span>${form||isOff()?"":`<button class="lvbtn on" data-lvnew="1" style="font-size:14px;padding:6px 14px">＋ ${adm?"新增請假":"我要請假"}</button>`}</div>
+<div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${isOff()?"按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。下方是全部老師的請假紀錄（只能檢視）。":adm
+ ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
+ :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。填好後請上傳假單照片，管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
+${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}
+${form?formHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
 ${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(rowHtml).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
@@ -16020,10 +16091,12 @@ function onClick(e){
  if(ds.lvcancel){form=null;return render()}
  if(ds.lvsubmit)return submit();
  if(ds.lvscope){scope=ds.lvscope;return render()}
+ if(ds.lvexport)return exportStat();
  if(ds.lvedit)return editForm(ds.lvedit);
  if(ds.lvdel)return del(ds.lvdel);
  if(ds.lvdone)return done(ds.lvdone,true);
  if(ds.lvundo)return done(ds.lvundo,false);
+ if(ds.lvret)return ret(ds.lvret);
  if(ds.lvcopy){const x=list.find(z=>z.id===ds.lvcopy);form=null;copy={id:ds.lvcopy,date:x?nextWork(x.date):""};render();root.scrollIntoView({behavior:"smooth",block:"start"});return}
  if(ds.lvdocopy)return doCopy();
  if(ds.lvcopyx){copy=null;return render()}
@@ -16038,6 +16111,7 @@ function onInput(e){
 function onChange(e){
  const t=e.target;
  if(t.id==="lvPend"){onlyPend=t.checked;return render()}
+ if(t.id==="lvStatM"){statM=t.value;return render()}
  if(t.id==="lvCopyDate"&&copy){copy.date=t.value;return render()}
  if(t.id==="lvFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`假單照片最多 ${MAXP} 張`);fs.length=MAXP}form.files=fs;return render()}
  if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs)}
