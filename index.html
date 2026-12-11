@@ -2096,7 +2096,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L191</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L192</footer>
     </div>
   </template>
 
@@ -5076,7 +5076,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L191</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L192</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15826,7 +15826,7 @@ const addDays=(d,n)=>{const t=dObj(d);t.setDate(t.getDate()+n);return isoOf(t)};
 const nextWork=d=>{let x=addDays(d,1);while([0,6].includes(dObj(x).getDay()))x=addDays(x,1);return x};
 const md=d=>okDate(d)?`${+d.slice(5,7)}/${+d.slice(8,10)}（${WD[dObj(d).getDay()]}）`:"";
 const full=d=>okDate(d)?`${+d.slice(0,4)-1911}年${+d.slice(5,7)}月${+d.slice(8,10)}日（${WD[dObj(d).getDay()]}）`:"";
-const tName=n=>{n=String(n||"").trim();return !n?"":/老師$/.test(n)?n:n+"老師"};
+const tName=n=>{n=String(n||"").trim();return !n?"":/老師$/.test(n)||LV_FREE_NAME.includes(n)?n:n+"老師"};
 const mine=x=>String(x.email||"").toLowerCase()===myMail();
 const canSee=x=>canStat()||mine(x);
 const byMe=x=>String(x.createdBy||"").toLowerCase()===myMail();
@@ -15840,6 +15840,10 @@ async function noticeSubmit(x,what){
    body:`${who} ${md(x.date)} 請假${what==="re"?"已修改後重新送出":"已上傳假單"}（代課：${x.sub||""}${x.phone?" "+x.phone:""}）`,where:"請假",createdAt:Date.now(),read:false})}
   catch(e){console.warn("請假系統通知未送出",e)}}}
 const onDate=d=>list.filter(x=>x.date===d);
+/* 不列入「每天只能一人請假」：管理員本人、會計黃瓊儀、廚工董亞靜、清潔呂春蘭（不受限制，也不佔當天名額） */
+const LV_FREE_MAIL=["kellyyu1209@gmail.com"],LV_FREE_NAME=["黃瓊儀","董亞靜","呂春蘭"];
+const isFree=x=>LV_FREE_MAIL.includes(String(x.email||"").toLowerCase())||LV_FREE_NAME.includes(fullName(x));
+const slotOn=d=>onDate(d).filter(x=>!isFree(x));
 const evOn=d=>tc.filter(x=>!x.deleted&&okDate(x.date)&&x.date<=d&&(okDate(x.date2)&&x.date2>x.date?x.date2:x.date)>=d);
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function toast(m){try{D&&D.showToast&&D.showToast(m)}catch(e){}}
@@ -15915,10 +15919,10 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
  const now=Date.now();
  try{
   if(!F.id){
-   const taken=onDate(date);
-   if(!adm&&taken.length)return alert(`${full(date)} 已經有 ${taken.map(x=>tName(x.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
+   const taken=onDate(date),slot=slotOn(date),free=isFree({email:F.email,name:F.name});
+   if(!adm&&!free&&slot.length)return alert(`${full(date)} 已經有 ${slot.map(x=>tName(x.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
    if(taken.some(x=>String(x.email).toLowerCase()===F.email)&&!confirm("這位老師這天已經有請假紀錄了，還要再新增一筆嗎？"))return;
-   const id=(!adm||!list.some(x=>x.id===date))?date:date+"_"+rid();
+   const id=adm&&(free||list.some(x=>x.id===date))?date+"_"+rid():date;
    say("儲存中…");
    const b=db().batch();
    b.set(db().collection("leaves").doc(id),{date,email:F.email,name:F.name||F.email,hours,sub,phone,note,status:"pending",pics:[],createdAt:now,createdBy:myMail(),updatedAt:now,updatedBy:myMail()});
@@ -15959,10 +15963,10 @@ async function doCopy(){
  if(!okDate(c.date))return alert("請選擇要複製到哪一天");
  if(!adm&&!myPics(x).length)return alert("這筆請假還沒有上傳假單，請先上傳假單再複製");
  if(c.date===x.date)return alert("請選擇不同的日期");
- const taken=onDate(c.date);
- if(!adm&&taken.length)return alert(`${full(c.date)} 已經有 ${taken.map(z=>tName(z.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
+ const taken=onDate(c.date),slot=slotOn(c.date),free=isFree(x);
+ if(!adm&&!free&&slot.length)return alert(`${full(c.date)} 已經有 ${slot.map(z=>tName(z.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
  if(taken.some(z=>String(z.email).toLowerCase()===String(x.email).toLowerCase()))return alert(`${tName(x.name)} 在 ${full(c.date)} 已經有請假紀錄了`);
- const id=(!adm||!list.some(z=>z.id===c.date))?c.date:c.date+"_"+rid(),now=Date.now(),p=priv[x.id]||{};
+ const id=adm&&(free||list.some(z=>z.id===c.date))?c.date+"_"+rid():c.date,now=Date.now(),p=priv[x.id]||{};
  try{
   say("複製中…");
   const b=db().batch();
@@ -16082,7 +16086,7 @@ function dayInfo(d,skipId){
 <div><b>🙋 這天請假的老師</b>${lv.length?`<ul>${lv.map(x=>`<li><b>${esc(tName(x.name))}</b>${x.sub?`　代課：${esc(x.sub)}`:""}${x.note?`　💬 ${esc(x.note)}`:""}</li>`).join("")}</ul>`:`<div class="lvnone">還沒有老師請假</div>`}</div></div>`}
 const mc=k=>form&&Array.isArray(form.miss)&&form.miss.includes(k)?" lvmiss":"";
 function formHtml(){
- const F=form,adm=canFile(),taken=F.id?[]:onDate(F.date),blocked=!adm&&!F.id&&taken.length>0;
+ const F=form,adm=canFile(),taken=F.id?[]:slotOn(F.date),blocked=!adm&&!F.id&&taken.length>0&&!isFree({email:F.email,name:F.name});
  const cur=F.id?list.find(z=>z.id===F.id):null,have=cur?myPics(cur).length:0;
  /* 請假老師：只顯示自己的名字；管理員要替其他老師新增時，按「替其他老師請假」才出現選單 */
  const other=adm&&(F.pick||(F.email&&F.email!==myMail()));
