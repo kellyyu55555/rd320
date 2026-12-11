@@ -63,7 +63,7 @@ service cloud.firestore {
     // 帳號核准名單（doc ID = 小寫 Email）
     match /members/{email} {
       allow get: if isSignedIn() && (myEmail() == email || isAdmin() || viewAll());
-      allow list: if isAdmin() || viewAll();
+      allow list: if isAdmin() || viewAll() || noPlan();
       allow create: if isAdmin() || (isSignedIn() && myEmail() == email && request.resource.data.status == 'pending');
       allow update, delete: if isAdmin();
     }
@@ -197,7 +197,7 @@ service cloud.firestore {
 
     // 系統通知：老師（與 rdrd320320 經費帳號）可以送通知給指定帳號（例如研習心得通知 kellyyu1209），只有收件人能讀取、標已讀、刪除
     match /notices/{id} {
-      allow create: if (isMember() || noPlan()) && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string;
+      allow create: if (isMember() || noPlan() || viewAll()) && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string;
       allow read, update, delete: if isSignedIn() && resource.data.to == myEmail();
     }
 
@@ -518,33 +518,83 @@ service cloud.firestore {
               lvMine(getAfter(/databases/$(database)/documents/leaves/$(lid)).data) &&
               getAfter(/databases/$(database)/documents/leaves/$(lid)).data.status in ['pending', 'returned']);
     }
+    // 代填帳號（行政 rdrd320320、檢視 babyanitacvc）：可以替任何老師新增請假；只能修改、刪除自己代填（createdBy）且還沒完成的
+    function lvProxy() { return isSignedIn() && myEmail() in ['rdrd320320@gmail.com', 'babyanitacvc@gmail.com']; }
+    function lvByMe(d) { return d.get('createdBy', '') == myEmail(); }
+    function lvProxyPending(lid) {
+      return lvProxy() && (
+             (exists(/databases/$(database)/documents/leaves/$(lid)) &&
+              lvByMe(get(/databases/$(database)/documents/leaves/$(lid)).data) &&
+              get(/databases/$(database)/documents/leaves/$(lid)).data.status in ['pending', 'returned']) ||
+             (existsAfter(/databases/$(database)/documents/leaves/$(lid)) &&
+              lvByMe(getAfter(/databases/$(database)/documents/leaves/$(lid)).data) &&
+              getAfter(/databases/$(database)/documents/leaves/$(lid)).data.status in ['pending', 'returned']));
+    }
+    // 病假「已准假」（approved）：本人或代填的人還能補上收據照片（只能改 rcpts），類別逾期自動改事假也照常
+    function lvRcStatus(lid) {
+      return (exists(/databases/$(database)/documents/leaves/$(lid)) &&
+              get(/databases/$(database)/documents/leaves/$(lid)).data.status == 'approved' &&
+              (lvMine(get(/databases/$(database)/documents/leaves/$(lid)).data) ||
+               (lvProxy() && lvByMe(get(/databases/$(database)/documents/leaves/$(lid)).data))));
+    }
+    function lvStatusOk() {
+      return (resource.data.status in ['pending', 'returned'] && request.resource.data.status in [resource.data.status, 'pending']) ||
+             (resource.data.status in ['approved', 'done'] && request.resource.data.status == 'pending' &&
+              'edits' in request.resource.data.diff(resource.data).affectedKeys());
+    }
+    function lvEditKeys(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys) &&
+        (!('edits' in request.resource.data.diff(resource.data).affectedKeys()) ||
+         (request.resource.data.edits is list &&
+          request.resource.data.edits.size() == resource.data.get('edits', []).size() + 1 &&
+          request.resource.data.edits.hasAll(resource.data.get('edits', []))));
+    }
     match /leaves/{id} {
       allow read: if (isMember() && !noPlan()) || viewAll() || noPlan();
-      allow create: if isMember() && !noPlan() && lvDateOk(id, request.resource.data) &&
-        (isAdmin() || (id == request.resource.data.date && lvMine(request.resource.data) &&
-                       request.resource.data.status == 'pending'));
-      allow update: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && resource.data.status in ['pending', 'returned'] &&
-         request.resource.data.status in [resource.data.status, 'pending'] &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy'])));
-      allow delete: if isMember() && !noPlan() && (isAdmin() || (lvMine(resource.data) && resource.data.status in ['pending', 'returned']));
+      allow create: if lvDateOk(id, request.resource.data) && (
+        (isMember() && !noPlan() &&
+         (isAdmin() || (id == request.resource.data.date && lvMine(request.resource.data) &&
+                        request.resource.data.status == 'pending'))) ||
+        (lvProxy() && lvByMe(request.resource.data) && request.resource.data.status == 'pending'));
+      // 本人（或代填的人）送出後隨時可以修改：待確認、退回時狀態不變或改成待確認；已准假、已完成的修改後一律回到待確認（pending）
+      // 修改紀錄 edits 只能在後面加一筆，不能改掉或刪掉以前的紀錄
+      allow update: if (isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && lvStatusOk() && lvEditKeys(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy', 'edits']))))
+        || (lvProxy() && lvByMe(resource.data) && lvByMe(request.resource.data) && lvStatusOk() &&
+            lvEditKeys(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'email', 'status', 'subAt', 'updatedAt', 'updatedBy', 'edits']))
+        || (resource.data.status == 'approved' && request.resource.data.status == 'approved' &&
+            ((isMember() && !noPlan() && lvMine(resource.data)) || (lvProxy() && lvByMe(resource.data))) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rcpts', 'updatedAt', 'updatedBy']));
+      allow delete: if (isMember() && !noPlan() && (isAdmin() || (lvMine(resource.data) && resource.data.status in ['pending', 'returned'])))
+        || (lvProxy() && lvByMe(resource.data) && resource.data.status in ['pending', 'returned']);
     }
     match /leavePrivate/{id} {
       allow read: if viewAll() || isAdmin() || noPlan() || (isMember() && lvMine(resource.data));
-      allow create: if isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(id)));
+      allow create: if (isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(id)))) || lvProxyPending(id);
+      // 病假逾期未上傳收據：本人的畫面可以把類別改成事假並記下 catAuto；改過之後只有管理員能再改類別
       allow update: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && lvMine(request.resource.data) && lvOwnPending(id)));
-      allow delete: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(id)) || lvOwnPending(id))));
+        (lvMine(resource.data) && lvMine(request.resource.data) && (lvOwnPending(id) || lvRcStatus(id)) &&
+         (resource.data.get('catAuto', '') == ''
+           ? (request.resource.data.get('catAuto', '') == '' || request.resource.data.cat == '事假')
+           : (request.resource.data.get('catAuto', '') == resource.data.get('catAuto', '') && request.resource.data.cat == resource.data.cat))))
+        || (lvProxyPending(id) && request.resource.data.get('catAuto', '') == resource.data.get('catAuto', ''));
+      allow delete: if (isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(id)) || lvOwnPending(id)))))
+        || (lvProxy() && (!exists(/databases/$(database)/documents/leaves/$(id)) || lvProxyPending(id)));
     }
     match /leavePhotos/{pid} {
-      allow read: if viewAll() || isAdmin() || (isMember() && lvMine(resource.data));
-      allow create: if isMember() && !noPlan() && request.resource.data.d is string && request.resource.data.d.size() < 1000000 &&
+      allow read: if viewAll() || isAdmin() || (isMember() && lvMine(resource.data)) ||
+        (lvProxy() && exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) &&
+         lvByMe(get(/databases/$(database)/documents/leaves/$(resource.data.leaveId)).data));
+      allow create: if request.resource.data.d is string && request.resource.data.d.size() < 1000000 &&
         request.resource.data.leaveId is string && pid.matches('^' + request.resource.data.leaveId + '_[A-Za-z0-9]+$') &&
-        (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(request.resource.data.leaveId)));
+        ((isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(request.resource.data.leaveId)))) ||
+         lvProxyPending(request.resource.data.leaveId) ||
+         ((isMember() || lvProxy()) && lvRcStatus(request.resource.data.leaveId)));
       allow update: if isAdmin() && !noPlan();
-      allow delete: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvOwnPending(resource.data.leaveId))));
+      allow delete: if (isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvOwnPending(resource.data.leaveId)))))
+        || (lvProxy() && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvProxyPending(resource.data.leaveId)));
     }
 
     // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
@@ -589,6 +639,14 @@ service cloud.firestore {
     match /settings/worksheets {
       allow read: if isAdmin();
     }
+
+    // 行政區（維修照片紀錄）：只有管理員名單（config/admins emails）與行政帳號 rdrd320320 可以讀寫；
+    // 老師、編輯者、全系統檢視帳號（不在管理員名單時）都看不到
+    function adminArea() {
+      return isAdmin() || (isSignedIn() && myEmail() == 'rdrd320320@gmail.com');
+    }
+    match /adminRepairs/{id} { allow read, write: if adminArea(); }
+    match /adminRepairPhotos/{id} { allow read, write: if adminArea(); }
 
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
     match /presence/{id} {
