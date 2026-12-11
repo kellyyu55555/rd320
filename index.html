@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L198</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L199</footer>
     </div>
   </template>
 
@@ -5113,7 +5113,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L198</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L199</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15783,14 +15783,14 @@ function render(){
  if(!root)return;
  const adm=isAdm(),me0=me();if(!me0){root.innerHTML="";return}
  const qq=q.trim().toLowerCase();
- /* 預設不顯示「已完成」（還要老師補 PDF、或老師已補上待存雲端的除外）；選「已完成」或「全部（含已完成）」才看得到 */
+ /* 類別、年齡層按鈕上的數字算全部學習單（含已完成）；列表預設不顯示「已完成」（還要老師補 PDF、或老師已補上待存雲端的除外）；選「已完成」或「全部（含已完成）」才看得到 */
  const vis=x=>stF||x.status!=="done"||(x.needFile&&needF(x))||(x.fileNew&&x.chunks&&!x.driveAt);
  const rows=list.filter(x=>x.done!==false||x.uid===me0.uid).filter(vis).filter(x=>!cat||x.cat===cat).filter(x=>!age||x.age===age).filter(x=>!stF||stF==="all"||x.status===stF)
   .filter(x=>!qq||[x.title,x.cls,x.note,x.ownerName,x.ownerEmail].join(" ").toLowerCase().includes(qq))
   .sort((a,b)=>{const p=s=>adm?(s==="submitted"?0:1):(s==="returned"?0:1);return p(a.status)-p(b.status)||((b.subAt||b.updatedAt||0)-(a.subAt||a.updatedAt||0))});
- const cnt=c=>list.filter(x=>x.done!==false&&vis(x)&&(!c||x.cat===c)).length,pend=c=>list.filter(x=>x.status==="submitted"&&(!c||x.cat===c)).length;
+ const cnt=c=>list.filter(x=>x.done!==false&&(!c||x.cat===c)).length,pend=c=>list.filter(x=>x.status==="submitted"&&(!c||x.cat===c)).length;
  const chip=(c,lb)=>`<button class="ffbtn${cat===c?" on":""}" data-wscat="${c}" style="font-size:13px;padding:4px 12px">${lb}（${cnt(c)}）${adm&&pend(c)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 6px">${pend(c)}</span>`:""}</button>`;
- const inCat=x=>x.done!==false&&vis(x)&&(!cat||x.cat===cat),acnt=a=>list.filter(x=>inCat(x)&&(!a||x.age===a)).length,apend=a=>list.filter(x=>x.status==="submitted"&&(!cat||x.cat===cat)&&(!a||x.age===a)).length;
+ const inCat=x=>x.done!==false&&(!cat||x.cat===cat),acnt=a=>list.filter(x=>inCat(x)&&(!a||x.age===a)).length,apend=a=>list.filter(x=>x.status==="submitted"&&(!cat||x.cat===cat)&&(!a||x.age===a)).length;
  const achip=(a,lb)=>`<button class="ffbtn" data-wsage="${a}" style="font-size:12px;padding:3px 10px;${age===a?"background:#a0522d;color:#fff;border-color:#a0522d":""}">${lb}（${acnt(a)}）${adm&&apend(a)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 5px">${apend(a)}</span>`:""}</button>`;
  const fid=k=>window.PdfUtil?PdfUtil.folderId(folderIn[k]!=null?folderIn[k]:(folders[k]||"")):"",nSet=CATS.reduce((n,c)=>n+AGES.filter(a=>fid(fk(c,a))).length,0);
  const fGrid=`<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:4px"><tr><th style="text-align:left;padding:3px 4px">類別＼年齡層</th>${AGES.map(a=>`<th style="text-align:left;padding:3px 4px">${a}</th>`).join("")}</tr>${CATS.map((c,ci)=>`<tr><th style="text-align:left;padding:3px 4px;white-space:nowrap">${CAT_IC[c]} ${c}</th>${AGES.map((a,ai)=>{const k=fk(c,a),v=folderIn[k]!=null?folderIn[k]:(folders[k]||""),f=fid(k);return `<td style="padding:3px 4px;vertical-align:top"><input id="wsF${ci}_${ai}" data-fk="${esc(k)}" value="${esc(v)}" placeholder="貼上資料夾網址" style="width:100%;box-sizing:border-box;border:1px solid ${v&&!f?"#e6b3ac":"#cdbf9e"};border-radius:6px;padding:3px 6px;font-size:12px">${f?`<a href="https://drive.google.com/drive/folders/${esc(f)}" target="_blank" rel="noopener" style="font-size:11px;color:#2f5597">開啟資料夾</a>`:""}</td>`}).join("")}</tr>`).join("")}</table>`;
