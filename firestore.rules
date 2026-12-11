@@ -537,6 +537,18 @@ service cloud.firestore {
               (lvMine(get(/databases/$(database)/documents/leaves/$(lid)).data) ||
                (lvProxy() && lvByMe(get(/databases/$(database)/documents/leaves/$(lid)).data))));
     }
+    function lvStatusOk() {
+      return (resource.data.status in ['pending', 'returned'] && request.resource.data.status in [resource.data.status, 'pending']) ||
+             (resource.data.status in ['approved', 'done'] && request.resource.data.status == 'pending' &&
+              'edits' in request.resource.data.diff(resource.data).affectedKeys());
+    }
+    function lvEditKeys(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys) &&
+        (!('edits' in request.resource.data.diff(resource.data).affectedKeys()) ||
+         (request.resource.data.edits is list &&
+          request.resource.data.edits.size() == resource.data.get('edits', []).size() + 1 &&
+          request.resource.data.edits.hasAll(resource.data.get('edits', []))));
+    }
     match /leaves/{id} {
       allow read: if (isMember() && !noPlan()) || viewAll() || noPlan();
       allow create: if lvDateOk(id, request.resource.data) && (
@@ -544,13 +556,12 @@ service cloud.firestore {
          (isAdmin() || (id == request.resource.data.date && lvMine(request.resource.data) &&
                         request.resource.data.status == 'pending'))) ||
         (lvProxy() && lvByMe(request.resource.data) && request.resource.data.status == 'pending'));
-      allow update: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && resource.data.status in ['pending', 'returned'] &&
-         request.resource.data.status in [resource.data.status, 'pending'] &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy'])))
-        || (lvProxy() && lvByMe(resource.data) && lvByMe(request.resource.data) && resource.data.status in ['pending', 'returned'] &&
-            request.resource.data.status in [resource.data.status, 'pending'] &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'email', 'status', 'subAt', 'updatedAt', 'updatedBy']))
+      // 本人（或代填的人）送出後隨時可以修改：待確認、退回時狀態不變或改成待確認；已准假、已完成的修改後一律回到待確認（pending）
+      // 修改紀錄 edits 只能在後面加一筆，不能改掉或刪掉以前的紀錄
+      allow update: if (isMember() && !noPlan() && (isAdmin() ||
+        (lvMine(resource.data) && lvStatusOk() && lvEditKeys(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy', 'edits']))))
+        || (lvProxy() && lvByMe(resource.data) && lvByMe(request.resource.data) && lvStatusOk() &&
+            lvEditKeys(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'email', 'status', 'subAt', 'updatedAt', 'updatedBy', 'edits']))
         || (resource.data.status == 'approved' && request.resource.data.status == 'approved' &&
             ((isMember() && !noPlan() && lvMine(resource.data)) || (lvProxy() && lvByMe(resource.data))) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rcpts', 'updatedAt', 'updatedBy']));

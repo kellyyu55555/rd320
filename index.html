@@ -2098,7 +2098,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L195</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L196</footer>
     </div>
   </template>
 
@@ -5082,7 +5082,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L195</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L196</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15838,14 +15838,18 @@ const canSee=x=>canStat()||mine(x);
 const byMe=x=>String(x.createdBy||"").toLowerCase()===myMail();
 const canEdit=x=>isAdm()||(mine(x)&&!["done","approved"].includes(x.status))||(isProxy()&&byMe(x)&&!["done","approved"].includes(x.status));
 /* 病假「已准假・待補收據」：老師（或代填的人）仍可以補上收據，但不能改其他欄位 */
+/* 修改：本人（或代填的人）送出後隨時可以修改，連已完成、已准假的也可以；修改後回到「待管理員確認」，並記下這次改了什麼 */
+const canMod=x=>isAdm()||mine(x)||(isProxy()&&byMe(x));
+const EDF=[["hours","時數"],["sub","代課老師"],["phone","代課老師電話"],["note","備註"]];
 const canRc=x=>canEdit(x)||(x.status==="approved"&&(mine(x)||(isProxy()&&byMe(x))));
 const phoneOf=x=>String(x.phone||(priv[x.id]||{}).phone||"");
+const chTxt=ch=>(ch||[]).map(c=>c.from!=null&&c.to!=null?`${c.f}：${c.from||"（空白）"} → ${c.to||"（空白）"}`:c.to?`${c.f}：${c.to}`:`${c.f}有修改`).join("；");
 /* 老師送出假單後通知管理員本人與檢視帳號（系統通知；自己送給自己的略過） */
 async function noticeSubmit(x,what){
  const u=me();if(!u)return;const who=tName(x.name)||myMail();
  for(const to of LV_NOTICE_TO){if(to===myMail())continue;
-  try{await db().collection("notices").add({to,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leave",docId:x.id,title:what==="re"?"請假重新送出":what==="rc"?"已補上病假收據":"老師送出假單",
-   body:what==="rc"?`${who} ${md(x.date)} 的病假（已准假）已補上收據，請到「🙋 請假」按「完成」`:`${who} ${md(x.date)} 請假${what==="re"?"已修改後重新送出":"已上傳假單"}（代課：${x.sub||""}${x.phone?" "+x.phone:""}）`,where:"請假",createdAt:Date.now(),read:false})}
+  try{await db().collection("notices").add({to,fromUid:u.uid,fromEmail:myMail(),fromName:myName(),kind:"leave",docId:x.id,title:what==="re"?"請假修改後重新送出":what==="edit"?"請假已修改":what==="rc"?"已補上病假收據":"老師送出假單",
+   body:what==="rc"?`${who} ${md(x.date)} 的病假（已准假）已補上收據，請到「🙋 請假」按「完成」`:(what==="re"||what==="edit")&&x._ch?`${who} ${md(x.date)} 的請假已修改（${chTxt(x._ch)}），請到「🙋 請假」重新確認`:`${who} ${md(x.date)} 請假${what==="re"?"已修改後重新送出":"已上傳假單"}（代課：${x.sub||""}${x.phone?" "+x.phone:""}）`,where:"請假",createdAt:Date.now(),read:false})}
   catch(e){console.warn("請假系統通知未送出",e)}}}
 const onDate=d=>list.filter(x=>x.date===d);
 /* 不列入「每天只能一人請假」：管理員本人、會計黃瓊儀、廚工董亞靜、清潔呂春蘭（不受限制，也不佔當天名額） */
@@ -15905,7 +15909,7 @@ function newForm(date){
  if(canFile())loadMembers();
  render();setTimeout(()=>{const e=root&&root.querySelector('[data-f="date"]');if(e&&!form.date)e.focus()},30)}
 function editForm(id){
- const x=list.find(z=>z.id===id);if(!x||!canEdit(x))return;const p=priv[id]||{};copy=null;
+ const x=list.find(z=>z.id===id);if(!x||!canMod(x))return;const p=priv[id]||{};copy=null;
  form={id,date:x.date,email:x.email,name:x.name||"",cat:p.cat||"",hours:String(hrs(x)),sub:x.sub||"",phone:phoneOf(x),note:x.note||"",files:[],rfiles:[]};
  render();root.scrollIntoView({behavior:"smooth",block:"start"})}
 async function submit(){
@@ -15946,14 +15950,24 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
    copy={id,date:nextWork(date)};render();
   }else{
    const x=list.find(z=>z.id===F.id);if(!x)return alert("找不到這筆請假，可能已被刪除");
-   if(!canEdit(x))return alert("管理員已經完成這筆請假，不能再修改");
-   say("儲存中…");
-   const re=!isAdm()&&x.status==="returned";
+   if(!canMod(x))return alert("這筆請假不是您的，不能修改");
+   const re=!isAdm()&&x.status!=="pending";   /* 退回、已准假、已完成的請假，老師修改後都回到「待管理員確認」 */
    if(re&&!myPics(x).length&&!F.files.length)return alert("請先上傳假單照片再重新送出");
-   const up={hours,sub,phone,note,updatedAt:now,updatedBy:myMail()};if(adm){up.name=F.name||x.name;up.email=F.email||x.email}
+   const up={hours,sub,phone,note,updatedAt:now,updatedBy:myMail()};if(isAdm()||(isProxy()&&byMe(x))){up.name=F.name||x.name;up.email=F.email||x.email}
+   /* 這次改了什麼（類別只記「有改」，內容另外記在只有本人和管理員看得到的 leavePrivate） */
+   const p0=priv[x.id]||{},old={hours:hrs(x),sub:x.sub||"",phone:phoneOf(x),note:x.note||""},nw={hours,sub,phone,note};
+   const ch=EDF.filter(([k])=>String(old[k])!==String(nw[k])).map(([k,l])=>({f:l,from:String(old[k]),to:String(nw[k])}));
+   if(up.email&&up.email!==x.email)ch.push({f:"請假老師",from:x.name||"",to:up.name||""});
+   const catCh=(p0.cat||"")!==F.cat;if(catCh)ch.push({f:"類別"});
+   if(F.files.length)ch.push({f:"假單照片",to:`新增 ${F.files.length} 張`});
+   if(F.rfiles.length)ch.push({f:"收據照片",to:`新增 ${F.rfiles.length} 張`});
+   if(!ch.length){form=null;toast("沒有修改任何內容");return render()}
+   up.edits=[...(Array.isArray(x.edits)?x.edits:[]),{at:now,by:myMail(),byName:myName(),st:x.status||"",ch}];
    if(re){up.status="pending";up.subAt=now}
+   say("儲存中…");
    await db().collection("leaves").doc(F.id).update(up);
-   await db().collection("leavePrivate").doc(F.id).set({email:up.email||x.email,cat:F.cat});
+   const pv2={email:up.email||x.email,cat:F.cat};if(catCh)pv2.catLog=[...(Array.isArray(p0.catLog)?p0.catLog:[]),{at:now,by:myMail(),from:p0.cat||"",to:F.cat}];
+   await db().collection("leavePrivate").doc(F.id).set(pv2,{merge:true});
    let sent=re;
    const wasReady=readyOf(myPics(x).length,myRc(x).length,(priv[x.id]||{}).cat);
    if(F.files.length||F.rfiles.length){const up2={updatedAt:Date.now()};
@@ -15961,8 +15975,8 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
     if(F.rfiles.length)up2.rcpts=await addPhotos(F.id,up.email||x.email,F.rfiles,myRc(x),"收據");
     const rd=readyOf((up2.pics||myPics(x)).length,(up2.rcpts||myRc(x)).length,F.cat);if(rd)up2.subAt=Date.now();
     await db().collection("leaves").doc(F.id).update(up2);sent=sent||(rd&&!wasReady&&!re&&x.status==="pending")}
-   if(sent&&!adm)noticeSubmit({...x,sub,phone},re?"re":"new");
-   form=null;say("");toast(re?"已重新送出 ✅":"已儲存 ✅");render()}
+   if(!isAdm())noticeSubmit({...x,sub,phone,_ch:ch},x.status==="pending"&&!re?"edit":"re");
+   form=null;say("");toast(!isAdm()?"已修改並送給管理員重新確認 ✅":"已儲存 ✅（已記錄修改內容）");render()}
  }catch(e){say("");alert("儲存失敗："+(/permission/i.test(String(e&&e.code))&&!F.id&&!adm?"這天可能剛好有其他老師請假了，請重新整理後再試。\n":"")+perr(e))}}
 
 /* ---------- 複製到其他日期（連續請假一天一筆） ---------- */
@@ -16108,7 +16122,7 @@ function formHtml(){
  /* 請假老師：只顯示自己的名字；管理員要替其他老師新增時，按「替其他老師請假」才出現選單 */
  const other=adm&&(F.pick||(F.email&&F.email!==myMail()));
  const who=!other?`<b>${esc(tName(F.name))}</b>${adm&&!F.id?` <button class="lvbtn" data-lvpick="1" style="margin-left:6px">替其他老師請假</button>`:""}`:`<select data-f="email" class="lvin">${!F.email?`<option value="">請選擇老師</option>`:""}${(()=>{const ms=[...(members||[])];if(F.email&&!ms.some(m=>m.email===F.email))ms.unshift({email:F.email,name:F.name});return ms.map(m=>`<option value="${esc(m.email)}" ${m.email===F.email?"selected":""}>${esc(m.name||m.email)}</option>`).join("")})()}</select>${members&&!members.length?`<div class="lvtip">讀不到老師名單</div>`:""}`;
- return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?(cur&&cur.status==="returned"&&!adm?"✏️ 修改後重新送出":"✏️ 修改請假"):(isProxy()?"＋ 替老師請假":"＋ 我要請假")}</b>${cur&&cur.status==="returned"?`<div class="lvwarn">↩️ 退回原因：${esc(cur.retNote||"")}</div>`:""}${adm&&!F.id?`<span class="lvtip">（${isAdm()?"管理員":"您"}可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
+ return `<div class="lvcard lvform"><b style="font-size:16px">${F.id?(cur&&cur.status==="returned"&&!adm?"✏️ 修改後重新送出":"✏️ 修改請假"):(isProxy()?"＋ 替老師請假":"＋ 我要請假")}</b>${cur&&cur.status==="returned"?`<div class="lvwarn">↩️ 退回原因：${esc(cur.retNote||"")}</div>`:""}${cur&&!isAdm()&&["done","approved"].includes(cur.status)?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">這筆請假管理員已${cur.status==="done"?"完成":"准假"}，修改後會回到「待管理員確認」，並留下修改紀錄。</div>`:""}${adm&&!F.id?`<span class="lvtip">（${isAdm()?"管理員":"您"}可以替老師新增，同一天第二位以後也可以新增）</span>`:""}
 <div class="lvtip" style="margin:2px 0 4px"><b style="color:#c0392b">*</b> 為必填${adm?`（${isAdm()?"管理員":"您"}替老師請假時，代課老師和電話可以不填）`:""}</div>
 <div class="lvgrid">
 <span>請假老師</span><div>${who}</div>
@@ -16140,6 +16154,8 @@ function rowHtml(x){
  if(see&&(priv[x.id]||{}).catAuto)b+=`<div class="lvsub" style="color:#b03a2e">⚠️ ${esc(priv[x.id].catAuto)}，已自動改成事假</div>`;
  else if(see&&rcNeed(x))b+=`<div class="lvsub" style="color:#b03a2e">🧾 病假請在 <b>${esc(full(rcDue(x)))}</b> 前上傳收據，逾期會自動改成事假</div>`;
  if(see&&x.status==="returned")b+=`<div class="lvsub" style="color:#b03a2e;font-weight:700">↩️ 退回原因：${esc(x.retNote||"")} <span style="font-weight:400">（${esc(x.retByName||x.retBy||"")}）</span>${mine(x)&&!isAdm()?"　請按「修改後重新送出」":""}</div>`;
+ if(see&&Array.isArray(x.edits)&&x.edits.length){const pl=(priv[x.id]||{}).catLog||[];
+  b+=`<details class="lvsub lvhist"><summary style="cursor:pointer;color:#7a5200;font-weight:700">📝 送出後修改過 ${x.edits.length} 次（點開看紀錄）</summary><ol style="margin:4px 0 0 18px;padding:0">${x.edits.map(e=>{const cl=pl.find(c=>Math.abs((c.at||0)-(e.at||0))<5000);return `<li>${esc(new Date(e.at||0).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}))} ${esc(e.byName||e.by||"")}${e.st&&e.st!=="pending"?`（原本${esc({returned:"已退回",approved:"已准假",done:"已完成"}[e.st]||e.st)}）`:""}：${esc(chTxt((e.ch||[]).map(c=>c.f==="類別"&&cl?{f:"類別",from:cl.from,to:cl.to}:c)))}</li>`}).join("")}</ol></details>`}
  if(see&&x.status==="done")b+=`<div class="lvsub" style="color:#2e6b2e">完成：${esc(x.doneByName||x.doneBy||"")} ${x.doneAt?new Date(x.doneAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):""}</div>`;
  b+=`</div><div class="lva">`;
  if(see&&(!isOff()||byMe(x))){
@@ -16152,7 +16168,8 @@ function rowHtml(x){
   if(adm&&x.status==="pending")b+=`<button class="lvbtn red" data-lvret="${x.id}">↩️ 退回</button>`;
   if(adm&&(x.status==="done"||x.status==="approved"))b+=`<button class="lvbtn" data-lvundo="${x.id}">↺ 改回待完成</button>`;
   if(!isProxy()||byMe(x))b+=`<button class="lvbtn" data-lvcopy="${x.id}">📋 複製</button>`;
-  if(canEdit(x))b+=`<button class="lvbtn${x.status==="returned"&&mine(x)?" on":""}" data-lvedit="${x.id}">✏️ ${x.status==="returned"&&mine(x)&&!adm?"修改後重新送出":"修改"}</button><button class="lvbtn red" data-lvdel="${x.id}" title="刪除">🗑</button>`;
+  if(canMod(x))b+=`<button class="lvbtn${x.status==="returned"&&mine(x)?" on":""}" data-lvedit="${x.id}" ${!adm&&["done","approved"].includes(x.status)?'title="修改後會送給管理員重新確認"':""}>✏️ ${x.status==="returned"&&mine(x)&&!adm?"修改後重新送出":!adm&&["done","approved"].includes(x.status)?"修改（需重新確認）":"修改"}</button>`;
+  if(canEdit(x))b+=`<button class="lvbtn red" data-lvdel="${x.id}" title="刪除">🗑</button>`;
  }
  return b+`</div></div>`}
 function pvHtml(){
