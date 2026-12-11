@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L197</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L198</footer>
     </div>
   </template>
 
@@ -4030,16 +4030,26 @@ function kgApp() {
               if (first && !told && this.worksheetPending.length) { told = true; setTimeout(() => this.showToast(`🖍️ 有 ${this.worksheetPending.length} 份學習單等待檢視`, 8000), 2500); }
               first = false;
             }, e => console.warn('讀取學習單送出狀態失敗', e)));
+            let firstF = true;
+            this.unsubs.push(this.db.collection('worksheets').where('fileNew', '==', true).onSnapshot(s => {
+              if (!firstF) s.docChanges().forEach(c => { if (c.type === 'added' && !c.doc.metadata.hasPendingWrites) { const x = c.doc.data(); this.notifyMe('學習單已補上檔案', `${x.ownerName || x.ownerEmail || ''} 上傳了【${x.cat || ''}】「${x.title || ''}」的 PDF 檔，請到「學習單」按「☁️ 上傳雲端」`, '學習單', 'wsfn-' + c.doc.id + '-' + (x.fileAt || '')); } });
+              firstF = false;
+            }, e => console.warn('讀取學習單補檔狀態失敗', e)));
           }
           const seen = new Set(); let first = true;
           this.unsubs.push(this.db.collection('worksheets').where('uid', '==', me.uid).onSnapshot(s => {
             if (!first) s.docChanges().forEach(c => { const x = c.doc.data(), k = c.doc.id + '-' + x.rvAt;
-              if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites || (x.status !== 'done' && x.status !== 'returned') || !x.rvAt || x.rvAt < Date.now() - 120000 || x.rvBy === mm || seen.has(k)) return;
+              if (c.type !== 'modified' || c.doc.metadata.hasPendingWrites) return;
+              const fk = c.doc.id + '-f' + x.reqAt; /* 管理員事後按「📨 請老師上傳檔案」 */
+              if (x.status === 'done' && x.needFile && x.reqAt && x.reqAt !== x.rvAt && x.reqAt > Date.now() - 120000 && !seen.has(fk)) { seen.add(fk); this.notifyMe('請上傳學習單檔案', `【${x.cat || ''}】「${x.title || ''}」只有連結，請到「學習單」按「📤 上傳 PDF 檔」，管理員會存到雲端`, '學習單', 'wsf-' + fk); return; }
+              if ((x.status !== 'done' && x.status !== 'returned') || !x.rvAt || x.rvAt < Date.now() - 120000 || x.rvBy === mm || seen.has(k)) return;
               seen.add(k);
-              this.notifyMe(x.status === 'returned' ? '學習單被退件' : '學習單已完成檢視', x.status === 'returned' ? `【${x.cat || ''}】「${x.title || ''}」退件原因：${x.rvNote || ''}` : `【${x.cat || ''}】「${x.title || ''}」管理員已檢視完成${x.rvNote ? '：' + x.rvNote : ''}`, '學習單', 'wsrv-' + k);
+              this.notifyMe(x.status === 'returned' ? '學習單被退件' : '學習單已完成檢視', x.status === 'returned' ? `【${x.cat || ''}】「${x.title || ''}」退件原因：${x.rvNote || ''}` : `【${x.cat || ''}】「${x.title || ''}」管理員已檢視完成${x.rvNote ? '：' + x.rvNote : ''}${x.needFile ? '。這份只有連結，請按「📤 上傳 PDF 檔」把檔案上傳，管理員會存到雲端' : ''}`, '學習單', 'wsrv-' + k);
             });
-            const ret = s.docs.filter(d => d.data().status === 'returned');
+            const ret = s.docs.filter(d => d.data().status === 'returned'), nfl = s.docs.filter(d => { const y = d.data(); return y.status === 'done' && y.needFile && y.kind === 'link' && !y.chunks; });
             if (first && ret.length && !this.isAdmin) setTimeout(() => this.showToast(`🖍️ 您有 ${ret.length} 份學習單被退件，請到「學習單」修改後重新送出`, 9000), 3000);
+            if (first && nfl.length && !this.isAdmin) setTimeout(() => this.showToast(`📤 您有 ${nfl.length} 份學習單只有連結，請到「學習單」按「上傳 PDF 檔」，管理員會存到雲端`, 9000), ret.length ? 12500 : 3000);
+            ret.push(...nfl);
             this.worksheetReturned = ret.map(d => d.id); first = false;
           }, () => {}));
         }
@@ -5103,7 +5113,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L197</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L198</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15602,6 +15612,8 @@ const owner=x=>String(x.ownerName||x.ownerEmail||"");
 const fsize=b=>b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round((b||0)/1024))+" KB";
 const fileName=x=>[x.cls,x.age,x.cat,x.title,owner(x)].map(s=>String(s||"").trim()).filter(Boolean).join("_").replace(/[\\/:*?"<>|]/g,"_")+".pdf";
 const lineTip=r=>{if(!r)return"LINE 通知失敗（沒有回應）";if(r.noBinding)return"這位老師尚未綁定 LINE，所以沒有傳 LINE（請她在「🏠 目錄」右下角按「🔔 綁定 LINE」）。";if((r.errors||[]).some(x=>x&&x.status===429)||/monthly limit/.test(String(r.detail||"")+String(r.error||"")))return"本月 LINE 訊息額度已用完，老師開啟系統仍會看到通知與說明。";if(r.error)return"LINE 通知沒有送出："+r.error;if(r.sent>0)return"已傳 LINE 通知給老師 ✅";return"LINE 通知沒有送出"};
+const needF=x=>x.kind==="link"&&!x.chunks;
+const FILE_ASK="📤 這份學習單只有連結，請到系統「🖍️ 學習單」按「📤 上傳 PDF 檔」，把檔案上傳，管理員會存到雲端資料夾。";
 const toB64=b=>new Promise((ok,bad)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]||"");fr.onerror=()=>bad(new Error("讀不到檔案"));fr.readAsDataURL(b)});
 function say(m){busy=m;const e=root&&root.querySelector("#wsSt");if(e)e.textContent=m}
 function toast(m){try{D&&D.showToast&&D.showToast(m)}catch(e){}}
@@ -15676,16 +15688,40 @@ async function review(id,kind){
  const head=`【${x.cat||""}${x.age?"・"+x.age:""}】${x.title||""}${x.cls?"（"+x.cls+"）":""}`;
  let note=prompt(kind==="ok"?`「${head}」檢視完成\n\n給老師的說明（可空白）：`:`退回「${head}」\n退回給：${owner(x)}\n\n請輸入退件原因（老師會收到通知）：`,"");
  if(note===null)return;note=note.trim();if(kind==="ret"&&!note)return alert("退件請寫下退件原因");
- const mn=myName()||"管理員",upd={status:kind==="ok"?"done":"returned",rvAt:Date.now(),rvBy:myMail(),rvByName:mn,rvNote:note};
+ const mn=myName()||"管理員",now=Date.now(),upd={status:kind==="ok"?"done":"returned",rvAt:now,rvBy:myMail(),rvByName:mn,rvNote:note};
+ const nf=kind==="ok"&&needF(x);if(nf){upd.needFile=true;upd.reqAt=now}
  try{await db().collection(COL).doc(id).update(upd)}catch(e){return alert("操作失敗："+perr(e))}
- const toE=x.subEmail||x.ownerEmail,msg=kind==="ok"?`✅ 學習單已檢視完成\n${owner(x)} 老師您好\n${head}\n管理員已檢視完成${note?"\n\n管理員說明：\n"+note:""}`:`↩️ 學習單被退回，請修改\n退回給：${owner(x)}\n退回者：${mn}\n${head}\n原因：${note}\n請至系統「🖍️ 學習單」修改後重新送出`;
- let tip=kind==="ok"&&!lineOk?"（已完成預設不傳 LINE，老師開啟系統就會收到通知。）":"找不到老師的 Email，沒有傳 LINE。";
- if((kind==="ret"||lineOk)&&toE&&D&&D.notifyLineTo){try{tip=lineTip(await D.notifyLineTo(toE,msg))}catch(e){tip="LINE 通知失敗："+(e.message||e)}}
- alert((kind==="ok"?"已將這份學習單標記「已完成」":"已退回這份學習單給「"+owner(x)+"」")+"\n"+tip)}
+ const toE=x.subEmail||x.ownerEmail,msg=kind==="ok"?`✅ 學習單已檢視完成\n${owner(x)} 老師您好\n${head}\n管理員已檢視完成${note?"\n\n管理員說明：\n"+note:""}${nf?"\n\n"+FILE_ASK:""}`:`↩️ 學習單被退回，請修改\n退回給：${owner(x)}\n退回者：${mn}\n${head}\n原因：${note}\n請至系統「🖍️ 學習單」修改後重新送出`;
+ let tip=kind==="ok"&&!lineOk&&!nf?"（已完成預設不傳 LINE，老師開啟系統就會收到通知。）":"找不到老師的 Email，沒有傳 LINE。";
+ if((kind==="ret"||lineOk||nf)&&toE&&D&&D.notifyLineTo){try{tip=lineTip(await D.notifyLineTo(toE,msg))}catch(e){tip="LINE 通知失敗："+(e.message||e)}}
+ alert((kind==="ok"?"已將這份學習單標記「已完成」"+(nf?"\n這份只有連結，已通知老師上傳 PDF 檔（之後就能存到雲端）":""):"已退回這份學習單給「"+owner(x)+"」")+"\n"+tip)}
 async function undoReview(id){
  const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
  if(!confirm(`把「${x.title||""}」改回「待檢視」嗎？`))return;
- try{await db().collection(COL).doc(id).update({status:"submitted"})}catch(e){alert("操作失敗："+perr(e))}}
+ try{await db().collection(COL).doc(id).update({status:"submitted",needFile:false})}catch(e){alert("操作失敗："+perr(e))}}
+/* 只給連結的學習單：已完成後請老師上傳 PDF 檔（之後由管理員按「☁️ 上傳雲端」存進該類別・年齡層的雲端資料夾） */
+async function askFile(id){
+ const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
+ const head=`【${x.cat||""}${x.age?"・"+x.age:""}】${x.title||""}${x.cls?"（"+x.cls+"）":""}`;
+ if(!confirm(`通知「${owner(x)}」上傳「${head}」的 PDF 檔嗎？\n老師會收到系統通知和 LINE。`))return;
+ try{await db().collection(COL).doc(id).update({needFile:true,reqAt:Date.now()})}catch(e){return alert("操作失敗："+perr(e))}
+ const toE=x.subEmail||x.ownerEmail;let tip="找不到老師的 Email，沒有傳 LINE。";
+ if(toE&&D&&D.notifyLineTo){try{tip=lineTip(await D.notifyLineTo(toE,`📤 請上傳學習單檔案\n${owner(x)} 老師您好\n${head}\n${FILE_ASK}`))}catch(e){tip="LINE 通知失敗："+(e.message||e)}}
+ alert("已通知老師上傳檔案\n"+tip)}
+/* 老師：已完成但只有連結 → 補上 PDF 檔 */
+function pickFile(id){
+ const x=list.find(z=>z.id===id);if(!x)return;
+ const inp=document.createElement("input");inp.type="file";inp.accept=".pdf,application/pdf";
+ inp.onchange=()=>{const f=inp.files&&inp.files[0];if(f)upFile(x,f)};inp.click()}
+async function upFile(x,f){
+ if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf")return alert("請選擇 PDF 檔案（如果是 Canva，請先「分享 → 下載 → PDF」）");
+ if(f.size>MAX)return alert("PDF 超過 20MB，請先壓縮或減少頁數再上傳");
+ if(!confirm(`要把「${f.name}」上傳成「${x.title||""}」的檔案嗎？\n上傳後管理員會收到通知，並存到雲端。`))return;
+ const ref=db().collection(COL).doc(x.id);
+ try{const b64=await toB64(f),n=await putChunks(ref,b64,f.name);await delChunks(ref,n);
+  await ref.update({kind:"pdf",name:f.name,size:f.size,chunks:n,needFile:false,fileNew:true,fileAt:Date.now()});
+  say("");toast("已上傳 PDF 檔，管理員會存到雲端 ✅")}
+ catch(e){say("");alert("上傳失敗："+perr(e))}}
 
 /* ---------- 管理員：上傳雲端（依類別放進子資料夾） ---------- */
 async function saveFolder(){
@@ -15702,7 +15738,7 @@ async function upDrive(id,btn){
  if(x.driveUrl&&!confirm("這份學習單已經上傳過了，要再上傳一次嗎？"))return;
  const lb=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent="上傳中…"}
  try{const b=await fileBlob(x);const j=await PdfUtil.upload(b,{filename:fileName(x),subfolder:sub,folderId:fid});
-  await db().collection(COL).doc(id).update({driveUrl:(j&&(j.url||j.fileUrl))||"",driveAt:Date.now(),driveBy:myMail()});
+  await db().collection(COL).doc(id).update({driveUrl:(j&&(j.url||j.fileUrl))||"",driveAt:Date.now(),driveBy:myMail(),fileNew:false});
   toast(`已上傳到雲端「${x.cat||"其他"}・${x.age}」資料夾 ✅`)}
  catch(e){alert("上傳失敗："+(e.message||e))}
  finally{if(btn){btn.disabled=false;btn.textContent=lb}}}
@@ -15714,10 +15750,15 @@ function info(x){
  if(x.note)s+=`<div style="font-size:12px;color:#5a4632;margin-top:2px">💬 ${esc(x.note)}</div>`;
  if(x.status==="returned")s+=`<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span>${isAdm()?"":"　請按「✏️ 修改後重新送出」"}</div>`;
  if(x.status==="done")s+=`<div style="font-size:12px;color:#2e6b2e;margin-top:2px">檢視完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvNote?"　｜　說明："+esc(x.rvNote):""}${x.driveAt?"　｜　☁️ 已上傳雲端「"+esc(x.cat||"")+(x.age?"・"+esc(x.age):"")+"」"+fmt(x.driveAt):""}</div>`;
+ if(x.status==="done"&&x.needFile&&needF(x))s+=`<div style="font-size:12px;font-weight:700;color:#a0522d;background:#fff4e5;border:1px solid #f0c48a;border-radius:8px;padding:3px 8px;margin-top:4px">📤 ${isAdm()?"已通知老師上傳 PDF 檔，等待老師上傳"+(x.reqAt?"（"+fmt(x.reqAt)+" 通知）":""):"這份學習單只有連結，請按「📤 上傳 PDF 檔」把檔案上傳，管理員會存到雲端"}</div>`;
+ if(x.status==="done"&&x.fileNew&&x.chunks&&!x.driveAt)s+=`<div style="font-size:12px;font-weight:700;color:#2f5597;margin-top:2px">📥 ${isAdm()?"老師已補上":"已上傳"} PDF 檔${x.fileAt?"（"+fmt(x.fileAt)+"）":""}${isAdm()?"，請按「☁️ 上傳雲端」":"，等管理員存到雲端"}</div>`;
  return s}
 function btns(x){
  const mine=x.uid===(me()||{}).uid,st=x.status||"draft";let s=`<button class="ffbtn" data-wsopen="${x.id}">${x.kind==="link"?"🔗 開啟連結":"📕 開啟 PDF"}</button>`;
  if(x.kind!=="link"&&x.chunks)s+=`<button class="ffbtn" data-wsdl="${x.id}">⬇️ 下載</button>`;
+ if(x.kind!=="link"&&safeUrl(x.url))s+=`<a class="ffbtn" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" style="text-decoration:none">🔗 原連結</a>`;
+ if(mine&&st==="done"&&x.needFile&&needF(x))s+=`<button class="ffbtn on" data-wsfile="${x.id}">📤 上傳 PDF 檔</button>`;
+ if(isAdm()&&st==="done"&&needF(x)&&!x.needFile)s+=`<button class="ffbtn" data-wsask="${x.id}" title="通知老師上傳 PDF 檔（系統通知＋LINE）">📨 請老師上傳檔案</button>`;
  if(isAdm()&&st==="submitted")s+=`<button class="ffbtn on" data-wsok="${x.id}">✅ 已完成</button><button class="ffbtn red" data-wsret="${x.id}">↩️ 退件</button>`;
  if(isAdm()&&st==="done"){if(x.kind!=="link")s+=`<button class="ffbtn${x.driveAt?"":" on"}" data-wsup="${x.id}" title="上傳到「${esc(x.cat||"其他")}${x.age?"・"+esc(x.age):""}」的雲端資料夾">${x.driveAt?"☁️ 已上傳 ✓":"☁️ 上傳雲端"}</button>`;if(safeUrl(x.driveUrl))s+=`<a class="ffbtn" href="${esc(safeUrl(x.driveUrl))}" target="_blank" rel="noopener" style="text-decoration:none">📄 雲端檔案</a>`;s+=`<button class="ffbtn" data-wsundo="${x.id}" title="改回待檢視">↺</button>`}
  if(isAdm()&&st==="returned")s+=`<button class="ffbtn" data-wsundo="${x.id}" title="改回待檢視">↺ 改回待檢視</button>`;
@@ -15742,26 +15783,28 @@ function render(){
  if(!root)return;
  const adm=isAdm(),me0=me();if(!me0){root.innerHTML="";return}
  const qq=q.trim().toLowerCase();
- const rows=list.filter(x=>x.done!==false||x.uid===me0.uid).filter(x=>!cat||x.cat===cat).filter(x=>!age||x.age===age).filter(x=>!stF||x.status===stF)
+ /* 預設不顯示「已完成」（還要老師補 PDF、或老師已補上待存雲端的除外）；選「已完成」或「全部（含已完成）」才看得到 */
+ const vis=x=>stF||x.status!=="done"||(x.needFile&&needF(x))||(x.fileNew&&x.chunks&&!x.driveAt);
+ const rows=list.filter(x=>x.done!==false||x.uid===me0.uid).filter(vis).filter(x=>!cat||x.cat===cat).filter(x=>!age||x.age===age).filter(x=>!stF||stF==="all"||x.status===stF)
   .filter(x=>!qq||[x.title,x.cls,x.note,x.ownerName,x.ownerEmail].join(" ").toLowerCase().includes(qq))
   .sort((a,b)=>{const p=s=>adm?(s==="submitted"?0:1):(s==="returned"?0:1);return p(a.status)-p(b.status)||((b.subAt||b.updatedAt||0)-(a.subAt||a.updatedAt||0))});
- const cnt=c=>list.filter(x=>x.done!==false&&(!c||x.cat===c)).length,pend=c=>list.filter(x=>x.status==="submitted"&&(!c||x.cat===c)).length;
+ const cnt=c=>list.filter(x=>x.done!==false&&vis(x)&&(!c||x.cat===c)).length,pend=c=>list.filter(x=>x.status==="submitted"&&(!c||x.cat===c)).length;
  const chip=(c,lb)=>`<button class="ffbtn${cat===c?" on":""}" data-wscat="${c}" style="font-size:13px;padding:4px 12px">${lb}（${cnt(c)}）${adm&&pend(c)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 6px">${pend(c)}</span>`:""}</button>`;
- const inCat=x=>x.done!==false&&(!cat||x.cat===cat),acnt=a=>list.filter(x=>inCat(x)&&(!a||x.age===a)).length,apend=a=>list.filter(x=>x.status==="submitted"&&(!cat||x.cat===cat)&&(!a||x.age===a)).length;
+ const inCat=x=>x.done!==false&&vis(x)&&(!cat||x.cat===cat),acnt=a=>list.filter(x=>inCat(x)&&(!a||x.age===a)).length,apend=a=>list.filter(x=>x.status==="submitted"&&(!cat||x.cat===cat)&&(!a||x.age===a)).length;
  const achip=(a,lb)=>`<button class="ffbtn" data-wsage="${a}" style="font-size:12px;padding:3px 10px;${age===a?"background:#a0522d;color:#fff;border-color:#a0522d":""}">${lb}（${acnt(a)}）${adm&&apend(a)?` <span style="background:#e0735a;color:#fff;border-radius:999px;padding:0 5px">${apend(a)}</span>`:""}</button>`;
  const fid=k=>window.PdfUtil?PdfUtil.folderId(folderIn[k]!=null?folderIn[k]:(folders[k]||"")):"",nSet=CATS.reduce((n,c)=>n+AGES.filter(a=>fid(fk(c,a))).length,0);
  const fGrid=`<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:4px"><tr><th style="text-align:left;padding:3px 4px">類別＼年齡層</th>${AGES.map(a=>`<th style="text-align:left;padding:3px 4px">${a}</th>`).join("")}</tr>${CATS.map((c,ci)=>`<tr><th style="text-align:left;padding:3px 4px;white-space:nowrap">${CAT_IC[c]} ${c}</th>${AGES.map((a,ai)=>{const k=fk(c,a),v=folderIn[k]!=null?folderIn[k]:(folders[k]||""),f=fid(k);return `<td style="padding:3px 4px;vertical-align:top"><input id="wsF${ci}_${ai}" data-fk="${esc(k)}" value="${esc(v)}" placeholder="貼上資料夾網址" style="width:100%;box-sizing:border-box;border:1px solid ${v&&!f?"#e6b3ac":"#cdbf9e"};border-radius:6px;padding:3px 6px;font-size:12px">${f?`<a href="https://drive.google.com/drive/folders/${esc(f)}" target="_blank" rel="noopener" style="font-size:11px;color:#2f5597">開啟資料夾</a>`:""}</td>`}).join("")}</tr>`).join("")}</table>`;
  /* 重畫時保留游標位置（打字時資料更新不會跳掉） */
  const ae=document.activeElement,keep=ae&&root.contains(ae)&&(ae.id?"#"+ae.id:(ae.dataset&&ae.dataset.f&&ae.type!=="radio"?`[data-f="${ae.dataset.f}"]`:"")),sel=keep&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
  root.innerHTML=`<style>#wsRoot .ffbtn{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;border:1px solid #cdbf9e;background:#fffdf5;border-radius:8px;padding:3px 9px;cursor:pointer;color:#5a4632}#wsRoot .ffbtn:hover{background:#f5ecd6}#wsRoot .ffbtn:disabled{opacity:.6;cursor:wait}#wsRoot .ffbtn.on{background:#6f8f5f;color:#fff;border-color:#6f8f5f}#wsRoot .ffbtn.red{color:#c0392b;border-color:#e6b3ac}#wsRoot .ffcard{border:1px solid #e3d5b5;border-radius:16px;background:#fffdf8;padding:12px;margin-bottom:8px}#wsRoot .ffrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border:1px solid #e3d5b5;border-radius:14px;background:#fff;padding:8px 12px}</style><div class="ffcard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:18px">🖍️ 學習單${adm?"（管理員檢視）":""}</b>${form?"":`<button class="ffbtn on" data-wsnew="1" style="font-size:14px;padding:5px 14px">＋ 上傳學習單</button>`}</div>
-<div style="font-size:12px;color:#5a6b52;margin-top:4px">${adm?"老師依類別送出的學習單會出現在這裡。檢視後按「✅ 已完成」或「↩️ 退件」，老師會收到通知（退件一定會傳 LINE）；已完成的 PDF 可以按「☁️ 上傳雲端」，自動放進該「類別・年齡層」設定的雲端資料夾。":"選擇類別和年齡層（大班、中班、小班、兩歲專班），上傳學習單的 PDF 檔或貼上連結，送給管理員檢視。管理員檢視完成或退件時，您會收到通知；被退件的學習單修改後可以再送出。"}</div>
-${adm?`<div style="margin-top:8px;font-size:13px;background:#f6f1e4;border:1px dashed #cdbf9e;border-radius:10px;padding:6px 10px"><details ${fOpen?"open":""} id="wsFDet"><summary style="cursor:pointer"><b>☁️ 學習單雲端資料夾</b> <span style="font-size:11px;font-weight:800;color:#8e4fb8;background:#f3e8fb;border:1px solid #d9bfee;border-radius:999px;padding:0 7px">🔒 只有管理員看得到</span>（每個類別、每個年齡層各一個網址；已設定 ${nSet} / ${CATS.length*AGES.length} 格）</summary>${fGrid}<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="ffbtn on" data-wsfsave="1">儲存網址</button><span style="font-size:11px;color:#7a6f57">按「☁️ 上傳雲端」時，檔案會直接放進該學習單「類別・年齡層」那一格的資料夾。網址可以之後再補。</span></div></details><label style="cursor:pointer;display:block;font-size:12px;margin-top:4px"><input type="checkbox" id="wsLineOk" ${lineOk?"checked":""}> 按「已完成」時也傳 LINE 通知老師（預設不傳，節省 LINE 每月額度；退件一定會傳）</label></div>`:""}
+<div style="font-size:12px;color:#5a6b52;margin-top:4px">${adm?"老師依類別送出的學習單會出現在這裡。檢視後按「✅ 已完成」或「↩️ 退件」，老師會收到通知（退件一定會傳 LINE）；已完成的 PDF 可以按「☁️ 上傳雲端」，自動放進該「類別・年齡層」設定的雲端資料夾；只給連結的學習單按「已完成」時，會自動通知老師上傳 PDF 檔。":"選擇類別和年齡層（大班、中班、小班、兩歲專班），上傳學習單的 PDF 檔或貼上連結，送給管理員檢視。管理員檢視完成或退件時，您會收到通知；被退件的學習單修改後可以再送出。"}</div>
+${adm?`<div style="margin-top:8px;font-size:13px;background:#f6f1e4;border:1px dashed #cdbf9e;border-radius:10px;padding:6px 10px"><details ${fOpen?"open":""} id="wsFDet"><summary style="cursor:pointer"><b>☁️ 學習單雲端資料夾</b> <span style="font-size:11px;font-weight:800;color:#8e4fb8;background:#f3e8fb;border:1px solid #d9bfee;border-radius:999px;padding:0 7px">🔒 只有管理員看得到</span>（每個類別、每個年齡層各一個網址；已設定 ${nSet} / ${CATS.length*AGES.length} 格）</summary>${fGrid}<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="ffbtn on" data-wsfsave="1">儲存網址</button><span style="font-size:11px;color:#7a6f57">按「☁️ 上傳雲端」時，檔案會直接放進該學習單「類別・年齡層」那一格的資料夾。網址可以之後再補。</span></div></details><label style="cursor:pointer;display:block;font-size:12px;margin-top:4px"><input type="checkbox" id="wsLineOk" ${lineOk?"checked":""}> 按「已完成」時也傳 LINE 通知老師（預設不傳，節省 LINE 每月額度；退件、只有連結要老師補上 PDF 檔時一定會傳）</label></div>`:""}
 </div>
 ${form?formHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px">${chip("","全部")}${CATS.map(c=>chip(c,CAT_IC[c]+" "+c)).join("")}<span style="flex-basis:100%;height:0"></span><span style="font-size:12px;font-weight:700;color:#7a4a2a">${cat?esc(cat)+"・":""}年齡層：</span>${achip("","全部")}${AGES.map(a=>achip(a,a)).join("")}<span style="flex:1"></span><select id="wsStF" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px"><option value="">全部狀態</option>${["submitted","returned","done"].map(s=>`<option value="${s}" ${stF===s?"selected":""}>${ST[s][0]}</option>`).join("")}</select><input id="wsQ" value="${esc(q)}" placeholder="搜尋名稱、班級、老師" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 10px;font-size:13px"></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px">${chip("","全部")}${CATS.map(c=>chip(c,CAT_IC[c]+" "+c)).join("")}<span style="flex-basis:100%;height:0"></span><span style="font-size:12px;font-weight:700;color:#7a4a2a">${cat?esc(cat)+"・":""}年齡層：</span>${achip("","全部")}${AGES.map(a=>achip(a,a)).join("")}<span style="flex:1"></span><select id="wsStF" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px"><option value="">未完成（不含已完成）</option>${["submitted","returned","done"].map(s=>`<option value="${s}" ${stF===s?"selected":""}>${ST[s][0]}</option>`).join("")}<option value="all" ${stF==="all"?"selected":""}>全部（含已完成）</option></select><input id="wsQ" value="${esc(q)}" placeholder="搜尋名稱、班級、老師" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 10px;font-size:13px"></div>
 <div id="wsSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取學習單（${esc(err)}）</p>`:""}
-<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${CAT_IC[x.cat]||"🗂️"} <span style="color:#2F6271">${esc(x.cat||"其他")}</span>${x.age?`<span style="color:#a0522d">・${esc(x.age)}</span>`:""}｜${esc(x.title||"（未命名）")}</b>${badge(x)}<br>${info(x)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${btns(x)}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:16px 0;font-size:13px">${adm?"目前沒有符合條件的學習單":"還沒有上傳學習單，按「＋ 上傳學習單」開始"}</p>`}</div>`;
+<div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${CAT_IC[x.cat]||"🗂️"} <span style="color:#2F6271">${esc(x.cat||"其他")}</span>${x.age?`<span style="color:#a0522d">・${esc(x.age)}</span>`:""}｜${esc(x.title||"（未命名）")}</b>${badge(x)}<br>${info(x)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${btns(x)}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:16px 0;font-size:13px">${!stF&&list.some(x=>x.status==="done")?"沒有未完成的學習單（已完成的請在右上角選「✅ 已完成」查看）":adm?"目前沒有符合條件的學習單":"還沒有上傳學習單，按「＋ 上傳學習單」開始"}</p>`}</div>`;
  if(keep){const n=root.querySelector(keep);if(n&&n.type!=="file"){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
 
@@ -15781,6 +15824,8 @@ function onClick(e){
  if(ds.wsret)return review(ds.wsret,"ret");
  if(ds.wsundo)return undoReview(ds.wsundo);
  if(ds.wsup)return upDrive(ds.wsup,b);
+ if(ds.wsfile)return pickFile(ds.wsfile);
+ if(ds.wsask)return askFile(ds.wsask);
  if(ds.wsfsave)return saveFolder();
 }
 function onInput(e){
