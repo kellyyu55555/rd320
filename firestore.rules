@@ -530,6 +530,13 @@ service cloud.firestore {
               lvByMe(getAfter(/databases/$(database)/documents/leaves/$(lid)).data) &&
               getAfter(/databases/$(database)/documents/leaves/$(lid)).data.status in ['pending', 'returned']));
     }
+    // 病假「已准假」（approved）：本人或代填的人還能補上收據照片（只能改 rcpts），類別逾期自動改事假也照常
+    function lvRcStatus(lid) {
+      return (exists(/databases/$(database)/documents/leaves/$(lid)) &&
+              get(/databases/$(database)/documents/leaves/$(lid)).data.status == 'approved' &&
+              (lvMine(get(/databases/$(database)/documents/leaves/$(lid)).data) ||
+               (lvProxy() && lvByMe(get(/databases/$(database)/documents/leaves/$(lid)).data))));
+    }
     match /leaves/{id} {
       allow read: if (isMember() && !noPlan()) || viewAll() || noPlan();
       allow create: if lvDateOk(id, request.resource.data) && (
@@ -543,7 +550,10 @@ service cloud.firestore {
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'status', 'subAt', 'updatedAt', 'updatedBy'])))
         || (lvProxy() && lvByMe(resource.data) && lvByMe(request.resource.data) && resource.data.status in ['pending', 'returned'] &&
             request.resource.data.status in [resource.data.status, 'pending'] &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'email', 'status', 'subAt', 'updatedAt', 'updatedBy']));
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hours', 'sub', 'phone', 'note', 'pics', 'rcpts', 'name', 'email', 'status', 'subAt', 'updatedAt', 'updatedBy']))
+        || (resource.data.status == 'approved' && request.resource.data.status == 'approved' &&
+            ((isMember() && !noPlan() && lvMine(resource.data)) || (lvProxy() && lvByMe(resource.data))) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rcpts', 'updatedAt', 'updatedBy']));
       allow delete: if (isMember() && !noPlan() && (isAdmin() || (lvMine(resource.data) && resource.data.status in ['pending', 'returned'])))
         || (lvProxy() && lvByMe(resource.data) && resource.data.status in ['pending', 'returned']);
     }
@@ -552,7 +562,7 @@ service cloud.firestore {
       allow create: if (isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(id)))) || lvProxyPending(id);
       // 病假逾期未上傳收據：本人的畫面可以把類別改成事假並記下 catAuto；改過之後只有管理員能再改類別
       allow update: if isMember() && !noPlan() && (isAdmin() ||
-        (lvMine(resource.data) && lvMine(request.resource.data) && lvOwnPending(id) &&
+        (lvMine(resource.data) && lvMine(request.resource.data) && (lvOwnPending(id) || lvRcStatus(id)) &&
          (resource.data.get('catAuto', '') == ''
            ? (request.resource.data.get('catAuto', '') == '' || request.resource.data.cat == '事假')
            : (request.resource.data.get('catAuto', '') == resource.data.get('catAuto', '') && request.resource.data.cat == resource.data.cat))))
@@ -568,7 +578,8 @@ service cloud.firestore {
       allow create: if request.resource.data.d is string && request.resource.data.d.size() < 1000000 &&
         request.resource.data.leaveId is string && pid.matches('^' + request.resource.data.leaveId + '_[A-Za-z0-9]+$') &&
         ((isMember() && !noPlan() && (isAdmin() || (lvMine(request.resource.data) && lvOwnPending(request.resource.data.leaveId)))) ||
-         lvProxyPending(request.resource.data.leaveId));
+         lvProxyPending(request.resource.data.leaveId) ||
+         ((isMember() || lvProxy()) && lvRcStatus(request.resource.data.leaveId)));
       allow update: if isAdmin() && !noPlan();
       allow delete: if (isMember() && !noPlan() && (isAdmin() ||
         (lvMine(resource.data) && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvOwnPending(resource.data.leaveId)))))
