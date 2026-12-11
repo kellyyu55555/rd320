@@ -64,7 +64,7 @@
     window.fetch = function (u, o) {
       const method = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
       const url = String((u && u.url) || u || '');
-      const ours = /script\.google(usercontent)?\.com|\/\.netlify\/functions\//.test(url) || (!!window.__driveUrl && url === window.__driveUrl);
+      const ours = (/script\.google(usercontent)?\.com|\/\.netlify\/functions\//.test(url) && !/\/line-bind(\?|$)/.test(url)) || (!!window.__driveUrl && url === window.__driveUrl);   // 自己的 LINE 綁定不擋
       if (ours && method !== 'GET' && method !== 'HEAD' && window.__viewAllMode === 'all' && blocked(null)) return Promise.reject(err());
       return f0.apply(this, arguments);
     };
@@ -544,11 +544,12 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h2 class="font-heading font-black text-xl mt-1" x-text="`👋 ${myName || (currentUser && (currentUser.displayName || currentUser.email)) || ''}${isAdmin ? '（管理者）' : ' 老師'}，您好！`"></h2>
             <p class="text-sm text-wood-dark/70 mt-1">請選擇要使用的功能；之後也可以隨時點上方的「🏠 目錄」回到這裡。</p>
           </div>
-          <div x-show="currentUser && !restrictedPW" x-effect="if(currentUser && !restrictedPW && !homeLineAsked){ homeLineAsked=true; lineBindStatus().then(r=>{ homeLineBound=!!(r&&r.bound) }).catch(()=>{}) }" style="position:fixed;right:14px;bottom:14px;z-index:45">
-            <button type="button" @click="homeBindLine()" :title="homeLineBound===true ? '已綁定 LINE 通知（週誌或班刊被退回時會傳 LINE 給您）。點一下可以重新綁定' : '綁定後，週誌或班刊被管理員退回時會直接傳 LINE 通知您。點一下取得綁定碼'"
+          <div x-show="currentUser && !restrictedPW" x-effect="if(currentUser && !restrictedPW && !homeLineAsked){ homeLineAsked=true; lineBindStatus().then(r=>{ homeLineBound=!!(r&&r.bound); homeLineName=(r&&r.name)||'' }).catch(()=>{}) }" style="position:fixed;right:14px;bottom:14px;z-index:45;display:flex;gap:6px;align-items:center">
+            <button type="button" x-show="homeLineBound===true" @click="homeUnbindLine()" title="解除目前綁定的 LINE，之後不會再傳 LINE 通知給這個 LINE 帳號" style="padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#fff;color:#a33;border:1px solid #e6b3ac;box-shadow:0 3px 10px rgba(0,0,0,.12);cursor:pointer">解除綁定</button>
+            <button type="button" @click="homeBindLine()" :title="homeLineBound===true ? `已綁定 LINE 通知${homeLineName ? '（LINE 名稱：' + homeLineName + '）' : ''}。點一下可以改綁其他 LINE 帳號（用新的 LINE 傳綁定碼，舊的就會被取代）` : '綁定後，週誌或班刊被管理員退回時會直接傳 LINE 通知您。點一下取得綁定碼'"
               style="display:flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.15);cursor:pointer"
               :style="homeLineBound===true ? 'background:#eaf5ea;color:#2f6b4f;border:1px solid #b9dcc3' : 'background:#fff;color:#7a5a12;border:1px solid #e0b84a'"
-              x-text="homeLineBound===true ? '✅ LINE 已綁定' : '🔔 綁定 LINE'"></button>
+              x-text="homeLineBound===true ? ('✅ LINE 已綁定' + (homeLineName ? '：' + homeLineName : '')) : '🔔 綁定 LINE'"></button>
           </div>
           <div id="homeGrid" class="space-y-4">
           <div class="home-group" x-show="!restrictedPW">
@@ -2097,7 +2098,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L194</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L195</footer>
     </div>
   </template>
 
@@ -3594,7 +3595,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineName: '', homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -5031,6 +5032,7 @@ function kgApp() {
     notifyLineTo(email, text) { return this.fnPost('line-notify', { toEmail: email, text }); },
     lineBindInit() { return this.fnPost('line-bind', { action: 'init' }); },
     lineBindStatus() { return this.fnPost('line-bind', { action: 'status' }); },
+    async homeUnbindLine() { if (!confirm(`確定要解除目前綁定的 LINE${this.homeLineName ? '（' + this.homeLineName + '）' : ''}嗎？\n解除後就不會再傳 LINE 通知給這個 LINE 帳號；要改用其他 LINE，請再按「🔔 綁定 LINE」重新綁定。`)) return; let r; try { r = await this.fnPost('line-bind', { action: 'unbind' }); } catch (x) { r = null; } if (r && r.ok) { this.homeLineBound = false; this.homeLineName = ''; this.showToast('已解除 LINE 綁定', 4000); } else alert('解除失敗：' + ((r && r.error) || '請稍後再試')); },
     async homeBindLine() { let r; try { r = await this.lineBindInit(); } catch (x) { r = null; } if (r && r.code) alert(`綁定 LINE 通知的步驟：\n1. 用手機 LINE 加入園所官方帳號為好友\n2. 在聊天室傳送下面這段文字給官方帳號：\n\n綁定 ${r.code}\n\n（綁定碼 10 分鐘內有效，傳送後官方帳號會回覆「綁定成功」）`); else alert('取得綁定碼失敗：' + ((r && r.error) || '請確認 Netlify 的 LINE 函式已部署')); this.homeLineAsked = false; },
     async notifyLine(text, verbose = false) {
       const say = (m) => { if (verbose || this.isAdmin) this.showToast(m, 8000); };
@@ -5080,7 +5082,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L194</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L195</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
