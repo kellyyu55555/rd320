@@ -142,7 +142,15 @@ async function bind(request, env) {
   let k; try { k = kv(env); } catch (e) { return json(500, { ok: false, error: '無法使用儲存空間：' + e.message }); }
   if (body.action === 'status') {
     const b = await k.get('email:' + me.email, 'json');
-    return json(200, { ok: true, bound: !!(b && b.userId) });
+    if (!(b && b.userId)) return json(200, { ok: true, bound: false });
+    // 綁定的 LINE 帳號名稱：舊的綁定沒有存名稱，就向 LINE 查一次再存起來
+    let name = b.name || '';
+    if (!name) { name = await lineName(env, b.userId); if (name) await k.put('email:' + me.email, JSON.stringify({ ...b, name })); }
+    return json(200, { ok: true, bound: true, name, at: b.at || 0 });
+  }
+  if (body.action === 'unbind') {
+    await k.delete('email:' + me.email);
+    return json(200, { ok: true, bound: false });
   }
   if (body.action === 'init') {
     const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -167,6 +175,15 @@ async function lineReply(env, replyToken, text) {
     body: JSON.stringify({ replyToken, messages: [{ type: 'text', text }] }),
   }).catch(() => {});
 }
+// LINE 帳號的顯示名稱（使用者必須是官方帳號的好友才查得到）
+async function lineName(env, userId) {
+  if (!userId || !lineToken(env)) return '';
+  try {
+    const r = await fetch('https://api.line.me/v2/bot/profile/' + encodeURIComponent(userId), { headers: { Authorization: 'Bearer ' + lineToken(env), 'User-Agent': 'rd320-line-notify/1.0' } });
+    if (!r.ok) return '';
+    const j = await r.json(); return String(j.displayName || '').slice(0, 60);
+  } catch (e) { return ''; }
+}
 async function webhook(request, env) {
   if (request.method === 'GET') {
     const sec = lineSecret(env);
@@ -190,7 +207,7 @@ async function webhook(request, env) {
       let k; try { k = kv(env); } catch (e) { await lineReply(env, ev.replyToken, '❌ 系統尚未完成綁定功能的設定，請通知管理員。'); continue; }
       const rec = await k.get('code:' + m[1], 'json');
       if (!rec || rec.exp < Date.now()) { await lineReply(env, ev.replyToken, '❌ 綁定碼無效或已過期，請回到系統重新取得綁定碼。'); continue; }
-      await k.put('email:' + rec.email, JSON.stringify({ userId: uid, at: Date.now() }));
+      await k.put('email:' + rec.email, JSON.stringify({ userId: uid, at: Date.now(), name: await lineName(env, uid) }));
       await k.delete('code:' + m[1]);
       await lineReply(env, ev.replyToken, '✅ 綁定成功！之後您的週誌或班刊若被管理員退回，會直接傳 LINE 通知您。');
     }
