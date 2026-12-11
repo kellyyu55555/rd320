@@ -634,6 +634,14 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    // 行政區（維修照片紀錄）：只有管理員名單（config/admins emails）與行政帳號 rdrd320320 可以讀寫；
+    // 老師、編輯者、全系統檢視帳號（不在管理員名單時）都看不到
+    function adminArea() {
+      return isAdmin() || (isSignedIn() && myEmail() == 'rdrd320320@gmail.com');
+    }
+    match /adminRepairs/{id} { allow read, write: if adminArea(); }
+    match /adminRepairPhotos/{id} { allow read, write: if adminArea(); }
+
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
     match /presence/{id} {
       allow read: if isMember() || viewAll();

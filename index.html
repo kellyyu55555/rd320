@@ -529,6 +529,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='indstat' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             📈 指標統計
+          </button><span class="nav-lab" x-show="adminArea" style="align-self:center;font-size:12px;font-weight:700;color:#bfe3d0;padding:0 4px;margin-left:10px">🏢 行政區</span><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="adminArea" @click="view='repair'"
+            class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
+            :class="view==='repair' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
+            🛠️ 維修照片紀錄
           </button>
         </nav>
       </header>
@@ -669,6 +673,16 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">📋</span><span x-show="adminPendingCount>0" class="px-2 py-0.5 rounded-full bg-coral text-paper text-xs font-bold whitespace-nowrap" x-text="`待處理 ${adminPendingCount}`"></span></div>
             <h3 class="font-heading font-black text-base mt-3">管理者後台</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">帳號核准、教具管理、登入紀錄等</p>
+          </button>
+            </div>
+          </div>
+          <div class="home-group" x-show="adminArea">
+            <h3 class="home-group-title"><span>🏢</span> 行政區<small>僅管理員與行政帳號</small></h3>
+            <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <button type="button" x-show="adminArea" @click="view='repair'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">🛠️</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🏢 維修照片紀錄</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各學期園舍設備維修日期、項目、地點與照片，可列印</p>
           </button>
             </div>
           </div>
@@ -1070,6 +1084,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         <!-- ============ 請假 ============ -->
         <section x-show="view==='leave' && currentUser" x-effect="window.LeaveUI && LeaveUI.sync($data, view==='leave' && !!currentUser)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="lvRoot" x-ignore></div></div>
+        </section>
+
+        <!-- ============ 行政區：維修照片紀錄 ============ -->
+        <section x-show="view==='repair' && adminArea" x-effect="window.RepairUI && RepairUI.sync($data, view==='repair' && adminArea)" class="space-y-4">
+          <div class="paper-card rounded-3xl p-6 shadow-card"><div id="rpRoot" x-ignore></div></div>
         </section>
 
         <!-- ============ 各式表格（空白表格 PDF） ============ -->
@@ -2098,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L196</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1211-L197</footer>
     </div>
   </template>
 
@@ -3603,7 +3622,7 @@ function kgApp() {
     laminateStock: null, laminateRequests: [], laminateInit: false, laminateStockInput: '', laminateError: '',     laminateForm: { borrower:'', className:'', qty:1, purpose:'', requestDate:'', fileNote:'', uploaded:false },
     openGroups: {}, itemSearchText: '', started: false, todayLabel: '', loginLogsError: '',
     toast: '', submitting: false, uploadingPhoto: false,
-    currentUser: null, isAdmin: false, planOpen: false, authError: '',
+    currentUser: null, isAdmin: false, isRealAdmin: false, planOpen: false, authError: '',
     auth: null, db: null, storage: null, unsubs: [],
     idleTimer: null, idleTimeoutMs: 60 * 60 * 1000,
     importing: false, importSummary: '',
@@ -3656,7 +3675,7 @@ function kgApp() {
 
       this.auth.onAuthStateChanged(async (user) => {
         this.unsubs.forEach(fn => fn()); this.unsubs = []; this.calRvPending = []; this.calRvReturned = [];
-        this.currentUser = user; this.isAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false; this.canViewAll = false; window.__viewAllMode = 'off';
+        this.currentUser = user; this.isAdmin = false; this.isRealAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false; this.canViewAll = false; window.__viewAllMode = 'off';
         this.openGroups = {}; this.itemSearchText = ''; // 每次登入／登出都重置，讓各學習區預設為收合
         this.clearIdleTimer();
         if (user) {
@@ -3665,6 +3684,7 @@ function kgApp() {
             const emails = adminDoc.exists ? (adminDoc.data().emails || []) : [];
             const mail = (user.email || '').trim().toLowerCase();
             this.isAdmin = !!mail && emails.some(m => String(m).trim().toLowerCase() === mail);
+            this.isRealAdmin = this.isAdmin;   // 管理員名單（config/admins emails）上的人；不含「檢視全系統」帳號
             this.isOwner = !!mail && (adminDoc.exists ? [].concat(adminDoc.data().owners || [], adminDoc.data().owner || []) : []).some(m => String(m).trim().toLowerCase() === mail);
             this.isEditor = !this.isAdmin && !!mail && (adminDoc.exists ? (adminDoc.data().editors || []) : []).some(m => String(m).trim().toLowerCase() === mail);
             try { const sa = await this.db.collection('config').doc('studentAccess').get(); this.isStuViewer = !this.isAdmin && !!mail && sa.exists && (sa.data().viewers || []).some(m => String(m).trim().toLowerCase() === mail); } catch (e2) { this.isStuViewer = false; }
@@ -3734,6 +3754,7 @@ function kgApp() {
       location.reload();
     },
     get leaveAlertN() { return this.isAdmin ? this.leavePending.length : this.leaveNeedPic.length + this.leaveNeedRc.filter(id => !this.leaveNeedPic.includes(id)).length; },
+    get adminArea() { return !!this.currentUser && (this.isRealAdmin || this.restrictedPW); },   // 行政區：管理員＋rdrd320320
     get restrictedPW() { return ['rdrd320320@gmail.com'].includes(((this.currentUser && this.currentUser.email) || '').trim().toLowerCase()); },
     get pendingMembers() { return this.members.filter(m => m.status === 'pending'); },
     get approvedMembers() { return this.members.filter(m => m.status === 'approved' && this.memberMatch(m)).sort((a,b) => (a.name||a.id).localeCompare(b.name||b.id,'zh-Hant')); },
@@ -5082,7 +5103,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L196</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1211-L197</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16723,5 +16744,105 @@ function lmUl(a){return lmMarked(a)?"list-style:none;padding-left:.4em":null}
   }
   window.KGNav = { back: goBack, stepBack, sync };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+})();
+</script>
+<script>
+/* ===== 行政區：維修照片紀錄（只有管理員名單 config/admins emails 與行政帳號 rdrd320320 看得到、可以編輯）
+   資料：adminRepairs/{id} { sem, date:"YYYY-MM-DD", item, place, note, pics:[照片ID], createdAt, updatedAt, by }
+         adminRepairPhotos/{id} { recId, d(JPEG dataURL), at }
+   匯入檔（JSON）：{ type:"adminRepairs", sem, records:[{ date, item, place, note, photos:[dataURL] }] }，同一筆重複匯入會覆蓋，不會重複 ===== */
+(function(){
+const COL="adminRepairs",PH="adminRepairPhotos";
+let D=null,root=null,sub=null,subUid=null,list=[],err="",sem="",edit=null,busy="",pics={},loading={};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const db=()=>D&&D.db,me=()=>D&&D.currentUser;
+const toast=(m,t)=>{try{D.showToast(m,t||3500)}catch(e){alert(m)}};
+const fmtD=d=>String(d||"").replace(/-/g,"/");
+const sems=()=>[...new Set(list.map(r=>r.sem).filter(Boolean))].sort().reverse();
+const shown=()=>list.filter(r=>!sem||r.sem===sem).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
+const curSem=()=>{const y=new Date().getFullYear()-1911,m=new Date().getMonth()+1;return m>=8?`${y}學年度上學期`:m>=2?`${y-1}學年度下學期`:`${y-1}學年度上學期`};
+function hash(t){let h=5381;for(const c of String(t))h=((h<<5)+h+c.codePointAt(0))>>>0;return h.toString(36)}
+function mount(){root=document.getElementById("rpRoot");if(!root||root.dataset.m)return;root.dataset.m="1";root.addEventListener("click",onClick);root.addEventListener("change",onChange)}
+function subscribe(){const u=me();if(!u||!db()||subUid===u.uid)return;if(sub)sub();subUid=u.uid;err="";
+ sub=db().collection(COL).onSnapshot(s=>{list=s.docs.map(x=>({...x.data(),id:x.id}));if(sem&&!sems().includes(sem))sem="";if(!sem)sem=sems()[0]||"";if(!edit)render()},e=>{err=e.code||e.message;render()})}
+function sync(d,on){D=d;if(!on)return;mount();if(!root||!me())return;subscribe();render()}
+function loadPics(ids){(ids||[]).forEach(id=>{if(pics[id]||loading[id])return;loading[id]=1;db().collection(PH).doc(id).get().then(x=>{pics[id]=x.exists?x.data().d:"";delete loading[id];paintPic(id)}).catch(()=>{delete loading[id]})})}
+function paintPic(id){if(!root)return;root.querySelectorAll(`img[data-pid="${id}"]`).forEach(im=>{if(pics[id])im.src=pics[id]})}
+const imgTag=id=>`<img data-pid="${esc(id)}" data-zoom="${esc(id)}" src="${pics[id]||""}" alt="維修照片" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:#efe7da;cursor:zoom-in">`;
+const BTN="padding:6px 12px;border-radius:12px;border:1px solid #c8a27a;background:#fffaf2;font-weight:700;font-size:14px;cursor:pointer";
+function render(){if(!root)return;
+ if(err){root.innerHTML=`<p style="color:#c0392b;font-weight:700">無法讀取維修照片紀錄（${esc(err)}）。如果剛更新系統，請確認 Firebase 的 Firestore 規則已經發布。</p>`;return}
+ if(edit)return renderEdit();
+ const L=shown(),S=sems();if(S.length&&!S.includes(sem))sem=S[0];
+ root.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+  <h2 style="font-weight:900;font-size:20px;margin-right:8px">🛠️ 維修照片紀錄</h2>
+  <select data-k="sem" style="${BTN}">${S.length?S.map(x=>`<option ${x===sem?"selected":""}>${esc(x)}</option>`).join(""):`<option>（還沒有紀錄）</option>`}</select>
+  <button data-a="new" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">＋ 新增維修紀錄</button>
+  <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印本學期</button>
+  <label style="${BTN}">📥 匯入檔案<input type="file" accept=".json,application/json" data-k="imp" style="display:none"></label>
+  ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
+  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員與行政帳號看得到。共 ${L.length} 筆。</p>
+  ${L.length?L.map(r=>`<div style="border:1px solid #e3d3bd;border-radius:16px;padding:12px;margin-bottom:12px;background:#fffdf8">
+   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px">
+    <b style="font-size:16px">${esc(fmtD(r.date))}</b><span style="font-weight:900;font-size:16px">${esc(r.item)}</span>
+    <span style="padding:2px 10px;border-radius:999px;background:#e2efe6;color:#2d6a4a;font-size:13px;font-weight:700">📍 ${esc(r.place)}</span>
+    <span style="flex:1"></span><button data-a="edit" data-id="${esc(r.id)}" style="${BTN}">✏️ 修改</button></div>
+   ${r.note?`<p style="font-size:14px;white-space:pre-wrap;margin-bottom:8px">${esc(r.note)}</p>`:""}
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${(r.pics||[]).map(imgTag).join("")}</div>
+   ${(r.pics||[]).length?"":`<p style="font-size:13px;color:#a08b74">（沒有照片）</p>`}</div>`).join(""):`<p style="text-align:center;color:#a08b74;padding:30px 0">還沒有維修紀錄，按「＋ 新增維修紀錄」或「📥 匯入檔案」。</p>`}`;
+ L.forEach(r=>loadPics(r.pics))}
+function renderEdit(){const r=edit,ip="width:100%;padding:8px 10px;border:1px solid #c8a27a;border-radius:10px;font-size:15px;background:#fff";
+ root.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button data-a="back" style="${BTN}">← 返回清單</button><h2 style="font-weight:900;font-size:18px">${r.id?"修改":"新增"}維修紀錄</h2></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px">
+  <label>學期<input data-f="sem" value="${esc(r.sem)}" style="${ip}" placeholder="例如：114學年度下學期"></label>
+  <label>維修日期<input type="date" data-f="date" value="${esc(r.date)}" style="${ip}"></label>
+  <label>維修項目<input data-f="item" value="${esc(r.item)}" style="${ip}" placeholder="例如：電燈維修"></label>
+  <label>地點<input data-f="place" value="${esc(r.place)}" style="${ip}" placeholder="例如：辦公室"></label></div>
+ <label>備註<textarea data-f="note" rows="2" style="${ip}">${esc(r.note)}</textarea></label>
+ <div style="margin:12px 0 6px;font-weight:700">照片（${r.pics.length} 張）<label style="${BTN};margin-left:8px">📷 加入照片<input type="file" accept="image/*" multiple data-k="addpic" style="display:none"></label></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${r.pics.map((p,i)=>`<div style="position:relative">${p.d?`<img src="${p.d}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px">`:imgTag(p.id)}
+  <div style="position:absolute;top:4px;right:4px;display:flex;gap:4px">${i?`<button data-a="pl" data-i="${i}" title="往前" style="${BTN};padding:2px 8px">◀</button>`:""}<button data-a="pdel" data-i="${i}" title="移除" style="${BTN};padding:2px 8px;color:#c0392b">✕</button></div></div>`).join("")}</div>
+ <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button data-a="save" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">💾 儲存</button>${r.id?`<button data-a="del" style="${BTN};color:#c0392b;border-color:#c0392b">🗑 刪除這筆</button>`:""}${busy?`<span style="color:#2f6271;font-weight:700;align-self:center">${esc(busy)}</span>`:""}</div>`;
+ loadPics(r.pics.filter(p=>!p.d).map(p=>p.id))}
+function readForm(){root.querySelectorAll("[data-f]").forEach(el=>{edit[el.dataset.f]=el.value})}
+function shrink(f){return new Promise((ok,bad)=>{const fr=new FileReader();fr.onerror=bad;fr.onload=()=>{const im=new Image();im.onerror=()=>bad(new Error("無法讀取照片「"+f.name+"」"));im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);let q=.82,u=c.toDataURL("image/jpeg",q);while(u.length>800000&&q>.35){q-=.1;u=c.toDataURL("image/jpeg",q)}ok(u)};im.src=fr.result};fr.readAsDataURL(f)})}
+async function savePhotos(recId,arr){const ids=[];let n=0;for(const p of arr){if(p.id&&!p.d){ids.push(p.id);continue}const id=p.id||recId+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ busy=`上傳照片 ${++n}…`;render();await db().collection(PH).doc(id).set({recId,d:p.d,at:Date.now()});pics[id]=p.d;ids.push(id)}return ids}
+async function save(){readForm();const r=edit;if(!r.date||!String(r.item).trim()){toast("請填維修日期與維修項目");return}
+ const id=r.id||db().collection(COL).doc().id,old=(list.find(x=>x.id===id)||{}).pics||[];
+ try{busy="儲存中…";render();const ids=await savePhotos(id,r.pics);
+  await db().collection(COL).doc(id).set({sem:String(r.sem||"").trim()||curSem(),date:r.date,item:String(r.item).trim(),place:String(r.place||"").trim(),note:String(r.note||"").trim(),pics:ids,updatedAt:Date.now(),by:(me().email||"").toLowerCase(),...(r.id?{}:{createdAt:Date.now()})},{merge:true});
+  for(const p of old.filter(x=>!ids.includes(x)))await db().collection(PH).doc(p).delete().catch(()=>{});
+  sem=String(r.sem||"").trim()||curSem();busy="";edit=null;toast("已儲存 ✓");render()}catch(e){busy="";render();toast("儲存失敗："+(e.code||e.message),6000)}}
+async function del(){const r=edit;if(!r.id||!confirm(`確定刪除「${fmtD(r.date)} ${r.item}」這筆維修紀錄與照片？`))return;
+ try{busy="刪除中…";render();const old=(list.find(x=>x.id===r.id)||{}).pics||[];for(const p of old)await db().collection(PH).doc(p).delete().catch(()=>{});await db().collection(COL).doc(r.id).delete();busy="";edit=null;toast("已刪除");render()}catch(e){busy="";render();toast("刪除失敗："+(e.code||e.message),6000)}}
+async function importFile(f){let J;try{J=JSON.parse(await f.text())}catch(e){toast("檔案不是正確的匯入檔");return}
+ const recs=(J&&J.records)||[];if(!recs.length){toast("匯入檔裡沒有維修紀錄");return}const S=String(J.sem||"").trim()||curSem();
+ if(!confirm(`要匯入「${S}」共 ${recs.length} 筆維修紀錄（${recs.reduce((a,r)=>a+(r.photos||[]).length,0)} 張照片）嗎？\n已經匯入過的同一筆會被覆蓋，不會重複。`))return;
+ try{let k=0;for(const r of recs){k++;const id="imp_"+hash(S+"|"+r.date+"|"+r.item+"|"+r.place+"|"+k),ids=[];let n=0;
+   for(const d of (r.photos||[])){n++;busy=`匯入第 ${k}/${recs.length} 筆，照片 ${n}/${r.photos.length}…`;render();const pid=id+"_p"+n;await db().collection(PH).doc(pid).set({recId:id,d,at:Date.now()});pics[pid]=d;ids.push(pid)}
+   await db().collection(COL).doc(id).set({sem:S,date:String(r.date||"").replace(/\//g,"-"),item:r.item||"",place:r.place||"",note:r.note||"",pics:ids,createdAt:Date.now()+k,updatedAt:Date.now(),by:(me().email||"").toLowerCase()})}
+  busy="";sem=S;toast(`匯入完成：${recs.length} 筆 ✓`,5000);render()}catch(e){busy="";render();toast("匯入失敗："+(e.code||e.message),7000)}}
+async function printSem(){const L=shown();const w=window.open("","_blank");if(!w){toast("請允許彈出視窗才能列印");return}
+ w.document.write("<p style='font-family:sans-serif'>照片載入中…</p>");
+ const need=[].concat(...L.map(r=>r.pics||[])).filter(id=>!pics[id]);await Promise.all(need.map(id=>db().collection(PH).doc(id).get().then(x=>{pics[id]=x.exists?x.data().d:""}).catch(()=>{})));
+ const T=`${esc((sem||"").replace("學年度","學年 ").replace("學期"," 學期"))}維修照片紀錄`;
+ const blk=r=>{const P=r.pics||[],rows=[];for(let i=0;i<P.length;i+=2)rows.push(P.slice(i,i+2));
+  return `<table><tr><th colspan="2" class="t">${T}</th></tr><tr><td colspan="2" class="h"><span>維修日期</span><span>維修項目</span><span>地點</span></td></tr><tr><td colspan="2" class="h v"><span>${esc(fmtD(r.date))}</span><span>${esc(r.item)}</span><span>${esc(r.place)}</span></td></tr>${r.note?`<tr><td colspan="2" class="n">${esc(r.note)}</td></tr>`:""}${rows.map(x=>`<tr>${[0,1].map(j=>`<td class="p">${x[j]&&pics[x[j]]?`<img src="${pics[x[j]]}">`:""}</td>`).join("")}</tr>`).join("")}</table>`};
+ w.document.open();w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${T}</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:"標楷體","DFKai-SB","Noto Serif TC",serif;margin:0}.bar{padding:8px;background:#f4ede2;font-family:sans-serif}@media print{.bar{display:none}}table{width:100%;border-collapse:collapse;margin-bottom:8mm;page-break-inside:avoid;break-inside:avoid}td,th{border:1px solid #000;padding:4px}.t{font-size:18pt;padding:6px}.h{font-size:14pt}.h span{display:inline-block;width:33.3%;text-align:center}.v{font-size:13pt}.n{font-size:12pt;white-space:pre-wrap}.p{width:50%;height:95mm;text-align:center;vertical-align:middle}.p img{max-width:100%;max-height:93mm}</style></head><body><div class="bar"><button onclick="print()">🖨 列印</button> 建議：A4 直式。每筆紀錄不會被拆到兩頁。</div>${L.map(blk).join("")}<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},500)})<\/script></body></html>`);w.document.close()}
+async function onChange(e){const t=e.target,k=t.dataset.k;
+ if(k==="sem"){sem=t.value;render();return}
+ if(k==="imp"){const f=t.files&&t.files[0];t.value="";if(f)importFile(f);return}
+ if(k==="addpic"&&edit){readForm();const fs=[...(t.files||[])];t.value="";try{for(const f of fs)edit.pics.push({d:await shrink(f)})}catch(x){toast(x.message||"照片讀取失敗")}render()}}
+function onClick(e){const b=e.target.closest("[data-a],[data-zoom]");if(!b||!root.contains(b))return;const a=b.dataset.a;
+ if(!a&&b.dataset.zoom){const u=pics[b.dataset.zoom];if(u){const w=window.open("","_blank");if(w){w.document.write(`<title>維修照片</title><body style="margin:0;background:#333;text-align:center"><img src="${u}" style="max-width:100%;max-height:100vh"></body>`);w.document.close()}}return}
+ if(busy&&a!=="back")return;
+ if(a==="new"){edit={id:"",sem:sem||curSem(),date:new Date().toISOString().slice(0,10),item:"",place:"",note:"",pics:[]};render()}
+ else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit={...r,note:r.note||"",pics:(r.pics||[]).map(id=>({id}))};render()}}
+ else if(a==="back"){edit=null;render()}
+ else if(a==="save")save();else if(a==="del")del();else if(a==="print")printSem();
+ else if(a==="pdel"&&edit){readForm();edit.pics.splice(+b.dataset.i,1);render()}
+ else if(a==="pl"&&edit){readForm();const i=+b.dataset.i,p=edit.pics;[p[i-1],p[i]]=[p[i],p[i-1]];render()}}
+window.RepairUI={sync};
 })();
 </script>
