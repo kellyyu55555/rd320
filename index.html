@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-W200</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-S201</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-W200</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-S201</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15075,7 +15075,7 @@ async function rvDecide(id,ok,btn){
  else if(!confirm(`確認「${x.title||TP[x.tpl].name}」已完成？\n按「確定」後會產生 PDF，上傳到雲端資料夾的「${rvCat(x)}」。`))return;
  const by=String((me()||{}).email||"").toLowerCase(),at=Date.now();
  try{await db().collection(colOf(x.tpl)).doc(id).update({rvSt:ok?"done":"returned",rvNote:note,rvAt:at,rvBy:by,rvByName:myName()});
-  Object.assign(x,{rvSt:ok?"done":"returned",rvNote:note,rvAt:at,rvBy:by,rvByName:myName()});rvToast(ok?"已標示「已完成」✅":"已退件，老師會在系統收到通知");rvRefresh()}
+  Object.assign(x,{rvSt:ok?"done":"returned",rvNote:note,rvAt:at,rvBy:by,rvByName:myName()});if(!ok)rlAdd(x,note,at);rvToast(ok?"已標示「已完成」✅":"已退件，老師會在系統收到通知");rvRefresh()}
  catch(e){return alert((ok?"標示已完成":"退件")+"失敗："+perr(e))}
  if(ok)await rvUpload(id,btn)}
 async function rvUpload(id,btn){
@@ -15092,7 +15092,38 @@ async function rvUpload(id,btn){
   Object.assign(x,{rvDriveUrl:url,rvDriveAt:at});rvToast(`已上傳到雲端「${rvCat(x)}」資料夾 ✅`);rvRefresh()}
  catch(e){alert("上傳雲端失敗："+(e.message||e)+"\n（紀錄已標示完成，可以稍後按「☁️ 上傳雲端」再試一次）")}
  finally{if(lb&&btn.isConnected){btn.disabled=false;btn.textContent=lb}}}
+/* ---------- 退件紀錄（只有審核者／管理員看得到）：每次退件另外記一筆到 spedReturns，處理完可以清除 ---------- */
+let rlRecs=[],rlUnsub=null,rlErr="",rlOpen=false,rlF={sort:"at",cls:"",tch:"",mon:"",kid:""};
+const RL_COL="spedReturns";
+function rlAdd(x,note,at){try{db().collection(RL_COL).add({docId:x.id,tpl:x.tpl||"",title:x.title||(TP[x.tpl]||{}).name||"",cat:rvCat(x),cls:sCls(x)||"",kid:String(sName(x)||"").trim(),mon:sMon(x)||0,tch:x.subName||x.ownerName||x.ownerEmail||"",toEmail:x.subBy||x.ownerEmail||"",reason:note||"",by:myName()||"",byEmail:String((me()||{}).email||"").toLowerCase(),at:at||Date.now()}).catch(e=>{rlErr=e.code||e.message})}catch(e){rlErr=e.code||e.message}}
+function rlSub(){if(rlUnsub||!me()||!isRev())return;rlUnsub=db().collection(RL_COL).onSnapshot(s=>{rlRecs=s.docs.map(x=>({id:x.id,...x.data()}));rlErr="";if(!cur)renderList()},e=>{rlErr=e.code||e.message;if(!cur)renderList()})}
+function rlSt(r){const x=docs.concat(aDocs).find(d=>d.id===r.docId);
+ if(!x)return["🗑 這份紀錄已被刪除","#9a917a",true];
+ if(x.rvSt==="returned"&&(x.rvAt||0)>r.at)return["↩ 之後又被退件（看較新的紀錄）","#9a917a",true];
+ if(x.rvSt==="done")return["✅ 已重新送出・已完成","#2e6b2e",true];
+ if(x.rvSt==="submitted")return["📨 已重新送出・等待審核","#1f3d7a",false];
+ if(x.rvSt==="returned")return["⏳ 老師還沒修改送出","#b03a2e",false];
+ return["✏️ 老師修改中（還沒送出）","#a04000",false]}
+function rlHtml(){
+ if(!isRev())return "";rlSub();
+ const all=rlRecs.map(r=>({...r,st:rlSt(r)})),wait=all.filter(r=>!r.st[2]&&r.st[1]!=="#1f3d7a").length,done=all.filter(r=>r.st[2]).length;
+ const head=`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button class="ffbtn" data-rltog="1" style="font-size:16px"><b>${rlOpen?"▾":"▸"} ↩️ 退件紀錄（${all.length}${wait?`，${wait} 份老師還沒重新送出`:""}）</b></button>${rlOpen&&done?`<button class="ffbtn" data-rlclr="1">🧹 清除已處理完的 ${done} 筆</button>`:""}</div>`;
+ if(!rlOpen)return `<div class="ffcard" style="margin-bottom:10px;border-color:#e6b3ac;background:#fff6f4">${head}</div>`;
+ const uniq=a=>[...new Set(a.filter(Boolean))].sort(zhCmp),sel=(k,lb,opts,fmt)=>`<label style="font-size:15px">${lb} <select data-rlf="${k}" style="font-size:15px;border:1px solid #cdbf9e;border-radius:8px;padding:3px 6px"><option value="">全部</option>${opts.map(o=>`<option value="${esc(o)}" ${String(rlF[k])===String(o)?"selected":""}>${esc(fmt?fmt(o):o)}</option>`).join("")}</select></label>`;
+ const mons=[...new Set(all.map(r=>r.mon).filter(Boolean))].sort((a,b)=>monOrd(a)-monOrd(b));
+ let L=all.filter(r=>(!rlF.cls||r.cls===rlF.cls)&&(!rlF.tch||r.tch===rlF.tch)&&(!rlF.mon||String(r.mon)===String(rlF.mon))&&(!rlF.kid||String(r.kid||"").includes(rlF.kid)||String(r.title||"").includes(rlF.kid)));
+ const by={at:(a,b)=>(b.at||0)-(a.at||0),cls:(a,b)=>zhCmp(a.cls||"",b.cls||"")||(b.at||0)-(a.at||0),tch:(a,b)=>zhCmp(a.tch||"",b.tch||"")||(b.at||0)-(a.at||0),kid:(a,b)=>zhCmp(a.kid||"",b.kid||"")||(b.at||0)-(a.at||0),mon:(a,b)=>monOrd(b.mon||0)-monOrd(a.mon||0)||(b.at||0)-(a.at||0)};
+ L.sort(by[rlF.sort]||by.at);
+ const bar=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><label style="font-size:15px">排序 <select data-rlf="sort" style="font-size:15px;border:1px solid #cdbf9e;border-radius:8px;padding:3px 6px">${[["at","退件時間（新到舊）"],["cls","班級"],["tch","老師"],["kid","幼兒名字"],["mon","月份"]].map(([v,t])=>`<option value="${v}" ${rlF.sort===v?"selected":""}>${t}</option>`).join("")}</select></label>${sel("cls","班級",uniq(all.map(r=>r.cls)))}${sel("tch","老師",uniq(all.map(r=>r.tch)))}${sel("mon","月份",mons,m=>m+" 月")}<label style="font-size:15px">幼兒 <input data-rlf="kid" value="${esc(rlF.kid)}" placeholder="輸入名字" style="font-size:15px;border:1px solid #cdbf9e;border-radius:8px;padding:3px 6px;width:7em"></label></div>`;
+ const rows=L.map(r=>`<div class="ffrow" style="padding:5px 10px"><div style="min-width:0;font-size:15px"><b>${esc(r.cls||"（未填班級）")} ${esc(r.kid||"")}</b>${r.mon?`　${r.mon} 月`:""}　<span style="font-size:13px;color:#7a6f57;border:1px solid #e3d5b5;border-radius:999px;padding:0 6px">${esc(r.cat||"")}</span><br><span style="font-size:14px;color:#7a6f57">${esc(r.title||"")}</span><br>退回給：<b style="color:#2f5597">${esc(r.tch||r.toEmail||"")}</b>　｜　退件者：${esc(r.by||r.byEmail||"")}　｜　${fmt(r.at)}<br><span style="color:#b03a2e">退件原因：${esc(r.reason||"")}</span><br><b style="color:${r.st[1]}">${r.st[0]}</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">${docs.concat(aDocs).some(d=>d.id===r.docId)?`<button class="ffbtn" data-open="${esc(r.docId)}">👀 檢視</button>`:""}<button class="ffbtn red" data-rlrm="${esc(r.id)}">清除</button></div></div>`).join("");
+ return `<div class="ffcard" style="margin-bottom:10px;border-color:#e6b3ac;background:#fff6f4">${head}<div style="font-size:14px;color:#7a6f57;margin-top:4px">退件後會記在這裡：退給誰、哪一份、原因，以及老師有沒有重新送出。處理完可以按「清除」（不會影響紀錄本身）。只有審核者與管理員看得到。</div>
+${rlErr?`<div style="color:#b03a2e;font-weight:700;font-size:14px">退件紀錄讀寫失敗（${esc(rlErr)}）。請到 Firebase 發布最新的 firestore.rules（新增了 spedReturns）。</div>`:""}${bar}
+${rows?`<div style="display:flex;flex-direction:column;gap:5px">${rows}</div>`:`<div style="font-size:15px;color:#7a6f57">${all.length?"沒有符合條件的退件紀錄。":"目前沒有退件紀錄。"}</div>`}</div>`}
+function rlChange(e){const t=e.target,k=t&&t.dataset&&t.dataset.rlf;if(!k||!root.contains(t))return;rlF[k]=t.value.trim();if(!cur)renderList()}
 function rvClick(ds,b){
+ if(ds.rltog){rlOpen=!rlOpen;renderList();return true}
+ if(ds.rlrm){if(confirm("清除這筆退件紀錄？（不會影響紀錄本身）"))db().collection(RL_COL).doc(ds.rlrm).delete().catch(e=>alert("清除失敗："+perr(e)));return true}
+ if(ds.rlclr){const ids=rlRecs.filter(r=>rlSt(r)[2]).map(r=>r.id);if(ids.length&&confirm("清除 "+ids.length+" 筆已處理完的退件紀錄？"))Promise.all(ids.map(id=>db().collection(RL_COL).doc(id).delete())).catch(e=>alert("清除失敗："+perr(e)));return true}
  if(ds.rvsub)return rvSubmit(ds.rvsub),true;
  if(ds.rvsubCur!=null)return rvSubmit(""),true;
  if(ds.rvok)return rvDecide(ds.rvok,true,b),true;
@@ -15296,7 +15327,7 @@ function fSubscribe(){if(!canAide())return;
 }
 function tabsHtml(){
  const b=(id,label)=>`<button class="ffbtn${tab===id?" on":""}" data-tab="${id}" style="font-size:16px;padding:6px 14px">${label}</button>`;
- return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}${b("iep","📎 學前IEP格式")}</div>${rvPendHtml()}`}
+ return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${b("forms","🧩 輔導紀錄表格")}${Object.entries(AREAS).filter(()=>canAide()).map(([k,a])=>b(k,a.icon+" "+a.name)).join("")}${b("iep","📎 學前IEP格式")}</div>${rvPendHtml()}${rlHtml()}`}
 function catsOf(area){const A=AREAS[area],s=new Set(A.cats);fExtra.forEach(c=>s.add(c));files.filter(f=>f.area===area&&f.cat).forEach(f=>s.add(f.cat));return [...s]}
 function renderIep(){
  root.innerHTML=`<style>${EDIT_CSS}</style>${tabsHtml()}
@@ -15594,7 +15625,7 @@ function onPaste(e){const el=e.target.closest&&e.target.closest("[contenteditabl
 
 function mount(){
  root=document.getElementById("spRoot");if(!root||root.dataset.m)return;root.dataset.m="1";
- root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("paste",onPaste);
+ root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("paste",onPaste);root.addEventListener("change",rlChange);
  root.addEventListener("focusin",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.k;if(k&&e.target.isContentEditable){lastKey=k;if(micOn&&k!==micKey){micKey=k;micPaint()}}});
  root.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest("[data-mic]"))e.preventDefault()});
  window.addEventListener("beforeunload",e=>{if(cur&&dirty){save(true);e.preventDefault();e.returnValue=""}});

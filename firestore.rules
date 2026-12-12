@@ -469,6 +469,11 @@ service cloud.firestore {
       }
     }
 
+    // 特教業務退件紀錄：只有特教業務管理員（審核者）與系統管理者能看、新增、清除
+    match /spedReturns/{id} {
+      allow read, write: if isSpedAdmin();
+    }
+
     // 特教業務 → 六類輔導紀錄的幼兒名單（結案／新增幼兒）：老師與特教業務管理員都可以看、修改；刪除只限特教業務管理員
     match /spedKids/{id} {
       allow read: if isSpedAdmin() || isMember();
