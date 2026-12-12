@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-S201</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-L202</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-S201</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-L202</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15742,10 +15742,39 @@ async function review(id,kind){
  const mn=myName()||"管理員",now=Date.now(),upd={status:kind==="ok"?"done":"returned",rvAt:now,rvBy:myMail(),rvByName:mn,rvNote:note};
  const nf=kind==="ok"&&needF(x);if(nf){upd.needFile=true;upd.reqAt=now}
  try{await db().collection(COL).doc(id).update(upd)}catch(e){return alert("操作失敗："+perr(e))}
+ if(kind==="ret")wrAdd(x,note,now,mn);
  const toE=x.subEmail||x.ownerEmail,msg=kind==="ok"?`✅ 學習單已檢視完成\n${owner(x)} 老師您好\n${head}\n管理員已檢視完成${note?"\n\n管理員說明：\n"+note:""}${nf?"\n\n"+FILE_ASK:""}`:`↩️ 學習單被退回，請修改\n退回給：${owner(x)}\n退回者：${mn}\n${head}\n原因：${note}\n請至系統「🖍️ 學習單」修改後重新送出`;
  let tip=kind==="ok"&&!lineOk&&!nf?"（已完成預設不傳 LINE，老師開啟系統就會收到通知。）":"找不到老師的 Email，沒有傳 LINE。";
  if((kind==="ret"||lineOk||nf)&&toE&&D&&D.notifyLineTo){try{tip=lineTip(await D.notifyLineTo(toE,msg))}catch(e){tip="LINE 通知失敗："+(e.message||e)}}
  alert((kind==="ok"?"已將這份學習單標記「已完成」"+(nf?"\n這份只有連結，已通知老師上傳 PDF 檔（之後就能存到雲端）":""):"已退回這份學習單給「"+owner(x)+"」")+"\n"+tip)}
+/* ---------- 退件紀錄（只有管理員看得到）：每次退件記一筆到 worksheetReturns；可以編輯退件說明、處理完可以清除 ---------- */
+let wrRecs=[],wrUnsub=null,wrErr="",wrOpen=false;
+const WR_COL="worksheetReturns";
+function wrAdd(x,note,at,by){try{db().collection(WR_COL).add({wsId:x.id,cat:x.cat||"",age:x.age||"",title:x.title||"",cls:x.cls||"",toName:owner(x),toEmail:x.subEmail||x.ownerEmail||"",reason:note||"",by:by||"",byEmail:myMail(),at:at||Date.now()}).catch(e=>{wrErr=perr(e);render()})}catch(e){wrErr=perr(e)}}
+function wrSub(){if(wrUnsub||!me()||!isAdm())return;wrUnsub=db().collection(WR_COL).onSnapshot(s=>{wrRecs=s.docs.map(d=>({id:d.id,...d.data()}));wrErr="";render()},e=>{wrErr=perr(e);render()})}
+function wrSt(r){const x=list.find(z=>z.id===r.wsId);
+ if(!x)return["🗑 這份學習單已被刪除","#9a917a",true];
+ if(x.status==="returned"&&(x.rvAt||0)>r.at)return["↩ 之後又被退件（看較新的紀錄）","#9a917a",true];
+ if(x.status==="done")return["✅ 已重新送出・已完成","#2e6b2e",true];
+ if(x.status==="submitted")return["📨 已重新送出・等您檢視","#1f3d7a",false];
+ if(x.status==="returned")return["⏳ 老師還沒重新送出","#b03a2e",false];
+ return["✏️ 老師修改中（還沒送出）","#a04000",false]}
+/* 編輯退件說明：紀錄與學習單（還在退件中、就是這一次退件時）一起更新，老師看到的說明也會跟著改 */
+async function wrEdit(recId,wsId){
+ const r=recId?wrRecs.find(z=>z.id===recId):wrRecs.filter(z=>z.wsId===wsId).sort((a,b)=>(b.at||0)-(a.at||0))[0];
+ const x=list.find(z=>z.id===(r?r.wsId:wsId));const old=r?r.reason:(x&&x.rvNote)||"";
+ let t=prompt(`編輯退件說明${x?"「"+(x.title||"")+"」":""}\n（老師在系統看到的退件原因也會一起更新，不會再傳 LINE）`,old||"");if(t===null)return;t=t.trim();if(!t)return alert("退件說明不能空白");if(t===old)return;
+ try{if(r)await db().collection(WR_COL).doc(r.id).update({reason:t,editAt:Date.now(),editBy:myName()});
+  if(x&&x.status==="returned"&&(!r||!x.rvAt||x.rvAt===r.at))await db().collection(COL).doc(x.id).update({rvNote:t});
+  toast("已更新退件說明")}catch(e){alert("更新失敗："+perr(e))}}
+function wrHtml(){
+ if(!isAdm())return "";wrSub();
+ const R=wrRecs.map(r=>({...r,st:wrSt(r)})).sort((a,b)=>(b.at||0)-(a.at||0)),wait=R.filter(r=>!r.st[2]&&r.st[1]!=="#1f3d7a").length,done=R.filter(r=>r.st[2]).length;
+ const head=`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button class="ffbtn" data-wrtog="1" style="font-size:13px">${wrOpen?"▾":"▸"} ↩️ 退件紀錄（${R.length}${wait?`，${wait} 份老師還沒重新送出`:""}）</button>${wrOpen&&done?`<button class="ffbtn" data-wrclr="1">🧹 清除已處理完的 ${done} 筆</button>`:""}</div>`;
+ const body=!wrOpen?"":`<div style="font-size:12px;color:#7a6f57;margin-top:4px">退件後會記在這裡：退給誰、哪一份、原因，以及老師有沒有重新送出。可以按「✏️ 編輯說明」修改退件原因（老師看到的也會更新），處理完按「清除」（不會影響學習單本身）。</div>
+${wrErr?`<div style="color:#b03a2e;font-weight:700;font-size:12px">退件紀錄讀寫失敗（${esc(wrErr)}）。請到 Firebase 發布最新的 firestore.rules（新增了 worksheetReturns）。</div>`:""}
+${R.length?`<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">${R.map(r=>`<div class="ffrow"><div style="min-width:0;font-size:13px"><b>${CAT_IC[r.cat]||"🗂️"} ${esc(r.cat||"其他")}${r.age?"・"+esc(r.age):""}｜${esc(r.title||"（未命名）")}</b>${r.cls?`　${esc(r.cls)}`:""}<br>退回給：<b style="color:#2f5597">${esc(r.toName||r.toEmail||"")}</b>　｜　退件者：${esc(r.by||r.byEmail||"")}　｜　${fmt(r.at)}<br><span style="color:#b03a2e">退件原因：${esc(r.reason||"")}</span>${r.editAt?`<span style="color:#9a917a">（${fmt(r.editAt)} 修改過）</span>`:""}<br><b style="color:${r.st[1]}">${r.st[0]}</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">${list.some(z=>z.id===r.wsId)?`<button class="ffbtn" data-wsopen="${esc(r.wsId)}">👀 開啟</button>`:""}<button class="ffbtn" data-wredit="${esc(r.id)}">✏️ 編輯說明</button><button class="ffbtn red" data-wrrm="${esc(r.id)}">清除</button></div></div>`).join("")}</div>`:`<div style="font-size:13px;color:#7a6f57;margin-top:4px">目前沒有退件紀錄。</div>`}`;
+ return `<div class="ffcard" style="margin-bottom:8px;border-color:#e6b3ac;background:#fff6f4;padding:6px 10px;border:1px solid #e6b3ac;border-radius:10px">${head}${body}</div>`}
 async function undoReview(id){
  const x=list.find(z=>z.id===id);if(!x||!isAdm())return;
  if(!confirm(`把「${x.title||""}」改回「待檢視」嗎？`))return;
@@ -15799,7 +15828,7 @@ function badge(x){const r=ST[x.status||"draft"]||ST.draft;return ` <span style="
 function info(x){
  let s=`<span style="font-size:12px;color:#7a6f57">${x.cls?esc(x.cls)+"　｜　":""}${isAdm()?"送出者：<b style=\"color:#2f5597\">"+esc(owner(x))+"</b>　｜　":""}${x.kind==="link"?"🔗 連結":"📕 PDF"+(x.size?"（"+fsize(x.size)+"）":"")}${x.subAt?"　｜　送出："+fmt(x.subAt):""}${x.submitCount>1?"（第"+x.submitCount+"次）":""}</span>`;
  if(x.note)s+=`<div style="font-size:12px;color:#5a4632;margin-top:2px">💬 ${esc(x.note)}</div>`;
- if(x.status==="returned")s+=`<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span>${isAdm()?"":"　請按「✏️ 修改後重新送出」"}</div>`;
+ if(x.status==="returned")s+=`<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：${esc(x.rvNote||"")}　<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span>${isAdm()?`　<button class="ffbtn" data-wsrvedit="${x.id}" style="font-size:11px;padding:1px 7px">✏️ 編輯說明</button>`:"　請按「✏️ 修改後重新送出」"}</div>`;
  if(x.status==="done")s+=`<div style="font-size:12px;color:#2e6b2e;margin-top:2px">檢視完成：${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}${x.rvNote?"　｜　說明："+esc(x.rvNote):""}${x.driveAt?"　｜　☁️ 已上傳雲端「"+esc(x.cat||"")+(x.age?"・"+esc(x.age):"")+"」"+fmt(x.driveAt):""}</div>`;
  if(x.status==="done"&&x.needFile&&needF(x))s+=`<div style="font-size:12px;font-weight:700;color:#a0522d;background:#fff4e5;border:1px solid #f0c48a;border-radius:8px;padding:3px 8px;margin-top:4px">📤 ${isAdm()?"已通知老師上傳 PDF 檔，等待老師上傳"+(x.reqAt?"（"+fmt(x.reqAt)+" 通知）":""):"這份學習單只有連結，請按「📤 上傳 PDF 檔」把檔案上傳，管理員會存到雲端"}</div>`;
  if(x.status==="done"&&x.fileNew&&x.chunks&&!x.driveAt)s+=`<div style="font-size:12px;font-weight:700;color:#2f5597;margin-top:2px">📥 ${isAdm()?"老師已補上":"已上傳"} PDF 檔${x.fileAt?"（"+fmt(x.fileAt)+"）":""}${isAdm()?"，請按「☁️ 上傳雲端」":"，等管理員存到雲端"}</div>`;
@@ -15855,6 +15884,7 @@ ${form?formHtml():""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px">${chip("","全部")}${CATS.map(c=>chip(c,CAT_IC[c]+" "+c)).join("")}<span style="flex-basis:100%;height:0"></span><span style="font-size:12px;font-weight:700;color:#7a4a2a">${cat?esc(cat)+"・":""}年齡層：</span>${achip("","全部")}${AGES.map(a=>achip(a,a)).join("")}<span style="flex:1"></span><select id="wsStF" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 8px;font-size:13px"><option value="">未完成（不含已完成）</option>${["submitted","returned","done"].map(s=>`<option value="${s}" ${stF===s?"selected":""}>${ST[s][0]}</option>`).join("")}<option value="all" ${stF==="all"?"selected":""}>全部（含已完成）</option></select><input id="wsQ" value="${esc(q)}" placeholder="搜尋名稱、班級、老師" style="border:1px solid #cdbf9e;border-radius:8px;padding:4px 10px;font-size:13px"></div>
 <div id="wsSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取學習單（${esc(err)}）</p>`:""}
+${wrHtml()}
 <div style="display:flex;flex-direction:column;gap:6px">${rows.map(x=>`<div class="ffrow"><div style="min-width:0"><b>${CAT_IC[x.cat]||"🗂️"} <span style="color:#2F6271">${esc(x.cat||"其他")}</span>${x.age?`<span style="color:#a0522d">・${esc(x.age)}</span>`:""}｜${esc(x.title||"（未命名）")}</b>${badge(x)}<br>${info(x)}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${btns(x)}</div></div>`).join("")||`<p style="text-align:center;color:#9a917a;padding:16px 0;font-size:13px">${!stF&&list.some(x=>x.status==="done")?"沒有未完成的學習單（已完成的請在右上角選「✅ 已完成」查看）":adm?"目前沒有符合條件的學習單":"還沒有上傳學習單，按「＋ 上傳學習單」開始"}</p>`}</div>`;
  if(keep){const n=root.querySelector(keep);if(n&&n.type!=="file"){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
@@ -15874,6 +15904,11 @@ function onClick(e){
  if(ds.wsok)return review(ds.wsok,"ok");
  if(ds.wsret)return review(ds.wsret,"ret");
  if(ds.wsundo)return undoReview(ds.wsundo);
+ if(ds.wrtog){wrOpen=!wrOpen;return render()}
+ if(ds.wredit)return wrEdit(ds.wredit,"");
+ if(ds.wsrvedit)return wrEdit("",ds.wsrvedit);
+ if(ds.wrrm){if(confirm("清除這筆退件紀錄？（不會影響學習單本身）"))db().collection(WR_COL).doc(ds.wrrm).delete().catch(e=>alert("清除失敗："+perr(e)));return}
+ if(ds.wrclr){const ids=wrRecs.filter(r=>wrSt(r)[2]).map(r=>r.id);if(ids.length&&confirm("清除 "+ids.length+" 筆已處理完的退件紀錄？"))Promise.all(ids.map(id=>db().collection(WR_COL).doc(id).delete())).catch(e=>alert("清除失敗："+perr(e)));return}
  if(ds.wsup)return upDrive(ds.wsup,b);
  if(ds.wsfile)return pickFile(ds.wsfile);
  if(ds.wsask)return askFile(ds.wsask);

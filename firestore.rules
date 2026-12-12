@@ -641,6 +641,12 @@ service cloud.firestore {
       }
     }
 
+    // 學習單退件紀錄：只有管理員能看、新增、編輯、清除（老師看不到）
+    match /worksheetReturns/{id} {
+      allow read: if isAdmin() || viewAll();
+      allow write: if isAdmin();
+    }
+
     // 系統設定（雲端硬碟上傳網址與各班資料夾連結）：已核准帳號可讀，只有管理者可改
     match /settings/{id} {
       allow read: if (isMember() || viewAll()) && id != 'worksheets';
