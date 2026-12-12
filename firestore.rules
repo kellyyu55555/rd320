@@ -60,6 +60,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 請假：學校放假日設定（病假收據期限只算上班日）；大家都能讀，只有管理員能改
+    match /config/leaveHolidays {
+      allow read: if isMember() || viewAll() || noPlan();
+      allow write: if isAdmin();
+    }
+
     // 帳號核准名單（doc ID = 小寫 Email）
     match /members/{email} {
       allow get: if isSignedIn() && (myEmail() == email || isAdmin() || viewAll());
