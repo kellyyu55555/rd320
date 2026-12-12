@@ -631,7 +631,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div x-show="leaveAlertN>0" class="mt-1 space-y-0.5 text-xs font-bold text-coral leading-snug">
               <div x-show="isAdmin && leavePending.length>0" x-text="`📝 待完成 ${leavePending.length} 筆`"></div>
               <div x-show="!isAdmin && leaveNeedPic.length>0" x-text="`📷 待上傳假單／被退回 ${leaveNeedPic.length} 筆`"></div>
-              <div x-show="leaveNeedRc.length>0" x-text="isAdmin ? `🧾 病假待補收據 ${leaveNeedRc.length} 筆` : `🧾 病假收據還沒上傳 ${leaveNeedRc.length} 筆（3 天內）`"></div>
+              <div x-show="leaveNeedRc.length>0" x-text="isAdmin ? `🧾 病假待補收據 ${leaveNeedRc.length} 筆` : `🧾 病假收據還沒上傳 ${leaveNeedRc.length} 筆（3 個上班日內）`"></div>
             </div>
           </button>
           <button type="button" x-show="currentUser" @click="view='forms'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-L202</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-L203</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-L202</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-L203</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15981,7 +15981,27 @@ const today=()=>isoOf(new Date());
 const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||""));
 const dObj=d=>new Date(d+"T00:00:00");
 const addDays=(d,n)=>{const t=dObj(d);t.setDate(t.getDate()+n);return isoOf(t)};
-const nextWork=d=>{let x=addDays(d,1);while([0,6].includes(dObj(x).getDay()))x=addDays(x,1);return x};
+/* 上班日：週六、日與國定假日（行政院人事行政總處「政府行政機關辦公日曆表」的放假日，含補假）不算；
+   學校另外放假的日子（寒暑假、颱風停班停課等）和要上班的週末，由管理員在「📅 放假日設定」填寫（存在 config/leaveHolidays） */
+const HOLI_GOV=new Set(("2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-02-19 2026-02-20 2026-02-27 2026-04-03 2026-04-06 2026-05-01 2026-06-19 2026-09-25 2026-09-28 2026-10-09 2026-10-26 2026-12-25 "+
+ "2027-01-01 2027-02-04 2027-02-05 2027-02-08 2027-02-09 2027-02-10 2027-03-01 2027-04-05 2027-04-06 2027-04-30 2027-06-09 2027-09-15 2027-09-28 2027-10-11 2027-10-25 2027-12-24 2027-12-31").split(" "));
+const HOLI_GOV_YEARS="2026、2027";
+let holi={off:[],work:[],offText:"",workText:""},holiAt=0,holiForm=null;
+const isWork=d=>{if(holi.work.includes(d))return true;const w=dObj(d).getDay();return w!==0&&w!==6&&!HOLI_GOV.has(d)&&!holi.off.includes(d)};
+const addWork=(d,n)=>{let x=d;for(let i=0;n>0&&i<400;i++){x=addDays(x,1);if(isWork(x))n--}return x};
+const nextWork=d=>addWork(d,1);
+/* 管理員填的放假日：一行一筆，可以是一天（2027-01-20、2027/1/20、116/1/20）或一段（2027/1/20~2027/2/10，「~」「到」「至」都可以），後面可以寫說明 */
+function holiParse(txt){const out=[],bad=[];
+ String(txt||"").split("\n").forEach(line=>{const L=line.trim();if(!L)return;
+  const ds=[...L.matchAll(/(\d{2,4})\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})/g)].map(m=>{let y=+m[1];if(y<1911)y+=1911;const d=`${y}-${pad(+m[2])}-${pad(+m[3])}`;return okDate(d)&&isoOf(dObj(d))===d?d:""});
+  if(!ds.length||ds.some(d=>!d)){bad.push(L);return}
+  let a=ds[0],b=ds[1]||ds[0];if(b<a)[a,b]=[b,a];
+  for(let x=a,i=0;x<=b&&i<370;x=addDays(x,1),i++)out.push(x)});
+ return {dates:[...new Set(out)].sort(),bad}}
+async function loadHoli(force){
+ if(!force&&holiAt&&Date.now()-holiAt<600000)return;
+ try{const s=await db().collection("config").doc("leaveHolidays").get();setHoli(s.exists?s.data():{})}catch(e){console.warn("讀取放假日設定失敗",e)}}
+function setHoli(v){v=v||{};holi={off:Array.isArray(v.off)?v.off:[],work:Array.isArray(v.work)?v.work:[],offText:String(v.offText||""),workText:String(v.workText||"")};holiAt=Date.now()}
 const md=d=>okDate(d)?`${+d.slice(5,7)}/${+d.slice(8,10)}（${WD[dObj(d).getDay()]}）`:"";
 const full=d=>okDate(d)?`${+d.slice(0,4)-1911}年${+d.slice(5,7)}月${+d.slice(8,10)}日（${WD[dObj(d).getDay()]}）`:"";
 const tName=n=>{n=String(n||"").trim();return !n?"":/老師$/.test(n)||LV_FREE_NAME.includes(n)?n:n+"老師"};
@@ -16021,6 +16041,7 @@ function subscribe(){
  const pq=canStat()?db().collection("leavePrivate"):db().collection("leavePrivate").where("email","==",myMail());
  unsubs.push(pq.onSnapshot(s=>{priv={};s.docs.forEach(d=>priv[d.id]=d.data());render()},e=>console.warn("讀取請假類別失敗",e)));
  unsubs.push(db().collection("teacherCalendar").onSnapshot(s=>{tc=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
+ unsubs.push(db().collection("config").doc("leaveHolidays").onSnapshot(s=>{setHoli(s.exists?s.data():{});render()},e=>console.warn("讀取放假日設定失敗",e)));
 }
 async function loadMembers(){
  if(members||!canFile())return;members=[];
@@ -16049,10 +16070,10 @@ const myRc=x=>Array.isArray(x.rcpts)?x.rcpts:[];
 const LB={pics:"假單",rcpts:"收據"};
 const arrOf=(x,k)=>k==="rcpts"?myRc(x):myPics(x);
 const isSick=x=>(priv[x.id]||{}).cat==="病假";
-const readyOf=(np,nr,cat)=>np>0;   /* 送出只要有假單；病假的收據 3 天內補上 */
-/* 病假收據期限：請假日與送出日較晚的那天起算 3 天（含當天之後 3 天，第 4 天起逾期，自動改成事假） */
+const readyOf=(np,nr,cat)=>np>0;   /* 送出只要有假單；病假的收據 3 個上班日內補上 */
+/* 病假收據期限：請假日與送出日較晚的那天之後的第 3 個上班日（週末、國定假日、學校放假日不算，遇到就順延）；過了這天還沒補上，自動改成事假 */
 const RC_DAYS=3;
-const rcDue=x=>{const c=x.createdAt?isoOf(new Date(x.createdAt)):x.date;return addDays(okDate(x.date)&&x.date>c?x.date:c,RC_DAYS)};
+const rcDue=x=>{const c=x.createdAt?isoOf(new Date(x.createdAt)):x.date;return addWork(okDate(x.date)&&x.date>c?x.date:c,RC_DAYS)};
 const rcNeed=x=>isSick(x)&&!myRc(x).length&&x.status!=="done";
 
 /* ---------- 新增／修改 ---------- */
@@ -16098,7 +16119,7 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
    if(F.files.length||F.rfiles.length){const rd=readyOf(F.files.length,F.rfiles.length,F.cat);if(rd)up2.subAt=Date.now();up2.updatedAt=Date.now();await db().collection("leaves").doc(id).update(up2);
     if(rd&&!isAdm())noticeSubmit({id,date,name:F.name,sub,phone},"new")}
    form=null;say("");
-   toast(readyOf(F.files.length,F.rfiles.length,F.cat)?"已送出請假 ✅ 等管理員確認完成":F.cat==="病假"&&!F.rfiles.length?`已送出請假 ✅ 病假請在 ${RC_DAYS} 天內上傳收據，逾期會改成事假`:"已送出請假 ✅ 記得上傳假單照片");
+   toast(readyOf(F.files.length,F.rfiles.length,F.cat)?"已送出請假 ✅ 等管理員確認完成":F.cat==="病假"&&!F.rfiles.length?`已送出請假 ✅ 病假請在 ${RC_DAYS} 個上班日內（${full(rcDue({date:F.date,createdAt:Date.now()}))}前）上傳收據，逾期會改成事假`:"已送出請假 ✅ 記得上傳假單照片");
    copy={id,date:nextWork(date)};render();
   }else{
    const x=list.find(z=>z.id===F.id);if(!x)return alert("找不到這筆請假，可能已被刪除");
@@ -16338,6 +16359,30 @@ const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:
 #lvRoot .lvtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}#lvRoot .lvtab th,#lvRoot .lvtab td{border:1px solid #e3d6b8;padding:5px 8px;text-align:left}#lvRoot .lvtab th{background:#f6f1e4}#lvRoot .lvtab tr.tot td{font-weight:800;background:#fbf8ef}
 #lvRoot .lvpv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}#lvRoot .lvpvb{background:#fff;border-radius:14px;padding:14px;max-width:820px;width:100%}
 @media (max-width:640px){#lvRoot .lvday{grid-template-columns:1fr}#lvRoot .lvrow{grid-template-columns:70px 1fr}#lvRoot .lva{grid-column:1/-1;justify-content:flex-start;max-width:none}#lvRoot .lvgrid{grid-template-columns:1fr}}</style>`;
+/* ---------- 管理員：放假日設定（病假收據期限只算上班日） ---------- */
+const holiInfo=(o,none)=>(o.dates.length?`共 ${o.dates.length} 天`:none)+(o.bad.length?`　<b style="color:#b03a2e">看不懂的日期：${esc(o.bad.join("、"))}（請寫成 2027/1/20 或 2027/1/20~2027/2/3）</b>`:"");
+function holiHtml(){const F=holiForm,o=holiParse(F.off),w=holiParse(F.work),t0=today();
+ const gov=[...HOLI_GOV].filter(d=>d>=t0.slice(0,4)+"-01-01").map(d=>`${+d.slice(0,4)-1911}/${+d.slice(5,7)}/${+d.slice(8,10)}`).join("、");
+ const ex=addWork(t0,RC_DAYS);
+ return `<div style="border:2px solid #e6c65c;background:#fffbea;border-radius:16px;padding:14px;margin:10px 0">
+<div style="font-weight:900;font-size:16px">📅 放假日設定（病假收據期限只算上班日）</div>
+<div class="lvtip" style="line-height:1.7;margin:6px 0">病假收據要在請假日（或送出日，取較晚的那天）之後 <b>${RC_DAYS} 個上班日</b>內上傳。週六、週日和國定假日（含補假）系統已經自動跳過；學校另外放假的日子（寒暑假、颱風停班停課、園所自訂休假）請填在下面。<br>
+例：今天送出的病假，期限是 <b>${esc(full(ex))}</b>。</div>
+<div class="lvtip" style="color:#5a6b52;line-height:1.7"><b>已內建的國定假日（${HOLI_GOV_YEARS} 年，人事行政總處辦公日曆表）：</b>${esc(gov)}</div>
+<label style="display:block;font-weight:800;margin-top:10px">學校放假日（一行一筆，可以填一天或一段）</label>
+<textarea id="lvHoliOff" rows="5" style="width:100%;box-sizing:border-box;font-size:14px;border:1px solid #d8cfb8;border-radius:10px;padding:8px" placeholder="2027/1/25~2027/2/3 寒假&#10;2026/12/31 園所休假&#10;116/7/1~116/7/10 暑假">${esc(F.off)}</textarea>
+<div class="lvtip">${holiInfo(o,"還沒有填")}</div>
+<label style="display:block;font-weight:800;margin-top:10px">週末要上班的日子（選填，例如補班）</label>
+<textarea id="lvHoliWork" rows="2" style="width:100%;box-sizing:border-box;font-size:14px;border:1px solid #d8cfb8;border-radius:10px;padding:8px" placeholder="2027/3/6 補班">${esc(F.work)}</textarea>
+<div class="lvtip">${holiInfo(w,"")}</div>
+<div style="display:flex;gap:8px;margin-top:10px"><button class="lvbtn on" data-lvholisave="1">儲存</button><button class="lvbtn" data-lvholix="1">取消</button></div></div>`}
+async function saveHoli(){const F=holiForm;if(!F)return;const o=holiParse(F.off),w=holiParse(F.work);
+ if(o.bad.length||w.bad.length)return alert("有看不懂的日期：\n"+[...o.bad,...w.bad].join("\n")+"\n\n請寫成 2027/1/20，或一段寫成 2027/1/20~2027/2/3");
+ const v={off:o.dates,work:w.dates,offText:F.off.trim(),workText:F.work.trim()};
+ try{say("儲存放假日設定…");
+  await db().collection("config").doc("leaveHolidays").set({...v,updatedAt:Date.now(),updatedBy:myMail()});
+  setHoli(v);holiForm=null;say("");toast("已儲存放假日設定 ✅ 病假收據期限會跳過這些日子");render()}
+ catch(e){say("");alert("儲存失敗："+perr(e))}}
 function render(){
  if(!root)return;const me0=me();if(!me0){root.innerHTML="";return}
  const adm=isAdm(),t0=today();
@@ -16352,10 +16397,10 @@ function render(){
  root.innerHTML=CSS+`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:22px;font-weight:900;margin:0">🙋 請假</h2><span style="flex:1"></span>${form||(isOff()&&!canFile())?"":`<button class="lvbtn on" data-lvnew="1" style="font-size:14px;padding:6px 14px">＋ ${canFile()?"新增請假":"我要請假"}</button>`}</div>
 <div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${isProxy()?"按「＋ 新增請假」可以替任何老師請假（同一天第二位以後也可以，代課老師和電話可以不填，假單照片要上傳）；您代填的請假可以修改或刪除，由管理員按「完成」。按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。":isOff()?"按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。下方是全部老師的請假紀錄（只能檢視）。":adm
  ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
- :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 天內補上，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
+ :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 個上班日內補上，遇到週末、國定假日或學校放假日會順延，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
 ${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片，請在期限內上傳（逾期會自動改成事假）</div>`:""}
-${form?formHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
+${form?formHtml():""}${holiForm&&adm?holiHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
 ${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(rowHtml).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
@@ -16373,6 +16418,9 @@ function onClick(e){
  if(ds.lvsubmit)return submit();
  if(ds.lvscope){scope=ds.lvscope;return render()}
  if(ds.lvexport)return exportStat();
+ if(ds.lvholi){holiForm=holiForm?null:{off:holi.offText,work:holi.workText};return render()}
+ if(ds.lvholix){holiForm=null;return render()}
+ if(ds.lvholisave)return saveHoli();
  if(ds.lvedit)return editForm(ds.lvedit);
  if(ds.lvdel)return del(ds.lvdel);
  if(ds.lvdone)return done(ds.lvdone,true);
@@ -16388,6 +16436,7 @@ function onClick(e){
 function onInput(e){
  const t=e.target;
  if(form&&t.dataset&&t.dataset.f&&t.tagName!=="SELECT"&&t.type!=="date")form[t.dataset.f]=t.value;
+ if(holiForm&&(t.id==="lvHoliOff"||t.id==="lvHoliWork")){holiForm[t.id==="lvHoliOff"?"off":"work"]=t.value;const n=t.nextElementSibling;if(n)n.innerHTML=holiInfo(holiParse(t.value),t.id==="lvHoliOff"?"還沒有填":"")}
 }
 function onChange(e){
  const t=e.target;
@@ -16420,7 +16469,7 @@ let rcBusy=false;
 const rcLineOn=()=>{try{return localStorage.getItem("lvRcLine")!=="0"}catch(e){return true}};
 async function rcCheck(app,docs,admin){
  if(rcBusy||!me())return;rcBusy=true;
- try{const t0=today(),u=me();
+ try{await loadHoli();const t0=today(),u=me();
   for(const x of docs){
    if(x.status==="done"||(Array.isArray(x.rcpts)&&x.rcpts.length))continue;
    let p;try{p=await privOf(x.id)}catch(e){continue}
