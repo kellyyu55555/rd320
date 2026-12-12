@@ -269,6 +269,12 @@ service cloud.firestore {
       }
     }
 
+    // 週誌退件紀錄：只有管理員能看、新增、清除（老師看不到）
+    match /weeklyReturns/{id} {
+      allow read: if isAdmin() || viewAll();
+      allow write: if isAdmin();
+    }
+
     // 老師名單（供「分享週誌」選人用；每位老師只能寫自己的那一筆）
     match /teacherDir/{email} {
       allow read: if (isMember() && !noPlan()) || viewAll();
