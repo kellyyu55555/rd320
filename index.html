@@ -16404,7 +16404,7 @@ ${okDate(o.doc.hireDate)?slDetail(o,c,false):""}${law}</div>`}
  const ed=slEd(),ppl=slPeople(),on=ppl.filter(o=>!o.doc.off),offs=ppl.filter(o=>o.doc.off),noHire=on.filter(o=>!okDate(o.doc.hireDate)).length;
  const rows=on.map(o=>{const c=slCalc(o.k,o.doc),cur=c.cur,ka=esc(o.k),open=slOpen===o.k;
   return `<tr${open?` style="background:#fbf8ef"`:""}><td><b>${esc(o.name)}</b>${o.k.startsWith("nomail:")?`<div class="sls">沒有系統帳號</div>`:""}</td>
-<td>${ed?`<input type="date" class="lvin" id="slhire_${slId(o.k)}" data-slk="${ka}" data-slf="hire" value="${esc(o.doc.hireDate||"")}" max="${t0}">`:esc((o.doc.hireDate||"").replace(/-/g,"/"))||`<span style="color:#b03a2e">未填</span>`}</td>
+<td>${ed?`<input type="text" inputmode="numeric" class="lvin" style="width:120px" id="slhire_${slId(o.k)}" data-slk="${ka}" data-slf="hire" value="${esc((o.doc.hireDate||"").replace(/-/g,"/"))}" placeholder="例 2020/8/1" title="可以打西元（2020/8/1）或民國（109/8/1），打完按 Enter 或點別的地方就會儲存">${okDate(o.doc.hireDate)?`<div class="sls">民國 ${+o.doc.hireDate.slice(0,4)-1911} 年 ${+o.doc.hireDate.slice(5,7)} 月 ${+o.doc.hireDate.slice(8,10)} 日</div>`:""}`:esc((o.doc.hireDate||"").replace(/-/g,"/"))||`<span style="color:#b03a2e">未填</span>`}</td>
 <td>${slSen(o.doc.hireDate)}</td><td>${cur?`${slRange(cur)}`:okDate(o.doc.hireDate)?`<span class="sls">${addM(o.doc.hireDate,6).replace(/-/g,"/")} 起才有特休</span>`:""}</td>
 <td>${cur?cur.days+" 天":""}</td><td>${cur&&cur.inH?slH(cur.inH):cur?"—":""}</td><td>${cur?slH(cur.usedH):""}</td><td>${cur?`<b style="color:#2e6b2e">${slH(cur.leftH+cur.inLeft)}</b>`:""}</td>
 <td>${c.todo?`<div style="color:#b03a2e;font-weight:700">⚠️ ${c.todo} 個年度未決定遞延／折現</div>`:""}${c.cashH?`<div style="color:#7a5200;font-weight:700">💰 待折現 ${slH(c.cashH)}${!slEd()?"":c.needWage?"（請填月薪）":` ${slMoney(c.cash)}`}</div>`:""}</td>
@@ -16429,9 +16429,13 @@ function slExport(){
  s1["!cols"]=[{wch:12},{wch:12},{wch:14},{wch:24},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12}];s2["!cols"]=[{wch:12},{wch:24},{wch:10},{wch:12},{wch:10},{wch:12},{wch:10},{wch:12},{wch:10},{wch:10},{wch:10},{wch:8}];
  XLSX.utils.book_append_sheet(wb,s1,"特休總表");XLSX.utils.book_append_sheet(wb,s2,"各年度明細");
  XLSX.writeFile(wb,title.replace(/\s+/g,"_")+".xlsx")}
+/* 到職日：西元 2020/8/1、2020-08-01、20200801，或民國 109/8/1、109年8月1日、1090801；空白＝清除；看不懂回傳 null */
+function slParseDate(v){v=String(v||"").trim();if(!v)return "";let m=v.match(/^(\d{2,4})\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})\s*日?$/)||v.match(/^(\d{3,4})(\d{2})(\d{2})$/);
+ if(!m)return null;let y=+m[1];if(y<1911)y+=1911;if(y<1950)return null;const d=`${y}-${pad(+m[2])}-${pad(+m[3])}`;return okDate(d)&&isoOf(dObj(d))===d?d:null}
 function slChange(t){
  const k=t.dataset.slk,f=t.dataset.slf,s=t.dataset.sls,o=slPeople().find(x=>x.k===k),name=o?o.name:k.replace(/^nomail:/,"");if(!slEd())return;
- if(f==="hire"){if(t.value&&!okDate(t.value))return;return slSave(k,name,{hireDate:t.value||""})}
+ if(f==="hire"){const d=slParseDate(t.value);if(d===null){alert("到職日看不懂，請打成 2020/8/1（西元）或 109/8/1（民國）");t.value=(((sl[k]||{}).hireDate)||"").replace(/-/g,"/");return}
+  if(d>today()){alert("到職日不能晚於今天");return}return slSave(k,name,{hireDate:d})}
  if(f==="off")return slSave(k,name,{off:t.checked});
  if(f==="dec")return slSave(k,name,{dec:{[s]:t.value}});
  if(f==="paid")return slSave(k,name,{paid:{[s]:t.checked}});
