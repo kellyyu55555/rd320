@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L222</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L223</footer>
     </div>
   </template>
 
@@ -5183,7 +5183,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L222</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L223</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -5246,7 +5246,9 @@ function kgApp() {
   }
 
   /* ---- 幼兒名單 ---- */
-  const classList = () => [...new Set([...((app && app.classes) || []), ...Object.keys(roster)].filter(Boolean))].sort(zh);
+  // 老師：只列自己的班級（管理者後台「老師／班級組合」）；只有一個班就直接帶入
+  const myObsCls = () => (app && !app.isAdmin && app.myPairClasses) ? app.myPairClasses() : [];
+  const classList = () => { const mine = myObsCls(); return mine.length ? mine : [...new Set([...((app && app.classes) || []), ...Object.keys(roster)].filter(Boolean))].sort(zh); };
   function toggleManual() {
     [['#observation-class', '#observation-class-manual'], ['#observation-child', '#observation-child-manual']].forEach(([s, m]) => {
       const sel = $(s), inp = $(m); if (!sel || !inp) return;
@@ -5260,8 +5262,10 @@ function kgApp() {
     if (!force && sig === rosterSig) return;
     rosterSig = sig;
     const cc = cs.value, cn = ch.value, list = classList();
-    setOptions(cs, list, '請選擇班級', true);
-    if (list.includes(cc) || cc === '__manual__') cs.value = cc;
+    const mine = myObsCls();
+    setOptions(cs, list, '請選擇班級', !mine.length);
+    if (list.includes(cc) || (cc === '__manual__' && !mine.length)) cs.value = cc;
+    if (!cs.value && mine.length === 1) cs.value = mine[0];
     const nm = roster[cs.value] || [];
     setOptions(ch, nm, nm.length ? '請選擇幼兒' : '請先匯入幼兒名單', true);
     if (nm.includes(cn) || cn === '__manual__') ch.value = cn;
