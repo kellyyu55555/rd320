@@ -140,7 +140,8 @@ service cloud.firestore {
     //   - 管理者可以新增、修改、刪除、審閱全部
     function heStatus(d) { return d.get('status', 'draft'); }
     match /healthEducation/{id} {
-      allow read: if isMember() || viewAll();
+      // 老師只看得到自己的紀錄；管理者、全系統檢視帳號看全部
+      allow read: if isAdmin() || viewAll() || (isMember() && resource.data.uid == request.auth.uid);
       allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
         (isAdmin() || heStatus(request.resource.data) in ['draft', 'submitted']);
       allow update: if isMember() && (isAdmin() ||
@@ -151,9 +152,10 @@ service cloud.firestore {
           heStatus(request.resource.data) in ['draft', 'submitted'])));
       allow delete: if isMember() && (resource.data.uid == request.auth.uid || isAdmin());
 
-      // 照片（壓縮後的圖片資料，最多 6 張）：已核准老師都能看；本人與管理者可上傳、刪除
+      // 照片（壓縮後的圖片資料，最多 6 張）：本人與管理者可以看、上傳、刪除
       match /photos/{pid} {
-        allow read: if isMember() || viewAll();
+        allow read: if isAdmin() || viewAll() || (isMember() &&
+          get(/databases/$(database)/documents/healthEducation/$(id)).data.uid == request.auth.uid);
         allow write: if isMember() &&
           (get(/databases/$(database)/documents/healthEducation/$(id)).data.uid == request.auth.uid || isAdmin());
       }
