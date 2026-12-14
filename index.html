@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L207</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L208</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L207</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L208</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15987,6 +15987,8 @@ const LV_PROXY=["rdrd320320@gmail.com","babyanitacvc@gmail.com"];
 const isProxy=()=>LV_PROXY.includes(myMail())&&!isAdm();
 const canFile=()=>isAdm()||isProxy();
 const canStat=()=>isAdm()||isOff()||va();
+/* 老師只看得到自己的請假；管理員、行政帳號、檢視帳號、代填帳號看得到全部 */
+const seeAll=()=>canStat()||isProxy();
 /* 沒有系統帳號的老師也可以被選為請假老師（email 存成 nomail:姓名） */
 const LV_EXTRA=["黃瓊儀","董亞靜","呂春蘭"];
 const realMail=e=>String(e||"").includes("@");
@@ -16128,7 +16130,7 @@ if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles
  try{
   if(!F.id){
    const taken=onDate(date),slot=slotOn(date),free=isFree({email:F.email,name:F.name});
-   if(!adm&&!free&&slot.length)return alert(`${full(date)} 已經有 ${slot.map(x=>tName(x.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
+   if(!adm&&!free&&slot.length)return alert(`${full(date)} 已經有${seeAll()?" "+slot.map(x=>tName(x.name)).join("、")+" ":"其他老師"}請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
    if(taken.some(x=>String(x.email).toLowerCase()===F.email)&&!confirm("這位老師這天已經有請假紀錄了，還要再新增一筆嗎？"))return;
    const id=adm&&(free||list.some(x=>x.id===date))?date+"_"+rid():date;
    say("儲存中…");
@@ -16182,7 +16184,7 @@ async function doCopy(){
  if(!adm&&!myPics(x).length)return alert("這筆請假還沒有上傳假單，請先上傳假單再複製");
  if(c.date===x.date)return alert("請選擇不同的日期");
  const taken=onDate(c.date),slot=slotOn(c.date),free=isFree(x);
- if(!adm&&!free&&slot.length)return alert(`${full(c.date)} 已經有 ${slot.map(z=>tName(z.name)).join("、")} 請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
+ if(!adm&&!free&&slot.length)return alert(`${full(c.date)} 已經有${seeAll()?" "+slot.map(z=>tName(z.name)).join("、")+" ":"其他老師"}請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
  if(taken.some(z=>String(z.email).toLowerCase()===String(x.email).toLowerCase()))return alert(`${tName(x.name)} 在 ${full(c.date)} 已經有請假紀錄了`);
  const id=adm&&(free||list.some(z=>z.id===c.date))?c.date+"_"+rid():c.date,now=Date.now(),p=priv[x.id]||{};
  try{
@@ -16430,9 +16432,9 @@ function stBadge(x){
  return `<span class="lvb wait">⏳ 待管理員確認</span>`+(rcNeed(x)?` <span class="lvb need">🧾 收據期限 ${esc(md(rcDue(x)))}</span>`:"")}
 function dayInfo(d,skipId){
  if(!okDate(d))return "";
- const ev=evOn(d),lv=onDate(d).filter(x=>x.id!==skipId);
+ const ev=evOn(d),all=onDate(d).filter(x=>x.id!==skipId),lv=seeAll()?all:all.filter(mine),oth=seeAll()?0:all.filter(x=>!mine(x)&&!isFree(x)).length;
  return `<div class="lvday"><div><b>📅 ${esc(full(d))} 學校的活動</b>${ev.length?`<ul>${ev.map(x=>`<li>${esc(String(x.text||"").split("\n")[0])}${x.time?` <small>${esc(x.time)}</small>`:""} <span class="lvsrc">${esc(TCS[x.src]||"行事曆")}</span></li>`).join("")}</ul>`:`<div class="lvnone">這天行事曆沒有活動</div>`}</div>
-<div><b>🙋 這天請假的老師</b>${lv.length?`<ul>${lv.map(x=>`<li><b>${esc(tName(x.name))}</b>${x.sub?`　代課：${esc(x.sub)}`:""}${x.note?`　💬 ${esc(x.note)}`:""}</li>`).join("")}</ul>`:`<div class="lvnone">還沒有老師請假</div>`}</div></div>`}
+<div><b>🙋 ${seeAll()?"這天請假的老師":"這天的請假"}</b>${oth?`<div class="lvnone" style="color:#b03a2e;font-weight:700">這天已經有其他老師請假</div>`:""}${lv.length?`<ul>${lv.map(x=>`<li><b>${esc(tName(x.name))}</b>${x.sub?`　代課：${esc(x.sub)}`:""}${x.note?`　💬 ${esc(x.note)}`:""}</li>`).join("")}</ul>`:oth?"":`<div class="lvnone">${seeAll()?"還沒有老師請假":"這天還沒有老師請假"}</div>`}</div></div>`}
 const mc=k=>form&&Array.isArray(form.miss)&&form.miss.includes(k)?" lvmiss":"";
 function formHtml(){
  const F=form,adm=canFile(),taken=F.id?[]:slotOn(F.date),blocked=!adm&&!F.id&&taken.length>0&&!isFree({email:F.email,name:F.name});
@@ -16447,7 +16449,7 @@ function formHtml(){
 <span>日期<b style="color:#c0392b">*</b></span><div><input type="date" data-f="date" class="lvin${mc("date")}" value="${esc(F.date)}" ${F.id?"disabled":""}>${F.id?`<span class="lvtip">日期不能改；填錯請刪除後重新填寫</span>`:`<span class="lvtip">連續請假請一天一筆，送出後可以「複製」到其他日期</span>`}</div>
 </div>
 ${dayInfo(F.date,F.id)}
-${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有 ${esc(taken.map(x=>tName(x.name)).join("、"))} 請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
+${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有${seeAll()?" "+esc(taken.map(x=>tName(x.name)).join("、"))+" ":"其他老師"}請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
 <div class="lvgrid">
 <span>類別<b style="color:#c0392b">*</b></span><div>${cur&&(priv[cur.id]||{}).catAuto&&!adm?`<b>${esc(F.cat)}</b> <span class="lvtip" style="color:#b03a2e">${esc(priv[cur.id].catAuto)}，已改成事假（只有管理員能改）</span></div><span style="display:none"></span><div style="display:none"><select class="lvin">`:`<select data-f="cat" class="lvin${mc("cat")}">`}${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
 <span>請假時數<b style="color:#c0392b">*</b></span><div><input data-f="hours" class="lvin${mc("hours")}" type="number" min="0.5" max="8" step="0.5" list="lvHrs" value="${esc(F.hours)}" style="width:6rem"> 小時 <datalist id="lvHrs">${HOURS.map(h=>`<option value="${h}">`).join("")}</datalist><span class="lvtip">整天請填 8；半天填 4</span></div>
@@ -16535,7 +16537,7 @@ async function saveHoli(){const F=holiForm;if(!F)return;const o=holiParse(F.off)
 function render(){
  if(!root)return;const me0=me();if(!me0){root.innerHTML="";return}
  const adm=isAdm(),t0=today();
- let rows=list.filter(x=>okDate(x.date));
+ let rows=list.filter(x=>okDate(x.date)&&(seeAll()||mine(x)));
  if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="year"){if(!yearSel)yearSel=syOf(t0);rows=rows.filter(x=>mine(x)&&syOf(x.date)===yearSel)}else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));else if(scope==="sl")rows=rows.filter(x=>(slAll()||mine(x))&&(priv[x.id]||{}).cat==="特休假");
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
  /* 管理員：待確認的請假（已上傳假單、待管理員確認；病假已補收據、待管理員完成）固定放在最上面，最新送出的排第一個，下面日期清單就不重複列出 */
@@ -16550,14 +16552,14 @@ function render(){
  root.innerHTML=CSS+`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:22px;font-weight:900;margin:0">🙋 請假</h2><span style="flex:1"></span>${form||(isOff()&&!canFile())?"":`<button class="lvbtn on" data-lvnew="1" style="font-size:14px;padding:6px 14px">＋ ${canFile()?"新增請假":"我要請假"}</button>`}</div>
 <div style="font-size:13px;color:#5a6b52;margin-top:4px;line-height:1.7">${isProxy()?"按「＋ 新增請假」可以替任何老師請假（同一天第二位以後也可以，代課老師和電話可以不填，假單照片要上傳）；您代填的請假可以修改或刪除，由管理員按「完成」。按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。":isOff()?"按「📊 每月統計」可以看每位老師當月的請假天數與時數，並匯出 Excel 總表。下方是全部老師的請假紀錄（只能檢視）。":adm
  ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
- :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 個上班日內補上，遇到週末、國定假日或學校放假日會順延，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
+ :"選好日期就能先看到當天學校的活動，以及這天是不是已經有老師請假。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 個上班日內補上，遇到週末、國定假日或學校放假日會順延，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。您的請假紀錄只有您自己和管理員看得到，其他老師看不到。"}</div>
 ${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片，請在期限內上傳（逾期會自動改成事假）</div>`:""}
 ${form?formHtml():""}${holiForm&&adm?holiHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}${scope==="sl"?slHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}${chip("sl",slAll()?"🏖 特休":"🏖 我的特休")}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${seeAll()?list.length:list.filter(mine).length}）`)}${canStat()?chip("stat","📊 每月統計"):""}${chip("sl",slAll()?"🏖 特休":"🏖 我的特休")}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${pins.length?`<div class="lvpin"><div class="lvpinh">🔔 待您確認的請假（${pins.length} 筆）<span>最新送出的在最上面；按「✅ 完成」或「👍 准假」後，會自動記到老師行事曆</span></div>${pins.map((x,i)=>rowHtml(x,i===0?"new":"pin")).join("")}</div>`:""}
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
-${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(x=>rowHtml(x)).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
+${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(x=>rowHtml(x)).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?(seeAll()?"今天起沒有老師請假。":"今天起您沒有請假。"):"沒有請假紀錄。"}</p>`}
 ${pv?pvHtml():""}`;
  if(keep){const n=root.querySelector(keep);if(n&&n.type!=="file"){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
