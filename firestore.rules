@@ -44,7 +44,12 @@ service cloud.firestore {
     // 編輯者：config/admins 文件的 editors 清單（小寫 Email）。可編輯社區踏查、出汗性大肌肉、作息表、協同教學、行事曆、教學計畫、活動計畫
     function isEditor() {
       return isSignedIn() &&
-        myEmail() in get(/databases/$(database)/documents/config/admins).data.get('editors', []);
+        myEmail() in get(/databases/$(database)/documents/config/admins).data.get('editors', []) && !isResigned();
+    }
+    // 已離職：管理員在帳號管理按「🚪 已離職」（members 狀態 resigned）。一般老師本來就要 approved 才能用，編輯者也一併擋下
+    function isResigned() {
+      return exists(/databases/$(database)/documents/members/$(myEmail())) &&
+        get(/databases/$(database)/documents/members/$(myEmail())).data.get('status', '') == 'resigned';
     }
     function canEdit() { return isAdmin() || isEditor(); }
 
@@ -66,7 +71,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 帳號核准名單（doc ID = 小寫 Email）
+    // 帳號核准名單（doc ID = 小寫 Email）；status：pending 待核准、approved 已核准、blocked 停用、resigned 已離職（不能進入系統，可復職）
     match /members/{email} {
       allow get: if isSignedIn() && (myEmail() == email || isAdmin() || viewAll());
       allow list: if isAdmin() || viewAll() || noPlan();
