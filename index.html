@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L206</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L207</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L206</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L207</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16053,12 +16053,17 @@ function say(m){busy=m;const e=root&&root.querySelector("#lvSt");if(e)e.textCont
 
 /* ---------- 資料 ---------- */
 function subscribe(){
- const k=myMail()+"|"+(isAdm()?"a":canStat()?"o":"t");if(k===subKey&&unsubs.length)return;
+ const k=myMail()+"|"+(isAdm()?"a":canStat()?"o":"t")+(slEd()?"e":"");if(k===subKey&&unsubs.length)return;
  unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];subKey=k;err="";priv={};
  unsubs.push(db().collection("leaves").onSnapshot(s=>{err="";list=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{err=perr(e);render()}));
  const pq=canStat()?db().collection("leavePrivate"):db().collection("leavePrivate").where("email","==",myMail());
  unsubs.push(pq.onSnapshot(s=>{priv={};s.docs.forEach(d=>priv[d.id]=d.data());render()},e=>console.warn("讀取請假類別失敗",e)));
  unsubs.push(db().collection("teacherCalendar").onSnapshot(s=>{tc=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
+ /* 特休：行政帳號、管理員、檢視帳號看全部教職員；老師只讀自己的（文件 ID = 自己的 Email） */
+ sl={};sp={};
+ if(slAll())unsubs.push(db().collection("staffLeave").onSnapshot(s=>{sl={};s.docs.forEach(d=>sl[d.id]=d.data());render()},e=>console.warn("讀取特休資料失敗",e)));
+ else unsubs.push(db().collection("staffLeave").doc(myMail()).onSnapshot(s=>{sl={};if(s.exists)sl[s.id]=s.data();render()},()=>{}));
+ if(slEd())unsubs.push(db().collection("staffPay").onSnapshot(s=>{sp={};s.docs.forEach(d=>sp[d.id]=d.data());render()},e=>console.warn("讀取月薪資料失敗",e)));
  unsubs.push(db().collection("config").doc("leaveHolidays").onSnapshot(s=>{setHoli(s.exists?s.data():{});render()},e=>console.warn("讀取放假日設定失敗",e)));
 }
 async function loadMembers(){
@@ -16294,6 +16299,128 @@ function statHtml(){
 <div class="lvtip" style="margin:4px 0 0">天數＝當月請假的日數；時數＝每筆請假時數加總（沒填時數的舊資料以 8 小時計）。匯出檔有「總表」和「明細」兩頁，老師姓名用全名。</div>
 ${teachers.length?`<table class="lvtab"><thead><tr><th>老師姓名</th><th>請假天數</th><th>請假時數</th><th>類別（時數）</th><th>手續</th></tr></thead><tbody>${teachers.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td>${dayTxt(g)} 天</td><td>${g.hours} 小時</td><td>${Object.entries(g.cats).map(([c,h])=>esc(c)+" "+h).join("、")}</td><td>${g.todo?`<span style="color:#b03a2e">未完成 ${g.todo}</span>　`:""}已完成 ${g.done}</td></tr>`).join("")}<tr class="tot"><td>合計（${teachers.length} 人）</td><td>${teachers.reduce((a,g)=>a+dayTxt(g),0)} 天</td><td>${teachers.reduce((a,g)=>a+g.hours,0)} 小時</td><td></td><td>${rows.length} 筆</td></tr></tbody></table>`:`<p class="lvnone">這個月沒有請假紀錄。</p>`}</div>`}
 
+/* ---------- 🏖 特休（勞動基準法第 38 條，週年制：從到職日起算每一個「特休年度」） ----------
+   - 到職日：行政帳號（rdrd320320）與管理員填寫，存在 staffLeave/{email 或 nomail:姓名}
+     { email, name, hireDate, off(不列入), dec:{期間起日:"defer"|"cash"}, adj:{期間起日:系統外已休天數}, paid:{期間起日:true} }
+   - 月薪：存在 staffPay/{同上} { sal:{期間起日:月薪} }，只有行政帳號與管理員看得到
+   - 特休天數：滿 6 個月 3 天、滿 1 年 7 天、滿 2 年 10 天、滿 3 年 14 天、滿 5 年 15 天、滿 10 年 16 天，之後每年加 1 天，最多 30 天
+   - 已休：請假類別「特休假」（退回的不算，沒填時數以 8 小時計），一天 = 8 小時
+   - 年度終結未休完：勞資協商「遞延」到下一個特休年度（下一年度請特休時先扣遞延的），或「折現」；
+     遞延的到下一年度終結還沒休完，一律折現。折現金額 = 未休天數 × 一日工資（未休那一年度最後一個月的月薪 ÷ 30，勞基法施行細則第 24 條之 1） */
+let sl={},sp={},slOpen="",slNew="";
+const slId=k=>{let h=7;for(const c of String(k))h=(h*31+c.codePointAt(0))|0;return (h>>>0).toString(36)};
+const slEd=()=>isAdm()||isOff();
+const slAll=()=>slEd()||va();
+const slKey=x=>String(x||"").trim().toLowerCase();
+const addM=(d,n)=>{const y=+d.slice(0,4),m=+d.slice(5,7)-1+n,dd=+d.slice(8,10),ty=y+Math.floor(m/12),tm=((m%12)+12)%12,last=new Date(ty,tm+1,0).getDate();return `${ty}-${pad(tm+1)}-${pad(Math.min(dd,last))}`};
+const slDays=n=>n<1?3:n<2?7:n<3?10:n<5?14:n<10?15:Math.min(30,n+6);
+function slPeriods(hire,upto){const out=[];if(!okDate(hire))return out;
+ const s0=addM(hire,6);if(s0>upto)return out;out.push({n:0,s:s0,e:addM(hire,12),days:3});
+ for(let n=1;n<70;n++){const s=addM(hire,12*n);if(s>upto)break;out.push({n,s,e:addM(hire,12*(n+1)),days:slDays(n)})}
+ return out}
+function slSen(hire){if(!okDate(hire))return "";const t=today();if(hire>t)return "尚未到職";let m=0;while(m<1200&&addM(hire,m+1)<=t)m++;return `${Math.floor(m/12)} 年 ${m%12} 個月`}
+const slH=h=>{h=Math.round(h*100)/100;const d=Math.floor(h/8),r=Math.round((h-d*8)*100)/100;return d||!r?`${d} 天${r?` ${r} 小時`:""}`:`${r} 小時`};
+const slMoney=n=>"$"+Math.round(n).toLocaleString("en-US");
+const slRange=p=>`${p.s.replace(/-/g,"/")}～${addDays(p.e,-1).replace(/-/g,"/")}`;
+/* 一個人的每一個特休年度：應給、遞延進來、已休、剩餘、處理方式、折現 */
+function slCalc(k,doc){
+ const t0=today(),ps=slPeriods(doc.hireDate,t0),dec=doc.dec||{},adj=doc.adj||{},sal=((sp[k]||{}).sal)||{};
+ const wage=p=>{const v=Number(sal[p.s]);return v>0?v/30:0};
+ const lv=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&slKey(x.email)===k&&(priv[x.id]||{}).cat==="特休假");
+ let carry=0,from=null;
+ ps.forEach(p=>{const L=lv.filter(x=>x.date>=p.s&&x.date<p.e);
+  p.sysH=L.reduce((a,x)=>a+hrs(x),0);p.pendH=L.filter(x=>x.status==="pending").reduce((a,x)=>a+hrs(x),0);
+  p.adjD=Number(adj[p.s])||0;p.usedH=p.sysH+p.adjD*8;p.grantH=p.days*8;
+  p.inH=carry;p.from=from;const fc=Math.min(p.inH,p.usedH);p.inLeft=p.inH-fc;
+  p.ownUsed=p.usedH-fc;p.leftH=Math.max(0,p.grantH-p.ownUsed);p.overH=Math.max(0,p.ownUsed-p.grantH);
+  p.ended=p.e<=t0;p.dec=dec[p.s]||"";p.paid=!!(doc.paid||{})[p.s];p.wage=wage(p);
+  /* 折現：本年度選折現的剩餘天數（本年度薪資）＋遞延進來到年度終結還沒休完的（原年度薪資） */
+  p.cashOwnH=p.ended&&p.dec==="cash"?p.leftH:0;p.cashInH=p.ended?p.inLeft:0;
+  p.cashOwn=p.cashOwnH/8*p.wage;p.cashIn=p.from?p.cashInH/8*p.from.wage:0;
+  p.needWage=(p.cashOwnH>0&&!p.wage)||(p.cashInH>0&&p.from&&!p.from.wage);
+  p.todo=p.ended&&p.leftH>0&&!p.dec;
+  carry=p.ended&&p.dec==="defer"?p.leftH:0;from=p});
+ /* 只結算最近兩個已結束的特休年度（更早的年度視為系統啟用前已經處理完） */
+ const cur=ps.filter(p=>!p.ended).pop()||null,past=ps.filter(p=>p.ended).slice(-2);
+ return {ps,cur,past,todo:past.filter(p=>p.todo).length,
+  cashH:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwnH+p.cashInH,0),
+  cash:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwn+p.cashIn,0),
+  needWage:past.some(p=>!p.paid&&p.needWage)}}
+function slPeople(){
+ const m=new Map();(members||[]).forEach(x=>m.set(slKey(x.email),{k:slKey(x.email),name:String(x.name||x.email).trim()}));
+ Object.entries(sl).forEach(([k,v])=>{const o=m.get(k)||{k,name:""};o.name=String(v.name||o.name||k.replace(/^nomail:/,"")).trim();m.set(k,o)});
+ return [...m.values()].map(o=>({...o,doc:sl[o.k]||{}})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
+async function slSave(k,name,patch){
+ try{await db().collection("staffLeave").doc(k).set({email:k,name:String(name||"").trim(),...patch,updatedAt:Date.now(),updatedBy:myMail()},{merge:true});toast("已儲存 ✅")}
+ catch(e){alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
+async function slSavePay(k,s,v){
+ try{await db().collection("staffPay").doc(k).set({email:k,sal:{[s]:v},updatedAt:Date.now(),updatedBy:myMail()},{merge:true});toast("已儲存月薪 ✅")}
+ catch(e){alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
+/* 每一個特休年度的明細（目前年度＋最近兩個已結束的年度） */
+function slDetail(o,c,full){
+ const ed=slEd()&&full,k=o.k,sh=[...c.past,...(c.cur?[c.cur]:[])].reverse();
+ if(!sh.length)return `<p class="lvnone">${okDate(o.doc.hireDate)?`到職滿 6 個月（${addM(o.doc.hireDate,6).replace(/-/g,"/")}）起才有特休。`:"還沒有填到職日。"}</p>`;
+ const ka=esc(k),q=s=>esc(s);
+ return `<table class="lvtab sltab"><thead><tr><th>特休年度</th><th>應給</th><th>前一年度遞延</th><th>已休</th><th>剩餘</th><th>年度終結未休</th>${full?"<th>折現</th>":""}</tr></thead><tbody>${sh.map(p=>{
+  const st=!p.ended?`<span class="lvb" style="background:#e8f1f8;color:#2F6271">進行中</span>`:"";
+  const used=`${slH(p.usedH)}${p.pendH?`<div class="sls">含待確認 ${slH(p.pendH)}</div>`:""}${p.adjD?`<div class="sls">含系統外 ${p.adjD} 天</div>`:""}${ed?`<div class="sls">系統外已休 <input type="number" min="0" step="0.5" class="lvin slnum" id="sladj_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="adj" data-sls="${p.s}" value="${p.adjD||""}" placeholder="0"> 天</div>`:""}`;
+  const inC=p.inH?`${slH(p.inH)}${p.from?`<div class="sls">來自 ${p.from.s.slice(0,4)} 年度</div>`:""}${p.ended&&p.inLeft?`<div class="sls" style="color:#b03a2e">遞延未休完 ${slH(p.inLeft)} → 折現</div>`:""}`:"—";
+  const left=`<b>${slH(p.leftH)}</b>${p.overH?`<div class="sls" style="color:#b03a2e">超休 ${slH(p.overH)}</div>`:""}`;
+  let dc="—";
+  if(p.ended&&p.leftH>0){
+   dc=ed?`<select class="lvin" id="sldec_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="dec" data-sls="${p.s}"><option value="" ${!p.dec?"selected":""}>⚠️ 請選擇</option><option value="defer" ${p.dec==="defer"?"selected":""}>遞延一年</option><option value="cash" ${p.dec==="cash"?"selected":""}>折算現金</option></select>`
+     :p.dec==="defer"?"遞延一年":p.dec==="cash"?"折算現金":`<span style="color:#b03a2e">尚未決定</span>`;
+   dc=`${slH(p.leftH)}<div class="sls">${dc}</div>`}
+  else if(p.ended)dc="已休完";
+  let cs="";
+  if(full){const any=p.cashOwnH+p.cashInH>0;
+   cs=`<td>${ed?`<div class="sls">年度最後一個月月薪 <input type="number" min="0" step="1" class="lvin slnum" style="width:90px" id="slsal_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="sal" data-sls="${p.s}" value="${Number(((sp[k]||{}).sal||{})[p.s])||""}" placeholder="月薪"></div>${p.wage?`<div class="sls">一日工資 ${slMoney(p.wage)}</div>`:""}`:""}
+${any?`<div><b>${p.wage||!p.cashOwnH?slMoney(p.cashOwn+p.cashIn):"—"}</b>${p.cashOwnH?`<div class="sls">本年度 ${slH(p.cashOwnH)}${p.wage?` × ${slMoney(p.wage)}`:"（請填月薪）"}</div>`:""}${p.cashInH?`<div class="sls">遞延 ${slH(p.cashInH)}${p.from&&p.from.wage?` × ${slMoney(p.from.wage)}（${p.from.s.slice(0,4)} 年度薪資）`:`（請填 ${p.from?p.from.s.slice(0,4):""} 年度月薪）`}</div>`:""}
+${ed?`<label class="sls" style="cursor:pointer"><input type="checkbox" data-slk="${ka}" data-slf="paid" data-sls="${p.s}" ${p.paid?"checked":""}> 已發放</label>`:p.paid?`<div class="sls">已發放</div>`:""}</div>`:""}</td>`}
+  return `<tr><td><b>${slRange(p)}</b> ${st}<div class="sls">${p.n?`滿 ${p.n} 年`:"滿 6 個月"}</div></td><td>${p.days} 天</td><td>${inC}</td><td>${used}</td><td>${left}</td><td>${dc}</td>${cs}</tr>`}).join("")}</tbody></table>`}
+function slHtml(){
+ const t0=today(),law=`<div class="lvtip" style="margin:4px 0 0">依勞動基準法第 38 條，從到職日起算（週年制）：滿 6 個月 3 天、滿 1 年 7 天、滿 2 年 10 天、滿 3 年 14 天、滿 5 年 15 天、滿 10 年 16 天，之後每年加 1 天，最多 30 天。已休＝請假類別「特休假」（退回的不算，一天以 8 小時計）。只列出目前與最近兩個已結束的特休年度，更早的年度視為已經處理完。特休年度結束還沒休完的，可以<b>遞延一年</b>（下一年度請特休時先扣遞延的天數，到下一年度結束還沒休完就折現），或<b>折算現金</b>；折現金額＝未休天數 × 一日工資（未休那一年度最後一個月的月薪 ÷ 30）。</div>`;
+ if(!slAll()){const o={k:myMail(),name:myName(),doc:sl[myMail()]||{}},c=slCalc(o.k,o.doc);
+  return `<div class="lvcard"><b style="font-size:16px">🏖 我的特休</b>
+<div style="margin-top:6px;font-size:14px">${okDate(o.doc.hireDate)?`到職日 <b>${o.doc.hireDate.replace(/-/g,"/")}</b>　年資 ${slSen(o.doc.hireDate)}${c.cur?`　｜　目前特休年度 ${slRange(c.cur)}：應給 <b>${c.cur.days} 天</b>${c.cur.inH?`＋遞延 ${slH(c.cur.inH)}`:""}，已休 ${slH(c.cur.usedH)}，<b style="color:#2e6b2e">剩餘 ${slH(c.cur.leftH+c.cur.inLeft)}</b>`:""}`:`還沒有設定到職日，請洽行政（rdrd320320）填寫。`}</div>
+${okDate(o.doc.hireDate)?slDetail(o,c,false):""}${law}</div>`}
+ const ed=slEd(),ppl=slPeople(),on=ppl.filter(o=>!o.doc.off),offs=ppl.filter(o=>o.doc.off),noHire=on.filter(o=>!okDate(o.doc.hireDate)).length;
+ const rows=on.map(o=>{const c=slCalc(o.k,o.doc),cur=c.cur,ka=esc(o.k),open=slOpen===o.k;
+  return `<tr${open?` style="background:#fbf8ef"`:""}><td><b>${esc(o.name)}</b>${o.k.startsWith("nomail:")?`<div class="sls">沒有系統帳號</div>`:""}</td>
+<td>${ed?`<input type="date" class="lvin" id="slhire_${slId(o.k)}" data-slk="${ka}" data-slf="hire" value="${esc(o.doc.hireDate||"")}" max="${t0}">`:esc((o.doc.hireDate||"").replace(/-/g,"/"))||`<span style="color:#b03a2e">未填</span>`}</td>
+<td>${slSen(o.doc.hireDate)}</td><td>${cur?`${slRange(cur)}`:okDate(o.doc.hireDate)?`<span class="sls">${addM(o.doc.hireDate,6).replace(/-/g,"/")} 起才有特休</span>`:""}</td>
+<td>${cur?cur.days+" 天":""}</td><td>${cur&&cur.inH?slH(cur.inH):cur?"—":""}</td><td>${cur?slH(cur.usedH):""}</td><td>${cur?`<b style="color:#2e6b2e">${slH(cur.leftH+cur.inLeft)}</b>`:""}</td>
+<td>${c.todo?`<div style="color:#b03a2e;font-weight:700">⚠️ ${c.todo} 個年度未決定遞延／折現</div>`:""}${c.cashH?`<div style="color:#7a5200;font-weight:700">💰 待折現 ${slH(c.cashH)}${!slEd()?"":c.needWage?"（請填月薪）":` ${slMoney(c.cash)}`}</div>`:""}</td>
+<td><button class="lvbtn${open?" on":""}" data-slopen="${ka}">${open?"收起":"明細"}</button>${ed?`<label class="sls" style="display:block;cursor:pointer;margin-top:3px"><input type="checkbox" data-slk="${ka}" data-slf="off"> 不列入</label>`:""}</td></tr>
+${open?`<tr><td colspan="10" style="background:#fffdf7">${slDetail(o,c,true)}</td></tr>`:""}`}).join("");
+ return `<div class="lvcard"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">🏖 教職員特休</b><span style="flex:1"></span><button class="lvbtn on" data-slexport="1" style="font-size:14px;padding:5px 14px">⬇️ 匯出特休表（Excel）</button></div>
+${ed?`<div class="lvtip" style="margin:4px 0 0">請在「到職日」欄填每位教職員的到職日，填好會自動儲存並算出特休。按「明細」可以看每一個特休年度、選擇未休完的天數要「遞延一年」或「折算現金」、填系統外已休天數與月薪（月薪只有行政帳號和管理員看得到，老師只看得到自己的特休天數）。${noHire?`<b style="color:#b03a2e">還有 ${noHire} 位沒有填到職日。</b>`:""}</div>`:""}
+<div style="overflow-x:auto"><table class="lvtab"><thead><tr><th>姓名</th><th>到職日</th><th>年資</th><th>目前特休年度</th><th>應給</th><th>遞延</th><th>已休</th><th>剩餘</th><th>待處理</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="10" class="lvnone">讀取教職員名單中…</td></tr>`}</tbody></table></div>
+${ed?`<div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px">沒有系統帳號的教職員：<input class="lvin" id="slNewName" placeholder="姓名" value="${esc(slNew)}" style="width:120px"><button class="lvbtn" data-sladd="1">＋ 加入</button></div>`:""}
+${offs.length?`<details style="margin-top:8px;font-size:13px"><summary style="cursor:pointer">不列入計算（${offs.length} 位）</summary>${offs.map(o=>`<span style="display:inline-block;margin:4px 10px 0 0">${esc(o.name)}${ed?` <label style="cursor:pointer"><input type="checkbox" data-slk="${esc(o.k)}" data-slf="off" checked> 不列入</label>`:""}</span>`).join("")}</details>`:""}
+${law}</div>`}
+function slExport(){
+ if(!window.XLSX)return alert("匯出元件尚未載入，請重新整理頁面");
+ const t0=today(),title=`${+t0.slice(0,4)-1911}年${+t0.slice(5,7)}月${+t0.slice(8,10)}日 教職員特休表`,ed=slEd();
+ const a=[[title],["姓名","到職日","年資","目前特休年度","應給（天）","遞延（天）","已休（天）","剩餘（天）","未決定遞延／折現的年度","待折現（天）",...(ed?["待折現金額"]:[])]];
+ const b=[["姓名","特休年度","應給（天）","前一年度遞延（天）","已休（天）","系統外已休（天）","剩餘（天）","年度終結處理","折現（天）",...(ed?["一日工資","折現金額","已發放"]:[])]];
+ const r2=h=>Math.round(h/8*100)/100;
+ slPeople().filter(o=>!o.doc.off).forEach(o=>{const c=slCalc(o.k,o.doc),cur=c.cur;
+  a.push([o.name,o.doc.hireDate||"",slSen(o.doc.hireDate),cur?slRange(cur):"",cur?cur.days:"",cur?r2(cur.inH):"",cur?r2(cur.usedH):"",cur?r2(cur.leftH+cur.inLeft):"",c.todo||"",r2(c.cashH),...(ed?[c.needWage?"請填月薪":Math.round(c.cash)]:[])]);
+  c.ps.forEach(p=>b.push([o.name,slRange(p),p.days,r2(p.inH),r2(p.usedH),p.adjD,r2(p.leftH),!p.ended?"進行中":p.leftH<=0?"已休完":p.dec==="defer"?"遞延一年":p.dec==="cash"?"折算現金":"未決定",r2(p.cashOwnH+p.cashInH),...(ed?[Math.round(p.wage)||"",Math.round(p.cashOwn+p.cashIn)||"",p.paid?"是":""]:[])]))});
+ const wb=XLSX.utils.book_new(),s1=XLSX.utils.aoa_to_sheet(a),s2=XLSX.utils.aoa_to_sheet(b);
+ s1["!cols"]=[{wch:12},{wch:12},{wch:14},{wch:24},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12}];s2["!cols"]=[{wch:12},{wch:24},{wch:10},{wch:12},{wch:10},{wch:12},{wch:10},{wch:12},{wch:10},{wch:10},{wch:10},{wch:8}];
+ XLSX.utils.book_append_sheet(wb,s1,"特休總表");XLSX.utils.book_append_sheet(wb,s2,"各年度明細");
+ XLSX.writeFile(wb,title.replace(/\s+/g,"_")+".xlsx")}
+function slChange(t){
+ const k=t.dataset.slk,f=t.dataset.slf,s=t.dataset.sls,o=slPeople().find(x=>x.k===k),name=o?o.name:k.replace(/^nomail:/,"");if(!slEd())return;
+ if(f==="hire"){if(t.value&&!okDate(t.value))return;return slSave(k,name,{hireDate:t.value||""})}
+ if(f==="off")return slSave(k,name,{off:t.checked});
+ if(f==="dec")return slSave(k,name,{dec:{[s]:t.value}});
+ if(f==="paid")return slSave(k,name,{paid:{[s]:t.checked}});
+ if(f==="adj"){const v=Math.max(0,Number(t.value)||0);return slSave(k,name,{adj:{[s]:v}})}
+ if(f==="sal"){const v=Math.max(0,Math.round(Number(t.value)||0));return slSavePay(k,s,v)}}
+
 /* ---------- 畫面 ---------- */
 function stBadge(x){
  if(x.status==="done")return `<span class="lvb ok">✅ 已完成</span>`;
@@ -16378,7 +16505,7 @@ const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:
 #lvRoot .lvb{font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid}#lvRoot .lvb.ok{color:#2e6b2e;background:#e6f4e1;border-color:#9fcf94}#lvRoot .lvb.wait{color:#8a5a00;background:#fff4cc;border-color:#e6c65c}#lvRoot .lvb.need{color:#b03a2e;background:#fdecea;border-color:#e6b3ac}#lvRoot .lvb.cat{color:#4b3a8a;background:#f1ecff;border-color:#cfc3f0}#lvRoot .lvb.new{color:#fff;background:#d35400;border-color:#d35400}
 #lvRoot .lvpin{border:2px solid #e6a23c;background:#fff8e6;border-radius:14px;padding:8px 10px 4px;margin:6px 0 10px;box-shadow:0 2px 8px rgba(214,140,30,.15)}#lvRoot .lvpinh{font-weight:900;font-size:15px;color:#8a4a00;margin:0 0 2px}#lvRoot .lvpinh span{display:block;font-size:12px;font-weight:700;color:#9a6a2a;margin-top:2px}#lvRoot .lvpin .lvrow:last-child{border-bottom:0}
 #lvRoot .lvmonth{font-weight:900;font-size:15px;margin:14px 0 4px;padding-bottom:3px;border-bottom:2px dashed rgba(200,162,122,.45)}#lvRoot .lvrow{display:grid;grid-template-columns:88px 1fr auto;gap:8px;align-items:start;padding:8px 6px;border-bottom:1px solid #efe6d2;font-size:14px}#lvRoot .lvrow.me{background:#fbf8ef}#lvRoot .lvrow.past{opacity:.6}#lvRoot .lvd b{font-size:15px}#lvRoot .lvname{color:#2f5597}#lvRoot .lvsub{font-size:13px;color:#5a4632;margin-top:2px}#lvRoot .lva{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:330px}
-#lvRoot .lvtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}#lvRoot .lvtab th,#lvRoot .lvtab td{border:1px solid #e3d6b8;padding:5px 8px;text-align:left}#lvRoot .lvtab th{background:#f6f1e4}#lvRoot .lvtab tr.tot td{font-weight:800;background:#fbf8ef}
+#lvRoot .lvtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}#lvRoot .lvtab th,#lvRoot .lvtab td{border:1px solid #e3d6b8;padding:5px 8px;text-align:left}#lvRoot .lvtab th{background:#f6f1e4}#lvRoot .lvtab tr.tot td{font-weight:800;background:#fbf8ef}#lvRoot .sls{font-size:12px;color:#7a6a52;margin-top:2px}#lvRoot .slnum{width:60px;padding:2px 4px}#lvRoot .lvtab td{vertical-align:top}
 #lvRoot .lvpv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}#lvRoot .lvpvb{background:#fff;border-radius:14px;padding:14px;max-width:820px;width:100%}
 @media (max-width:640px){#lvRoot .lvday{grid-template-columns:1fr}#lvRoot .lvrow{grid-template-columns:70px 1fr}#lvRoot .lva{grid-column:1/-1;justify-content:flex-start;max-width:none}#lvRoot .lvgrid{grid-template-columns:1fr}}</style>`;
 /* ---------- 管理員：放假日設定（病假收據期限只算上班日） ---------- */
@@ -16409,7 +16536,7 @@ function render(){
  if(!root)return;const me0=me();if(!me0){root.innerHTML="";return}
  const adm=isAdm(),t0=today();
  let rows=list.filter(x=>okDate(x.date));
- if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="year"){if(!yearSel)yearSel=syOf(t0);rows=rows.filter(x=>mine(x)&&syOf(x.date)===yearSel)}else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));
+ if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="year"){if(!yearSel)yearSel=syOf(t0);rows=rows.filter(x=>mine(x)&&syOf(x.date)===yearSel)}else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));else if(scope==="sl")rows=rows.filter(x=>(slAll()||mine(x))&&(priv[x.id]||{}).cat==="特休假");
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
  /* 管理員：待確認的請假（已上傳假單、待管理員確認；病假已補收據、待管理員完成）固定放在最上面，最新送出的排第一個，下面日期清單就不重複列出 */
  const sAt=x=>Number(x.subAt||x.updatedAt||x.createdAt||0)||0;
@@ -16425,8 +16552,8 @@ function render(){
  ?"老師填寫請假並上傳假單照片後，您和檢視帳號會收到通知。請檢查假單，按「✅ 完成」才算完成請假手續；有問題可以「↩️ 退回」並寫原因（老師修改後重新送出），或按 🗑 刪除。每天只能一位老師自己請假，第二位起由管理員在這裡新增。"
  :"選好日期就能先看到當天學校的活動和其他老師請假的情形。每天只能一位老師請假（第二位起請找管理員新增）；連續請假一天一筆，可以用「📋 複製」。要上傳假單照片才能送出（病假的收據要在 3 個上班日內補上，遇到週末、國定假日或學校放假日會順延，逾期會自動改成事假），管理員按「完成」才算完成請假手續；被退回時請看原因，修改後重新送出。其他老師看得到誰請假、代課老師（姓名、電話）和備註，看不到類別和假單。"}</div>
 ${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，請看退回原因，修改後重新送出</div>`:""}${!adm&&myNeed?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">📷 您有 ${myNeed} 筆請假還沒上傳假單照片</div>`:""}${!adm&&myNeedR?`<div class="lvwarn" style="background:#fff4cc;border-color:#e6c65c;color:#7a5200">🧾 您有 ${myNeedR} 筆病假還沒上傳收據照片，請在期限內上傳（逾期會自動改成事假）</div>`:""}
-${form?formHtml():""}${holiForm&&adm?holiHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
-<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
+${form?formHtml():""}${holiForm&&adm?holiHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}${scope==="sl"?slHtml():""}
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}${chip("sl",slAll()?"🏖 特休":"🏖 我的特休")}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
 ${pins.length?`<div class="lvpin"><div class="lvpinh">🔔 待您確認的請假（${pins.length} 筆）<span>最新送出的在最上面；按「✅ 完成」或「👍 准假」後，會自動記到老師行事曆</span></div>${pins.map((x,i)=>rowHtml(x,i===0?"new":"pin")).join("")}</div>`:""}
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
@@ -16443,7 +16570,10 @@ function onClick(e){
  if(ds.lvcancel){form=null;return render()}
  if(ds.lvpick&&form){form.pick=true;loadMembers();return render()}
  if(ds.lvsubmit)return submit();
- if(ds.lvscope){scope=ds.lvscope;return render()}
+ if(ds.lvscope){scope=ds.lvscope;if(scope==="sl"&&slAll())loadMembers();return render()}
+ if(ds.slopen){slOpen=slOpen===ds.slopen?"":ds.slopen;return render()}
+ if(ds.slexport)return slExport();
+ if(ds.sladd){const n=String(slNew||"").trim().replace(/\s*老師$/,"");if(!n)return alert("請輸入姓名");if(/[\/]/.test(n))return alert("姓名不能有斜線");slNew="";return slSave("nomail:"+n.toLowerCase(),n,{off:false})}
  if(ds.lvexport)return exportStat();
  if(ds.lvholi){holiForm=holiForm?null:{off:holi.offText,work:holi.workText};return render()}
  if(ds.lvholix){holiForm=null;return render()}
@@ -16462,6 +16592,7 @@ function onClick(e){
 }
 function onInput(e){
  const t=e.target;
+ if(t.id==="slNewName"){slNew=t.value;return}
  if(form&&t.dataset&&t.dataset.f&&t.tagName!=="SELECT"&&t.type!=="date")form[t.dataset.f]=t.value;
  if(holiForm&&(t.id==="lvHoliOff"||t.id==="lvHoliWork")){holiForm[t.id==="lvHoliOff"?"off":"work"]=t.value;const n=t.nextElementSibling;if(n)n.innerHTML=holiInfo(holiParse(t.value),t.id==="lvHoliOff"?"還沒有填":"")}
 }
@@ -16471,6 +16602,7 @@ function onChange(e){
  if(t.id==="lvRcLine"){try{localStorage.setItem("lvRcLine",t.checked?"1":"0")}catch(_){}toast(t.checked?"病假收據每日提醒：系統通知＋LINE":"病假收據每日提醒：只送系統通知，不傳 LINE");return}
  if(t.id==="lvStatM"){statM=t.value;return render()}
  if(t.id==="lvYear"){yearSel=+t.value;return render()}
+ if(t.dataset&&t.dataset.slk)return slChange(t);
  if(t.id==="lvCopyDate"&&copy){copy.date=t.value;return render()}
  if(t.id==="lvFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`假單照片最多 ${MAXP} 張`);fs.length=MAXP}form.files=fs;if(form.miss)form.miss=form.miss.filter(k=>k!=="pic");return render()}
  if(t.id==="lvRFile"&&form){const fs=[...(t.files||[])];if(fs.length>MAXP){alert(`收據照片最多 ${MAXP} 張`);fs.length=MAXP}form.rfiles=fs;return render()}
