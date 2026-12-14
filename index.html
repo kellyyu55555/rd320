@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L208</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L209</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L208</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L209</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16035,6 +16035,13 @@ const canMod=x=>isAdm()||mine(x)||(isProxy()&&byMe(x));
 const EDF=[["hours","時數"],["sub","代課老師"],["phone","代課老師電話"],["note","備註"]];
 const canRc=x=>canEdit(x)||(x.status==="approved"&&(mine(x)||(isProxy()&&byMe(x))));
 const phoneOf=x=>String(x.phone||(priv[x.id]||{}).phone||"");
+/* 電話欄要有號碼（至少 8 個數字）；有人在電話欄填成姓名時，從同一位代課老師之前的請假找電話 */
+const isTel=v=>String(v||"").replace(/\D/g,"").length>=8;
+const subNm=n=>String(n||"").trim().replace(/\s+/g,"").replace(/老師$/,"");
+function subPhone(name,skipId){const k=subNm(name);if(!k)return "";
+ const c=list.filter(x=>x.id!==skipId&&subNm(x.sub)===k&&isTel(phoneOf(x))).sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));
+ return c.length?phoneOf(c[0]).trim():""}
+const telOf=x=>{const v=phoneOf(x).trim();if(isTel(v))return {v,from:""};const f=subPhone(x.sub,x.id);return f?{v:f,from:"之前的請假"}:{v:"",from:""}};
 const chTxt=ch=>(ch||[]).map(c=>c.from!=null&&c.to!=null?`${c.f}：${c.from||"（空白）"} → ${c.to||"（空白）"}`:c.to?`${c.f}：${c.to}`:`${c.f}有修改`).join("；");
 /* 老師送出假單後通知管理員本人與檢視帳號（系統通知；自己送給自己的略過） */
 async function noticeSubmit(x,what){
@@ -16120,6 +16127,7 @@ async function submit(){
   if(!(hours>0&&hours<=8))miss.push(["hours","請假時數（0.5～8 小時）"]);
   if(!adm&&!sub)miss.push(["sub","代課老師"]);
   if(!adm&&!phone)miss.push(["phone","代課老師電話"]);
+  else if(phone&&!isTel(phone))miss.push(["phone","代課老師電話（請填電話號碼，例如 0912-345-678）"]);
   if(!haveP)miss.push(["pic","假單照片"]);
   F.miss=miss.map(m=>m[0]);
   if(miss.length){render();return alert("還有欄位沒填，請補上後再送出：\n・"+miss.map(m=>m[1]).join("\n・"))}}
@@ -16471,7 +16479,7 @@ function rowHtml(x,pin){
  const see=canSee(x),p=priv[x.id]||{},n=myPics(x).length,adm=isAdm();
  let b=`<div class="lvrow${x.date<today()&&!pin?" past":""}${mine(x)&&!pin?" me":""}"><div class="lvd"><b>${esc(md(x.date))}</b>${pin&&x.date.slice(0,4)!==today().slice(0,4)?`<div class="lvtip" style="margin:0">${+x.date.slice(0,4)-1911}年</div>`:""}${pin==="new"?`<div><span class="lvb new">🆕 最新</span></div>`:""}</div><div class="lvm"><div><b class="lvname">${esc(tName(x.name)||x.email)}</b> 請假 `;
  if(see)b+=`${p.cat?`<span class="lvb cat">${esc(p.cat)}</span> `:""}<span class="lvb cat">${hrs(x)} 小時</span> ${stBadge(x)}`;
- b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${phoneOf(x)?`　📞 <a href="tel:${esc(phoneOf(x).replace(/[^\d+]/g,""))}">${esc(phoneOf(x))}</a>`:""}</div>`;
+ {const tl=telOf(x);b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${tl.v?`　📞 <a href="tel:${esc(tl.v.replace(/[^\d+]/g,""))}">${esc(tl.v)}</a>${tl.from?` <span class="lvtip" title="這筆請假的電話欄沒有填號碼，顯示同一位代課老師${tl.from}留的電話">（${tl.from}）</span>`:""}`:x.sub&&phoneOf(x)?`　<span style="color:#b03a2e;font-size:12px">📞 電話欄沒有填號碼</span>`:""}</div>`}
  if(x.note)b+=`<div class="lvsub">💬 ${esc(x.note)}</div>`;
  if(see&&(priv[x.id]||{}).catAuto)b+=`<div class="lvsub" style="color:#b03a2e">⚠️ ${esc(priv[x.id].catAuto)}，已自動改成事假</div>`;
  else if(see&&rcNeed(x))b+=`<div class="lvsub" style="color:#b03a2e">🧾 病假請在 <b>${esc(full(rcDue(x)))}</b> 前上傳收據，逾期會自動改成事假</div>`;
@@ -16611,7 +16619,7 @@ function onChange(e){
  if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs,t.dataset.k)}
  if(form&&t.dataset&&t.dataset.f){
   if(t.dataset.f==="email"){form.email=t.value;const m=(members||[]).find(x=>x.email===t.value);form.name=m?(m.name||m.email):form.name;return render()}
-  form[t.dataset.f]=t.value;if(t.dataset.f==="date"||t.dataset.f==="cat")return render()}
+  form[t.dataset.f]=t.value;if(t.dataset.f==="sub"&&!isTel(form.phone)){const f=subPhone(t.value,form.id);if(f){form.phone=f;return render()}}if(t.dataset.f==="date"||t.dataset.f==="cat")return render()}
 }
 function onKey(e){if(e.key==="Escape"&&pv){pv=null;render()}}
 function mount(){
