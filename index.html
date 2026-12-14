@@ -16052,7 +16052,9 @@ async function noticeSubmit(x,what){
   catch(e){console.warn("請假系統通知未送出",e)}}}
 const onDate=d=>list.filter(x=>x.date===d);
 /* 不列入「每天只能一人請假」：管理員本人、會計黃瓊儀、廚工董亞靜、清潔呂春蘭（不受限制，也不佔當天名額） */
-const LV_FREE_MAIL=["kellyyu1209@gmail.com"],LV_FREE_NAME=["黃瓊儀","董亞靜","呂春蘭"];
+/* 有系統帳號、但名單要顯示本名的老師（黃瓊儀的登入帳號是 pennymint；以前用「nomail:黃瓊儀」代填的請假也算她的） */
+const LV_ACC_NAME={"pennymint@gmail.com":"黃瓊儀"},LV_ALIAS={"pennymint@gmail.com":"nomail:黃瓊儀"};
+const LV_FREE_MAIL=["kellyyu1209@gmail.com","pennymint@gmail.com"],LV_FREE_NAME=["黃瓊儀","董亞靜","呂春蘭"];
 const isFree=x=>LV_FREE_MAIL.includes(String(x.email||"").toLowerCase())||LV_FREE_NAME.includes(fullName(x));
 const slotOn=d=>onDate(d).filter(x=>!isFree(x));
 const evOn=d=>tc.filter(x=>!x.deleted&&okDate(x.date)&&x.date<=d&&(okDate(x.date2)&&x.date2>x.date?x.date2:x.date)>=d);
@@ -16078,7 +16080,7 @@ function subscribe(){
 async function loadMembers(){
  if(members||!canFile())return;members=[];
  try{const s=await db().collection("members").where("status","==","approved").get();
-  members=s.docs.map(d=>({email:d.id.toLowerCase(),name:String(d.data().name||"").trim()})).filter(x=>x.email)}
+  members=s.docs.map(d=>({email:d.id.toLowerCase(),name:LV_ACC_NAME[d.id.toLowerCase()]||String(d.data().name||"").trim()})).filter(x=>x.email)}
  catch(e){console.warn("讀取老師名單失敗",e)}
  LV_EXTRA.forEach(n=>{if(!members.some(m=>String(m.name).replace(/\s*老師$/,"")===n))members.push({email:"nomail:"+n,name:n})});
  members.sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email,"zh-Hant"));render()
@@ -16336,7 +16338,7 @@ const slRange=p=>`${p.s.replace(/-/g,"/")}～${addDays(p.e,-1).replace(/-/g,"/")
 function slCalc(k,doc){
  const t0=today(),ps=slPeriods(doc.hireDate,t0),dec=doc.dec||{},adj=doc.adj||{},sal=((sp[k]||{}).sal)||{};
  const wage=p=>{const v=Number(sal[p.s]);return v>0?v/30:0};
- const lv=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&slKey(x.email)===k&&(priv[x.id]||{}).cat==="特休假");
+ const lv=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&(slKey(x.email)===k||slKey(x.email)===LV_ALIAS[k])&&(priv[x.id]||{}).cat==="特休假");
  let carry=0,from=null;
  ps.forEach(p=>{const L=lv.filter(x=>x.date>=p.s&&x.date<p.e);
   p.sysH=L.reduce((a,x)=>a+hrs(x),0);p.pendH=L.filter(x=>x.status==="pending").reduce((a,x)=>a+hrs(x),0);
@@ -16357,13 +16359,14 @@ function slCalc(k,doc){
   cash:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwn+p.cashIn,0),
   needWage:past.some(p=>!p.paid&&p.needWage)}}
 /* 特休名單：不是教職員的帳號不列入（仁德、mam wang、含「劇」的共用帳號）；帳號名稱改顯示本名 */
-const SL_NAME={"gina":"解佳蓉","kelly yu":"游雅真","kellyyu1209@gmail.com":"游雅真"};
+const SL_NAME={"pennymint@gmail.com":"黃瓊儀","gina":"解佳蓉","kelly yu":"游雅真","kellyyu1209@gmail.com":"游雅真"};
 const slShow=o=>SL_NAME[o.k]||SL_NAME[String(o.name||"").trim().toLowerCase()]||o.name;
 const slHide=o=>{const n=String(o.name||"").trim().toLowerCase();return n==="仁德"||n==="mam wang"||/劇/.test(n)};
 function slPeople(){
  const m=new Map();(members||[]).forEach(x=>m.set(slKey(x.email),{k:slKey(x.email),name:String(x.name||x.email).trim()}));
  Object.entries(sl).forEach(([k,v])=>{const o=m.get(k)||{k,name:""};o.name=String(v.name||o.name||k.replace(/^nomail:/,"")).trim();m.set(k,o)});
- return [...m.values()].map(o=>({...o,name:slShow(o)})).filter(o=>!slHide(o)).map(o=>({...o,doc:sl[o.k]||{}})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
+ const al=Object.values(LV_ALIAS).filter(v=>m.has(v)||sl[v]),has=new Set(Object.keys(LV_ALIAS).filter(k=>m.has(k)));
+ return [...m.values()].filter(o=>!(al.includes(o.k)&&Object.keys(LV_ALIAS).some(k=>LV_ALIAS[k]===o.k&&has.has(k)))).map(o=>({...o,name:slShow(o)})).filter(o=>!slHide(o)).map(o=>({...o,doc:{...(sl[LV_ALIAS[o.k]]||{}),...(sl[o.k]||{})}})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
 async function slSave(k,name,patch){
  try{await db().collection("staffLeave").doc(k).set({email:k,name:String(name||"").trim(),...patch,updatedAt:Date.now(),updatedBy:myMail()},{merge:true});toast("已儲存 ✅")}
  catch(e){alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
