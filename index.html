@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1212-L205</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L206</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1212-L205</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L206</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9031,9 +9031,13 @@ function renderTeacherCal(app){
   const T = S.tc;
   if (!T.got){ app.append(h("div",{class:"notice"}, T.err ? "讀不到老師行事曆：請確認已在 Firebase 發布新的 firestore.rules。" : (S.stale ? "目前連不到資料，請稍後再重新整理。" : "老師行事曆載入中…"))); return; }
   const today = (()=>{ const t=new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; })();
-  /* 老師請假（請假分頁）：同一天的請假合併成一項，只顯示誰請假，不顯示類別、代課老師 */
-  const lvBy = {}; ((S.lv && S.lv.list) || []).forEach(x=>{ if (/^\d{4}-\d{2}-\d{2}$/.test(str(x.date))) (lvBy[x.date] = lvBy[x.date] || []).push(str(x.name).trim() || str(x.email)); });
-  const lvItems = Object.entries(lvBy).map(([d,names])=>({ id:"lv_"+d, date:d, date2:"", time:"", text:"🙋 請假："+[...new Set(names)].map(n=>/老師$/.test(n)?n:n+"老師").join("、"), place:"", src:"leave", _lv:true }));
+  /* 老師請假（請假分頁）：管理員核准（✅ 完成、👍 准假）後才記到行事曆；同一天的請假合併成一項，一位老師一行：
+     姓名、類別（只有管理員看得到）、時數、代課老師。改回待完成、退回或刪除時，行事曆上的這一行會跟著拿掉 */
+  const lvBy = {}, lvCat = (S.lv && S.lv.cat) || {};
+  ((S.lv && S.lv.list) || []).filter(x=>x.status==="done" || x.status==="approved").forEach(x=>{ if (!/^\d{4}-\d{2}-\d{2}$/.test(str(x.date))) return;
+    const n = str(x.name).trim() || str(x.email), cat = S.isAdmin ? str((lvCat[x.id]||{}).cat).trim() : "", hr = Number(x.hours) > 0 ? Number(x.hours) : 8;
+    (lvBy[x.date] = lvBy[x.date] || []).push(((/老師$/.test(n) ? n : n+"老師") + (cat ? " "+cat : "") + ` ${hr}小時` + (str(x.sub).trim() ? `（代課：${str(x.sub).trim()}）` : ""))); });
+  const lvItems = Object.entries(lvBy).map(([d,rows])=>({ id:"lv_"+d, date:d, date2:"", time:"", text:"🙋 請假："+(rows.length>1 ? "\n" : "")+[...new Set(rows)].join("\n"), place:"", src:"leave", _lv:true }));
   const shown = T.list.filter(x=>!x.deleted && /^\d{4}-\d{2}-\d{2}$/.test(str(x.date))).concat(lvItems);
   const list = shown.filter(x=>T.past || (str(x.date2)||str(x.date)) >= today.slice(0,8)+"01")
     .sort((a,b)=>str(a.date).localeCompare(str(b.date)) || str(a.time).localeCompare(str(b.time)) || str(a.text).localeCompare(str(b.text),"zh-Hant"));
@@ -9042,7 +9046,7 @@ function renderTeacherCal(app){
     h("h1",null,"老師行事曆"),
     h("p",{class:"note",style:"margin:4px 0 0"}, S.isAdmin
       ? "學期行事曆（第一學期）、活動計畫、會議預告（開完會後）裡有寫日期的項目，會自動整理到這裡。老師只能檢視；管理員可以修改或刪除，改過或刪除的項目不會再被自動覆蓋。"
-      : "學期行事曆、活動計畫與會議裡有日期的重要事項，以及老師請假的日期，都整理在這裡。"),
+      : "學期行事曆、活動計畫與會議裡有日期的重要事項，以及管理員核准的老師請假，都整理在這裡。"),
     h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
       h("button",{class:"kchip","aria-pressed":String(!T.past),onclick:()=>{ T.past=false; render(); }},"本月起"),
       h("button",{class:"kchip","aria-pressed":String(!!T.past),onclick:()=>{ T.past=true; render(); }},`全部（${shown.length}）`),
@@ -14218,7 +14222,9 @@ function sync(d, view){
       ()=>{ if (S.tc!==T) return; T.got = true; T.err = true; if (S.view==="calendar") render(); })); }
     /* 老師請假：老師行事曆顯示誰哪天請假（借還專用帳號讀不到，略過） */
     S.lv = { list:[] };
-    if (!d.restrictedPW){ const LV = S.lv; unsubs.push(d.db.collection("leaves").onSnapshot(snap=>{ if (S.lv!==LV) return; LV.list = snap.docs.map(x=>({id:x.id,...x.data()})); if (S.view==="calendar" && S.cal.mode==="teacher" && !edCtx()) render(); }, ()=>{})); }
+    if (!d.restrictedPW){ const LV = S.lv; unsubs.push(d.db.collection("leaves").onSnapshot(snap=>{ if (S.lv!==LV) return; LV.list = snap.docs.map(x=>({id:x.id,...x.data()})); if (S.view==="calendar" && S.cal.mode==="teacher" && !edCtx()) render(); }, ()=>{}));
+      /* 管理員：另外讀請假類別（leavePrivate 只有本人與管理員讀得到），行事曆上顯示「特休假」等類別 */
+      if (d.isAdmin){ LV.cat = {}; unsubs.push(d.db.collection("leavePrivate").onSnapshot(snap=>{ if (S.lv!==LV) return; const o = {}; snap.docs.forEach(x=>o[x.id]=x.data()); LV.cat = o; if (S.view==="calendar" && S.cal.mode==="teacher" && !edCtx()) render(); }, ()=>{})); } }
     S.got.activities = false; S.activities = [];
     if (S.realAdmin || S.isEditor || d.restrictedPW) unsubs.push(subscribe(d.db.collection(ACT_COL),S.got,"activities",snap=>{
       S.activities=snap.docs.map(x=>({id:x.id,...x.data()}));
@@ -16330,9 +16336,11 @@ function copyHtml(){
  return `<div class="lvcard lvcopy"><b>📋 複製 ${esc(tName(x.name))} ${esc(md(x.date))} 的請假到其他日期</b><div class="lvtip">類別、代課老師、電話、備註和假單照片都會一起複製；連續請假可以一直按「複製」，日期會自動跳到下一個上班日。</div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>複製到</span><input type="date" id="lvCopyDate" class="lvin" value="${esc(c.date)}"><button class="lvbtn on" data-lvdocopy="1">📋 複製</button><button class="lvbtn" data-lvcopyx="1">關閉</button></div>
 ${dayInfo(c.date)}</div>`}
-function rowHtml(x){
+const waitAdm=x=>(x.status==="pending"&&myPics(x).length>0)||(x.status==="approved"&&myRc(x).length>0);
+const atTxt=t=>t?new Date(t).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+function rowHtml(x,pin){
  const see=canSee(x),p=priv[x.id]||{},n=myPics(x).length,adm=isAdm();
- let b=`<div class="lvrow${x.date<today()?" past":""}${mine(x)?" me":""}"><div class="lvd"><b>${esc(md(x.date))}</b></div><div class="lvm"><div><b class="lvname">${esc(tName(x.name)||x.email)}</b> 請假 `;
+ let b=`<div class="lvrow${x.date<today()&&!pin?" past":""}${mine(x)&&!pin?" me":""}"><div class="lvd"><b>${esc(md(x.date))}</b>${pin&&x.date.slice(0,4)!==today().slice(0,4)?`<div class="lvtip" style="margin:0">${+x.date.slice(0,4)-1911}年</div>`:""}${pin==="new"?`<div><span class="lvb new">🆕 最新</span></div>`:""}</div><div class="lvm"><div><b class="lvname">${esc(tName(x.name)||x.email)}</b> 請假 `;
  if(see)b+=`${p.cat?`<span class="lvb cat">${esc(p.cat)}</span> `:""}<span class="lvb cat">${hrs(x)} 小時</span> ${stBadge(x)}`;
  b+=`</div><div class="lvsub">代課老師：<b>${esc(x.sub||"—")}</b>${phoneOf(x)?`　📞 <a href="tel:${esc(phoneOf(x).replace(/[^\d+]/g,""))}">${esc(phoneOf(x))}</a>`:""}</div>`;
  if(x.note)b+=`<div class="lvsub">💬 ${esc(x.note)}</div>`;
@@ -16341,6 +16349,7 @@ function rowHtml(x){
  if(see&&x.status==="returned")b+=`<div class="lvsub" style="color:#b03a2e;font-weight:700">↩️ 退回原因：${esc(x.retNote||"")} <span style="font-weight:400">（${esc(x.retByName||x.retBy||"")}）</span>${mine(x)&&!isAdm()?"　請按「修改後重新送出」":""}</div>`;
  if(see&&Array.isArray(x.edits)&&x.edits.length){const pl=(priv[x.id]||{}).catLog||[];
   b+=`<details class="lvsub lvhist"><summary style="cursor:pointer;color:#7a5200;font-weight:700">📝 送出後修改過 ${x.edits.length} 次（點開看紀錄）</summary><ol style="margin:4px 0 0 18px;padding:0">${x.edits.map(e=>{const cl=pl.find(c=>Math.abs((c.at||0)-(e.at||0))<5000);return `<li>${esc(new Date(e.at||0).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}))} ${esc(e.byName||e.by||"")}${e.st&&e.st!=="pending"?`（原本${esc({returned:"已退回",approved:"已准假",done:"已完成"}[e.st]||e.st)}）`:""}：${esc(chTxt((e.ch||[]).map(c=>c.f==="類別"&&cl?{f:"類別",from:cl.from,to:cl.to}:c)))}</li>`}).join("")}</ol></details>`}
+ if(pin){const t=Number(x.subAt||x.updatedAt||x.createdAt||0);if(t)b+=`<div class="lvsub" style="color:#8a5a00">🕒 送出：${esc(atTxt(t))}</div>`}
  if(see&&x.status==="done")b+=`<div class="lvsub" style="color:#2e6b2e">完成：${esc(x.doneByName||x.doneBy||"")} ${x.doneAt?new Date(x.doneAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):""}</div>`;
  b+=`</div><div class="lva">`;
  if(see&&(!isOff()||byMe(x))){
@@ -16366,7 +16375,8 @@ const CSS=`<style>#lvRoot{font-family:system-ui,"Noto Sans TC",sans-serif;color:
 #lvRoot .lvgrid{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:8px;font-size:14px}#lvRoot .lvgrid>span{font-weight:700}#lvRoot .lvin{border:1px solid #cdbf9e;border-radius:8px;padding:5px 9px;font-size:14px;background:#fffdf8;max-width:100%}
 #lvRoot .lvtip{font-size:12px;color:#7a6f57;margin-left:4px}#lvRoot .lvwarn{margin-top:8px;background:#fdecea;border:1px solid #e6b3ac;color:#9a2f22;border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px}
 #lvRoot .lvday{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;font-size:13px}#lvRoot .lvday>div{background:#fff;border:1px dashed #cdbf9e;border-radius:10px;padding:7px 10px}#lvRoot .lvday ul{margin:4px 0 0;padding-left:18px}#lvRoot .lvnone{color:#8a7f68;margin-top:3px}#lvRoot .lvsrc{font-size:11px;color:#1f6363;background:#e6f4f4;border-radius:999px;padding:0 6px}
-#lvRoot .lvb{font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid}#lvRoot .lvb.ok{color:#2e6b2e;background:#e6f4e1;border-color:#9fcf94}#lvRoot .lvb.wait{color:#8a5a00;background:#fff4cc;border-color:#e6c65c}#lvRoot .lvb.need{color:#b03a2e;background:#fdecea;border-color:#e6b3ac}#lvRoot .lvb.cat{color:#4b3a8a;background:#f1ecff;border-color:#cfc3f0}
+#lvRoot .lvb{font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid}#lvRoot .lvb.ok{color:#2e6b2e;background:#e6f4e1;border-color:#9fcf94}#lvRoot .lvb.wait{color:#8a5a00;background:#fff4cc;border-color:#e6c65c}#lvRoot .lvb.need{color:#b03a2e;background:#fdecea;border-color:#e6b3ac}#lvRoot .lvb.cat{color:#4b3a8a;background:#f1ecff;border-color:#cfc3f0}#lvRoot .lvb.new{color:#fff;background:#d35400;border-color:#d35400}
+#lvRoot .lvpin{border:2px solid #e6a23c;background:#fff8e6;border-radius:14px;padding:8px 10px 4px;margin:6px 0 10px;box-shadow:0 2px 8px rgba(214,140,30,.15)}#lvRoot .lvpinh{font-weight:900;font-size:15px;color:#8a4a00;margin:0 0 2px}#lvRoot .lvpinh span{display:block;font-size:12px;font-weight:700;color:#9a6a2a;margin-top:2px}#lvRoot .lvpin .lvrow:last-child{border-bottom:0}
 #lvRoot .lvmonth{font-weight:900;font-size:15px;margin:14px 0 4px;padding-bottom:3px;border-bottom:2px dashed rgba(200,162,122,.45)}#lvRoot .lvrow{display:grid;grid-template-columns:88px 1fr auto;gap:8px;align-items:start;padding:8px 6px;border-bottom:1px solid #efe6d2;font-size:14px}#lvRoot .lvrow.me{background:#fbf8ef}#lvRoot .lvrow.past{opacity:.6}#lvRoot .lvd b{font-size:15px}#lvRoot .lvname{color:#2f5597}#lvRoot .lvsub{font-size:13px;color:#5a4632;margin-top:2px}#lvRoot .lva{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:330px}
 #lvRoot .lvtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}#lvRoot .lvtab th,#lvRoot .lvtab td{border:1px solid #e3d6b8;padding:5px 8px;text-align:left}#lvRoot .lvtab th{background:#f6f1e4}#lvRoot .lvtab tr.tot td{font-weight:800;background:#fbf8ef}
 #lvRoot .lvpv{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}#lvRoot .lvpvb{background:#fff;border-radius:14px;padding:14px;max-width:820px;width:100%}
@@ -16401,6 +16411,10 @@ function render(){
  let rows=list.filter(x=>okDate(x.date));
  if(scope==="up")rows=rows.filter(x=>x.date>=t0);else if(scope==="mine")rows=rows.filter(mine);else if(scope==="year"){if(!yearSel)yearSel=syOf(t0);rows=rows.filter(x=>mine(x)&&syOf(x.date)===yearSel)}else if(scope==="stat")rows=rows.filter(x=>x.date.slice(0,7)===(statM||t0.slice(0,7)));
  if(adm&&onlyPend)rows=rows.filter(x=>x.status!=="done");
+ /* 管理員：待確認的請假（已上傳假單、待管理員確認；病假已補收據、待管理員完成）固定放在最上面，最新送出的排第一個，下面日期清單就不重複列出 */
+ const sAt=x=>Number(x.subAt||x.updatedAt||x.createdAt||0)||0;
+ const pins=adm&&(scope==="up"||scope==="all")?list.filter(x=>okDate(x.date)&&waitAdm(x)).sort((a,b)=>sAt(b)-sAt(a)||a.date.localeCompare(b.date)):[];
+ if(pins.length){const pi=new Set(pins.map(x=>x.id));rows=rows.filter(x=>!pi.has(x.id))}
  rows.sort((a,b)=>scope==="up"?a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"):b.date.localeCompare(a.date)||String(a.name).localeCompare(String(b.name),"zh-Hant"));
  const pend=list.filter(x=>x.status!=="done").length,myNeed=list.filter(x=>mine(x)&&x.status==="pending"&&!myPics(x).length).length,myNeedR=list.filter(x=>mine(x)&&rcNeed(x)).length,myRet=list.filter(x=>mine(x)&&x.status==="returned").length;
  const byM=[];rows.forEach(x=>{const k=x.date.slice(0,7),g=byM[byM.length-1];if(g&&g.k===k)g.items.push(x);else byM.push({k,items:[x]})});
@@ -16414,8 +16428,9 @@ ${!adm&&myRet?`<div class="lvwarn">↩️ 您有 ${myRet} 筆請假被退回，�
 ${form?formHtml():""}${holiForm&&adm?holiHtml():""}${copy&&!form?copyHtml():""}${canStat()&&scope==="stat"?statHtml():""}${!isOff()&&scope==="year"?yearHtml():""}
 <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px">${chip("up","今天起")}${isOff()?"":chip("mine","我的請假")}${isOff()?"":chip("year","📅 我的年度統計")}${chip("all",`全部（${list.length}）`)}${canStat()?chip("stat","📊 每月統計"):""}<span style="flex:1"></span>${adm?`<button class="lvbtn${holiForm?" on":""}" data-lvholi="1" style="font-size:13px;padding:4px 12px" title="病假收據期限只算上班日：設定學校另外放假的日子">📅 放假日設定</button>　<label style="font-size:13px;font-weight:700;cursor:pointer" title="還沒上傳病假收據的老師，每天第一次開系統時會送系統通知；勾選後也同時傳 LINE"><input type="checkbox" id="lvRcLine" ${rcLineOn()?"checked":""}> 🧾 收據每日提醒也傳 LINE</label>　<label style="font-size:13px;font-weight:700;cursor:pointer"><input type="checkbox" id="lvPend" ${onlyPend?"checked":""}> 只看待完成（${pend}）</label>`:""}</div>
 <div id="lvSt" style="font-size:13px;font-weight:700;color:#375623;min-height:1em">${esc(busy)}</div>
+${pins.length?`<div class="lvpin"><div class="lvpinh">🔔 待您確認的請假（${pins.length} 筆）<span>最新送出的在最上面；按「✅ 完成」或「👍 准假」後，會自動記到老師行事曆</span></div>${pins.map((x,i)=>rowHtml(x,i===0?"new":"pin")).join("")}</div>`:""}
 ${err?`<p style="color:#c0392b;font-weight:700;font-size:13px">無法讀取請假資料（${esc(err)}）</p>`:""}
-${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(rowHtml).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
+${byM.length?byM.map(g=>`<div class="lvmonth">${+g.k.slice(0,4)-1911}年${+g.k.slice(5,7)}月 <small style="font-weight:700;color:#8a7f68">${g.items.length} 筆</small></div>${g.items.map(x=>rowHtml(x)).join("")}`).join(""):`<p style="color:#8a7f68;font-size:14px;margin-top:10px">${scope==="up"?"今天起沒有老師請假。":"沒有請假紀錄。"}</p>`}
 ${pv?pvHtml():""}`;
  if(keep){const n=root.querySelector(keep);if(n&&n.type!=="file"){n.focus();if(sel)try{n.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
