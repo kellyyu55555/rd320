@@ -23,6 +23,7 @@
   window.CAL_ADMINS = ["babyanitacvc@gmail.com"];
   (function () {
     // 'off'：不限制；'all'：檢視全系統（全部唯讀）；'owner'：本身是管理員，只有本人專用頁面唯讀
+    // 'teacher'：管理員「以老師身分瀏覽」預覽，全部唯讀（只記登入紀錄），也不送 LINE／雲端
     window.__viewAllMode = 'off';
     // 檢視模式下仍可寫入：登入紀錄、個人設定、自己的老師資料，以及原本就有權限的特教業務
     const OK_ALL = /^(loginLogs|users|teacherDir|weeklyPrefs|obsPrefs|spedDocs|spedFiles|spedAideDocs)\/|^config\/spedAides$/;
@@ -34,13 +35,14 @@
       const now = Date.now(); if (now - lastToast < 4000) return; lastToast = now;
       try {
         const a = window.__kgApp;
-        if (a && a.showToast) a.showToast('目前是「檢視全系統」唯讀模式，不能新增、修改或刪除', 5000);
+        if (a && a.showToast) a.showToast(window.__viewAllMode === 'teacher' ? '目前是「以老師身分瀏覽」預覽模式，只能看不能存；要編輯請按右上角「切回管理員」' : '目前是「檢視全系統」唯讀模式，不能新增、修改或刪除', 5000);
       } catch (e) {}
     }
     function blocked(path) {
       const m = window.__viewAllMode;
       if (m === 'off') return false;
       if (m === 'owner') return path == null ? false : OWNER_COLS.test(path);
+      if (m === 'teacher') return !(path != null && /^loginLogs\//.test(path));
       if (path != null && (OK_ALL.test(path) || CAL_OK.test(path))) return false;
       try { if (path == null && window.__kgApp && (window.__kgApp.view === 'sped' || window.__kgApp.view === 'calendar' || window.__kgApp.view === 'leave')) return false; } catch (e) {}
       // 請假：檢視全系統帳號可以在請假頁面替老師新增請假（Firestore 規則另外限制只能改自己代填的）
@@ -65,7 +67,7 @@
       const method = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
       const url = String((u && u.url) || u || '');
       const ours = (/script\.google(usercontent)?\.com|\/\.netlify\/functions\//.test(url) && !/\/line-bind(\?|$)/.test(url)) || (!!window.__driveUrl && url === window.__driveUrl);   // 自己的 LINE 綁定不擋
-      if (ours && method !== 'GET' && method !== 'HEAD' && window.__viewAllMode === 'all' && blocked(null)) return Promise.reject(err());
+      if (ours && method !== 'GET' && method !== 'HEAD' && (window.__viewAllMode === 'all' || window.__viewAllMode === 'teacher') && blocked(null)) return Promise.reject(err());
       return f0.apply(this, arguments);
     };
   })();
@@ -380,7 +382,8 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <span class="hidden sm:flex items-center gap-2 text-xs bg-brand-dark/40 rounded-full px-3 py-1">
               <span class="font-num">📅</span><span x-text="todayLabel"></span>
             </span>
-            <span class="hidden md:block text-xs bg-brand-dark/30 rounded-full px-3 py-1" x-text="(isViewAll ? '全系統檢視：' : isAdmin ? '管理者：' : '老師：') + (currentUser.displayName || currentUser.email)"></span>
+            <span class="hidden md:block text-xs bg-brand-dark/30 rounded-full px-3 py-1" x-text="(asTeacher ? '老師視角預覽：' : isViewAll ? '全系統檢視：' : isAdmin ? '管理者：' : '老師：') + (currentUser.displayName || currentUser.email)"></span>
+            <button x-show="canAsTeacher" @click="toggleAsTeacher()" class="text-xs font-bold rounded-full px-3 py-1" :class="asTeacher ? 'bg-amber-300 text-wood-dark hover:bg-amber-200' : 'bg-brand-dark/40 hover:bg-brand-dark/60'" :title="asTeacher ? '回到管理員畫面' : '用一般老師看到的畫面瀏覽系統（唯讀預覽）'" x-text="asTeacher ? '🧑‍🏫 老師視角中 · 切回管理員' : '🧑‍🏫 以老師身分瀏覽'"></button>
             <button x-show="canViewAll" @click="toggleViewAll()" class="text-xs font-bold rounded-full px-3 py-1" :class="isViewAll ? 'bg-amber-300 text-wood-dark hover:bg-amber-200' : 'bg-brand-dark/40 hover:bg-brand-dark/60'" :title="isViewAll ? '切回一般模式，才能編輯自己的資料' : '切換到檢視全系統（唯讀）'" x-text="isViewAll ? '👁️ 檢視全系統中 · 切回一般' : '👁️ 檢視全系統'"></button>
             <button @click="signOutUser" class="text-xs font-bold bg-brand-dark/40 hover:bg-brand-dark/60 rounded-full px-3 py-1">登出</button>
           </div>
@@ -538,6 +541,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
+        <div x-show="asTeacher" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold flex flex-wrap items-center gap-2" style="background:#e8f3ec;border:1px solid #7fb08f;color:#2f5b3d"><span>🧑‍🏫 目前是「以老師身分瀏覽」：畫面和一般老師看到的一樣（只看得到您自己的資料，管理員功能都隱藏）。這是預覽，只能看、不會存任何修改。</span><button @click="toggleAsTeacher()" class="ml-auto px-3 py-1 rounded-full bg-paper border border-wood-light/60 text-wood-dark text-xs font-bold hover:bg-cream">↩ 切回管理員</button></div>
         <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
@@ -2117,7 +2121,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L212</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L213</footer>
     </div>
   </template>
 
@@ -3634,7 +3638,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, homeLineBound: null, homeLineName: '', homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, asTeacher: false, canAsTeacher: false, homeLineBound: null, homeLineName: '', homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -3695,7 +3699,7 @@ function kgApp() {
 
       this.auth.onAuthStateChanged(async (user) => {
         this.unsubs.forEach(fn => fn()); this.unsubs = []; this.calRvPending = []; this.calRvReturned = [];
-        this.currentUser = user; this.isAdmin = false; this.isRealAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false; this.canViewAll = false; window.__viewAllMode = 'off';
+        this.currentUser = user; this.isAdmin = false; this.isRealAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false; this.canViewAll = false; this.asTeacher = false; this.canAsTeacher = false; window.__viewAllMode = 'off';
         this.openGroups = {}; this.itemSearchText = ''; // 每次登入／登出都重置，讓各學習區預設為收合
         this.clearIdleTimer();
         if (user) {
@@ -3727,10 +3731,21 @@ function kgApp() {
               if (!this.isAdmin) { this.isAdmin = true; this.isEditor = false; }
             }
           }
+          // 管理員「以老師身分瀏覽」：畫面當作一般老師（只看自己的資料），全部唯讀
+          {
+            this.canAsTeacher = this.isRealAdmin || this.isOwner;
+            let on = false; try { on = localStorage.getItem('asTeacher') === '1'; } catch (e4) {}
+            if (this.canAsTeacher && on) {
+              this.asTeacher = true; window.__viewAllMode = 'teacher';
+              this.isAdmin = false; this.isRealAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false;
+              try { const md = await this.db.collection('members').doc((user.email || '').trim().toLowerCase()).get(); if (md.exists) this.myName = String(md.data().name || '').trim(); } catch (e5) {}
+              if (!this.myName) this.myName = String(user.displayName || '').trim();
+            }
+          }
           this.view = 'home';
           this.accessState = 'ok'; clearInterval(this.pollTimer);
           if (this.isAdmin && window.__viewAllMode !== 'all') setTimeout(() => this.loadLineUsage(true), 1500);
-          if (!this.isAdmin && !this.isEditor) {
+          if (!this.isAdmin && !this.isEditor && !this.asTeacher) {
             try { this.accessState = await this.checkAccess(user); }
             catch (e) { console.warn('帳號核准檢查失敗，暫以放行處理（請確認 Firestore 規則已加入 members）', e); this.accessState = 'ok'; }
             if (this.accessState === 'pending') this.pollTimer = setInterval(() => this.recheckAccess(), 30000);
@@ -3768,6 +3783,10 @@ function kgApp() {
       const was = this.accessState; this.accessState = st;
       if (st === 'ok' && was !== 'ok') { clearInterval(this.pollTimer); this.subscribeAll(); this.showToast('帳號已核准，歡迎使用 ✅'); }
       else if (st === 'blocked') clearInterval(this.pollTimer);
+    },
+    toggleAsTeacher() {
+      try { localStorage.setItem('asTeacher', this.asTeacher ? '0' : '1'); } catch (e) {}
+      location.reload();
     },
     toggleViewAll() {
       try { localStorage.setItem('viewAllOff', this.isViewAll ? '1' : '0'); } catch (e) {}
@@ -5133,7 +5152,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L212</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L213</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
