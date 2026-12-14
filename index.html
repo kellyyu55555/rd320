@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L219</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L220</footer>
     </div>
   </template>
 
@@ -5168,7 +5168,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L219</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L220</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16517,7 +16517,7 @@ async function slImpRead(f){
  try{const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array"});
   for(const sn of wb.SheetNames){const rs=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true});if(!first&&rs.length)first=rs.slice(0,2).map(r=>r.map(nz).join("｜")).join(" ／ ");
    for(let i=0;i<Math.min(rs.length,20);i++){const H=(rs[i]||[]).map(nz),col=re=>H.findIndex(h=>re.test(h));
-    const n=col(/姓名|名字|教職員|老師/),st=col(/起|開始|始日/);
+    if(H.filter(Boolean).length<3)continue;let n=col(/姓名/);if(n<0)n=col(/名字|教職員|老師/);const st=col(/起始|開始|起日|始日/);
     if(n>=0&&st>=0){rows=rs;hi=i;cN=n;cS=st;cE=col(/結束|迄|止/);cD=col(/天數|日數|天/);cSub=col(/代課|代理/);break}}
    if(rows)break}
   if(!rows){const rs=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:true});
@@ -16527,7 +16527,7 @@ async function slImpRead(f){
  if(!rows)return alert("找不到「特休起始日」或「姓名」欄。\n\n這個檔案前兩列讀到的是：\n"+(first||"（空白）")+"\n\n請確認標題列有：特休起始日、特休結束日、姓名、請假天數、代課老師");
  const ppl=slPeople(),find=n=>ppl.find(o=>slNm(o.name)===n)||(members||[]).map(m=>({k:slKey(m.email),name:String(m.name||"")})).find(o=>slNm(o.name)===n);
  const out=[];
- rows.slice(hi+1).forEach((r,i)=>{const name=slNm(r[cN]);if(!name)return;
+ rows.slice(hi+1).forEach((r,i)=>{const name=slNm(r[cN]);if(!name||/[0-9０-９～~\/]/.test(name))return;   /* 姓名欄是日期、期間等不是人名的列不匯入 */
   const s=slCellDate(r[cS]),e=cE>=0?slCellDate(r[cE])||s:s,days=cD>=0?Number(r[cD])||0:0,sub=cSub>=0?String(r[cSub]||"").trim():"";
   const base={line:hi+i+2,name,sub};
   if(!s||e<s){out.push({...base,date:s||String(r[cS]),st:"bad"});return}
