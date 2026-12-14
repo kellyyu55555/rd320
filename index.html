@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L221</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L222</footer>
     </div>
   </template>
 
@@ -5183,7 +5183,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L221</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L222</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16130,7 +16130,7 @@ function subscribe(){
  unsubs.push(db().collection("teacherCalendar").onSnapshot(s=>{tc=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{}));
  /* 特休：行政帳號、管理員、檢視帳號看全部教職員；老師只讀自己的（文件 ID = 自己的 Email） */
  sl={};sp={};
- if(slAll())unsubs.push(db().collection("staffLeave").onSnapshot(s=>{sl={};s.docs.forEach(d=>sl[d.id]=d.data());render()},e=>console.warn("讀取特休資料失敗",e)));
+ if(slAll())unsubs.push(db().collection("staffLeave").onSnapshot(s=>{sl={};s.docs.forEach(d=>sl[d.id]=d.data());slSeed();render()},e=>console.warn("讀取特休資料失敗",e)));
  else unsubs.push(db().collection("staffLeave").doc(myMail()).onSnapshot(s=>{sl={};if(s.exists)sl[s.id]=s.data();render()},()=>{}));
  if(slEd())unsubs.push(db().collection("staffPay").onSnapshot(s=>{sp={};s.docs.forEach(d=>sp[d.id]=d.data());render()},e=>console.warn("讀取月薪資料失敗",e)));
  unsubs.push(db().collection("config").doc("leaveHolidays").onSnapshot(s=>{setHoli(s.exists?s.data():{});render()},e=>console.warn("讀取放假日設定失敗",e)));
@@ -16417,6 +16417,9 @@ function slCalc(k,doc){
   p.cashOwnH=p.ended&&p.dec==="cash"?p.leftH:0;p.cashInH=p.ended?p.inLeft:0;
   p.cashOwn=p.cashOwnH/8*p.wage;p.cashIn=p.from?p.cashInH/8*p.from.wage:0;
   p.needWage=(p.cashOwnH>0&&!p.wage)||(p.cashInH>0&&p.from&&!p.from.wage);
+  /* 實發金額（管理員或行政手動填，例如「114學年度特休一日折現 1,605 元」）：有填就用實發金額，不用月薪推算 */
+  p.amt=Number((doc.amt||{})[p.s])||0;p.cnote=String((doc.cnote||{})[p.s]||"");
+  if(p.amt>0){p.cashOwn=p.amt;p.cashIn=0;p.needWage=false}
   p.todo=p.ended&&p.leftH>0&&!p.dec;
   carry=p.ended&&p.dec==="defer"?p.leftH:0;from=p});
  /* 只結算最近兩個已結束的特休年度（更早的年度視為系統啟用前已經處理完） */
@@ -16436,9 +16439,9 @@ function slPeople(){
  return [...m.values()].filter(o=>!(al.includes(o.k)&&Object.keys(LV_ALIAS).some(k=>LV_ALIAS[k]===o.k&&has.has(k)))).map(o=>({...o,name:slShow(o)})).filter(o=>!slHide(o)).map(o=>({...o,doc:slWithDraft(o.k,{...(sl[LV_ALIAS[o.k]]||{}),...(sl[o.k]||{})})})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
 /* 修改先暫存（slDraft），按「💾 全部儲存」才一次寫入 */
 let slDraft={};
-const slDirtyN=()=>Object.values(slDraft).reduce((a,d)=>a+Object.keys(d.p).filter(x=>!["dec","paid","adj"].includes(x)).length+["dec","paid","adj"].reduce((b,x)=>b+Object.keys(d.p[x]||{}).length,0)+Object.keys(d.sal).length,0);
+const slDirtyN=()=>Object.values(slDraft).reduce((a,d)=>a+Object.keys(d.p).filter(x=>!["dec","paid","adj","amt","cnote"].includes(x)).length+["dec","paid","adj","amt","cnote"].reduce((b,x)=>b+Object.keys(d.p[x]||{}).length,0)+Object.keys(d.sal).length,0);
 const slSalOf=k=>({...(((sp[k]||{}).sal)||{}),...((slDraft[k]||{}).sal||{})});
-function slWithDraft(k,doc){const d=slDraft[k];if(!d)return doc;const p=d.p,o={...doc,...p};["dec","paid","adj"].forEach(x=>{if(p[x])o[x]={...(doc[x]||{}),...p[x]}});return o}
+function slWithDraft(k,doc){const d=slDraft[k];if(!d)return doc;const p=d.p,o={...doc,...p};["dec","paid","adj","amt","cnote"].forEach(x=>{if(p[x])o[x]={...(doc[x]||{}),...p[x]}});return o}
 function slSet(k,name,f,s,v){const d=slDraft[k]=slDraft[k]||{name,p:{},sal:{}};
  if(f==="sal")d.sal[s]=v;else if(s){d.p[f]=d.p[f]||{};d.p[f][s]=v}else d.p[f]=v;render()}
 async function slSaveAll(){const ks=Object.keys(slDraft);if(!ks.length)return;say("儲存中…");
@@ -16449,6 +16452,15 @@ async function slSaveAll(){const ks=Object.keys(slDraft);if(!ks.length)return;sa
   await b.commit();slDraft={};say("");toast("已全部儲存 ✅");render()}
  catch(e){say("");alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
 window.addEventListener("beforeunload",e=>{if(Object.keys(slDraft).length){e.preventDefault();e.returnValue=""}});
+/* 已經發放的折現先帶入（管理員或行政開特休分頁時寫入一次；要先有到職日）：
+   游雅真 114學年度特休一日折現 1,605 元 → 對應到 114 學年度（到 2026/7/31）以前開始、已結束的最近一個特休年度 */
+const SL_SEED=[{id:"yu114cash",k:"kellyyu1209@gmail.com",name:"游雅真",before:"2026-07-31",amt:1605,note:"114學年度特休一日折現"}];
+let slSeeding=false;
+async function slSeed(){if(!slEd()||slSeeding)return;slSeeding=true;
+ try{for(const x of SL_SEED){const d=sl[x.k];if(!d||!okDate(d.hireDate)||(d.seeds||{})[x.id])continue;
+  const p=slPeriods(d.hireDate,today()).filter(p=>p.e<=today()&&p.s<=x.before).pop();if(!p)continue;
+  await db().collection("staffLeave").doc(x.k).set({email:x.k,name:d.name||x.name,dec:{[p.s]:"cash"},paid:{[p.s]:true},amt:{[p.s]:x.amt},cnote:{[p.s]:x.note},seeds:{[x.id]:true},updatedAt:Date.now(),updatedBy:myMail()},{merge:true})}}
+ catch(e){console.warn("帶入折現紀錄失敗",e)}finally{slSeeding=false}}
 async function slSave(k,name,patch){
  try{await db().collection("staffLeave").doc(k).set({email:k,name:String(name||"").trim(),...patch,updatedAt:Date.now(),updatedBy:myMail()},{merge:true});toast("已儲存 ✅")}
  catch(e){alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
@@ -16474,8 +16486,9 @@ function slDetail(o,c,full){
   let cs="";
   if(full){const any=p.cashOwnH+p.cashInH>0;
    cs=`<td>${ed?`<div class="sls">年度最後一個月月薪 <input type="number" min="0" step="1" class="lvin slnum" style="width:90px" id="slsal_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="sal" data-sls="${p.s}" value="${Number(slSalOf(k)[p.s])||""}" placeholder="月薪"></div>${p.wage?`<div class="sls">一日工資 ${slMoney(p.wage)}</div>`:""}`:""}
-${any?`<div><b>${p.wage||!p.cashOwnH?slMoney(p.cashOwn+p.cashIn):"—"}</b>${p.cashOwnH?`<div class="sls">本年度 ${slH(p.cashOwnH)}${p.wage?` × ${slMoney(p.wage)}`:"（請填月薪）"}</div>`:""}${p.cashInH?`<div class="sls">遞延 ${slH(p.cashInH)}${p.from&&p.from.wage?` × ${slMoney(p.from.wage)}（${p.from.s.slice(0,4)} 年度薪資）`:`（請填 ${p.from?p.from.s.slice(0,4):""} 年度月薪）`}</div>`:""}
-${ed?`<label class="sls" style="cursor:pointer"><input type="checkbox" data-slk="${ka}" data-slf="paid" data-sls="${p.s}" ${p.paid?"checked":""}> 已發放</label>`:p.paid?`<div class="sls">已發放</div>`:""}</div>`:""}</td>`}
+${any||p.amt?`<div><b>${p.amt||p.wage||!p.cashOwnH?slMoney(p.cashOwn+p.cashIn):"—"}</b>${p.amt?`<div class="sls">實發金額${p.cnote?`（${esc(p.cnote)}）`:""}</div>`:""}${p.cashOwnH&&!p.amt?`<div class="sls">本年度 ${slH(p.cashOwnH)}${p.wage?` × ${slMoney(p.wage)}`:"（請填月薪）"}</div>`:""}${p.cashInH&&!p.amt?`<div class="sls">遞延 ${slH(p.cashInH)}${p.from&&p.from.wage?` × ${slMoney(p.from.wage)}（${p.from.s.slice(0,4)} 年度薪資）`:`（請填 ${p.from?p.from.s.slice(0,4):""} 年度月薪）`}</div>`:""}
+${ed?`<label class="sls" style="cursor:pointer"><input type="checkbox" data-slk="${ka}" data-slf="paid" data-sls="${p.s}" ${p.paid?"checked":""}> 已發放</label>`:p.paid?`<div class="sls">已發放</div>`:""}</div>`:""}
+${ed&&p.ended?`<div class="sls">實發金額 <input type="number" min="0" step="1" class="lvin slnum" style="width:80px" id="slamt_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="amt" data-sls="${p.s}" value="${p.amt||""}" placeholder="自動算"></div><div class="sls">說明 <input class="lvin" style="width:150px;padding:2px 4px" id="slcn_${slId(k)}_${p.s}" data-slk="${ka}" data-slf="cnote" data-sls="${p.s}" value="${esc(p.cnote)}" placeholder="例：114學年度特休一日折現"></div>`:""}</td>`}
   return `<tr><td><b>${slRange(p)}</b> ${st}<div class="sls">${p.n?`滿 ${p.n} 年`:"滿 6 個月"}</div></td><td>${p.days} 天</td><td>${inC}</td><td>${used}</td><td>${left}</td><td>${dc}</td>${cs}</tr>`}).join("")}</tbody></table>`}
 function slHtml(){
  const t0=today(),law=`<div class="lvtip" style="margin:4px 0 0">依勞動基準法第 38 條，從到職日起算（週年制）：滿 6 個月 3 天、滿 1 年 7 天、滿 2 年 10 天、滿 3 年 14 天、滿 5 年 15 天、滿 10 年 16 天，之後每年加 1 天，最多 30 天。已休＝請假類別「特休假」（退回的不算，一天以 8 小時計）。只列出目前與最近兩個已結束的特休年度，更早的年度視為已經處理完。特休年度結束還沒休完的，可以<b>遞延一年</b>（下一年度請特休時先扣遞延的天數，到下一年度結束還沒休完就折現），或<b>折算現金</b>；折現金額＝未休天數 × 一日工資（未休那一年度最後一個月的月薪 ÷ 30）。</div>`;
@@ -16581,7 +16594,9 @@ function slChange(t){
  if(f==="dec")return slSet(k,name,"dec",s,t.value);
  if(f==="paid")return slSet(k,name,"paid",s,t.checked);
  if(f==="adj"){const v=Math.max(0,Number(t.value)||0);return slSet(k,name,"adj",s,v)}
- if(f==="sal"){const v=Math.max(0,Math.round(Number(t.value)||0));return slSet(k,name,"sal",s,v)}}
+ if(f==="sal"){const v=Math.max(0,Math.round(Number(t.value)||0));return slSet(k,name,"sal",s,v)}
+ if(f==="amt"){const v=Math.max(0,Math.round(Number(t.value)||0));return slSet(k,name,"amt",s,v)}
+ if(f==="cnote")return slSet(k,name,"cnote",s,String(t.value||"").trim().slice(0,100))}
 
 /* ---------- 畫面 ---------- */
 function stBadge(x){
