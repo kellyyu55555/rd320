@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L225</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L226</footer>
     </div>
   </template>
 
@@ -5183,7 +5183,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L225</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L226</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16209,6 +16209,7 @@ async function submit(){
   F.miss=miss.map(m=>m[0]);
   if(miss.length){render();return alert("還有欄位沒填，請補上後再送出：\n・"+miss.map(m=>m[1]).join("\n・"))}}
  if(F.files.length&&(F.id?myPics(list.find(z=>z.id===F.id)||{}).length:0)+F.files.length>MAXP)return alert(`假單照片最多 ${MAXP} 張`);
+ if(!lvLimitOk(adm?F.email:(F.email||myMail()),date,F.cat,hours,F.id||""))return;
 if(F.cat!=="病假")F.rfiles=[];
 if(F.rfiles.length&&(F.id?myRc(list.find(z=>z.id===F.id)||{}).length:0)+F.rfiles.length>MAXP)return alert(`收據照片最多 ${MAXP} 張`);
  const now=Date.now();
@@ -16271,6 +16272,7 @@ async function doCopy(){
  const taken=onDate(c.date),slot=slotOn(c.date),free=isFree(x);
  if(!adm&&!free&&slot.length)return alert(`${full(c.date)} 已經有${seeAll()?" "+slot.map(z=>tName(z.name)).join("、")+" ":"其他老師"}請假。\n每天只能一位老師請假，第二位起請找管理員新增。`);
  if(taken.some(z=>String(z.email).toLowerCase()===String(x.email).toLowerCase()))return alert(`${tName(x.name)} 在 ${full(c.date)} 已經有請假紀錄了`);
+ if(!lvLimitOk(x.email,c.date,(priv[x.id]||{}).cat||"",hrs(x),""))return;
  const id=adm&&(free||list.some(z=>z.id===c.date))?c.date+"_"+rid():c.date,now=Date.now(),p=priv[x.id]||{};
  try{
   say("複製中…");
@@ -16419,10 +16421,10 @@ const slH=h=>{h=Math.round(h*100)/100;const d=Math.floor(h/8),r=Math.round((h-d*
 const slMoney=n=>"$"+Math.round(n).toLocaleString("en-US");
 const slRange=p=>`${p.s.replace(/-/g,"/")}～${addDays(p.e,-1).replace(/-/g,"/")}`;
 /* 一個人的每一個特休年度：應給、遞延進來、已休、剩餘、處理方式、折現 */
-function slCalc(k,doc){
- const t0=today(),ps=slPeriods(doc.hireDate,t0),dec=doc.dec||{},adj=doc.adj||{},sal=slSalOf(k);
+function slCalc(k,doc,at,excl){
+ const t0=at||today(),ps=slPeriods(doc.hireDate,t0),dec=doc.dec||{},adj=doc.adj||{},sal=slSalOf(k);
  const wage=p=>{const v=Number(sal[p.s]);return v>0?v/30:0};
- const lv=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&(slKey(x.email)===k||slKey(x.email)===LV_ALIAS[k])&&(priv[x.id]||{}).cat==="特休假");
+ const lv=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&(slKey(x.email)===k||slKey(x.email)===LV_ALIAS[k])&&x.id!==excl&&(priv[x.id]||{}).cat==="特休假");
  let carry=0,from=null;
  ps.forEach(p=>{const L=lv.filter(x=>x.date>=p.s&&x.date<p.e);
   p.sysH=L.reduce((a,x)=>a+hrs(x),0);p.pendH=L.filter(x=>x.status==="pending").reduce((a,x)=>a+hrs(x),0);
@@ -16603,6 +16605,46 @@ async function slImpGo(){if(!slImp||!isAdm())return;const R=slImp.rows.filter(x=
    await b.commit();ok+=Math.min(200,R.length-i)}
   say("");slImp=null;toast(`已匯入 ${ok} 筆特休假 ✅`);render()}
  catch(e){say("");alert(`匯入到第 ${ok} 筆失敗：`+perr(e))}}
+/* ---------- 請假天數上限（勞工請假規則、性別平等工作法；以學年度 8/1～7/31 計，一天 8 小時） ----------
+   特休假：不能超過這個特休年度剩下的天數（含遞延）；沒有到職日、未滿 6 個月都不能請
+   事假：一年 14 天（家庭照顧假併入事假）；家庭照顧假：一年 7 天
+   病假（未住院）：一年 30 天；生理假每月 1 天，一年超過 3 天的部分併入病假
+   婚假 8 天、陪產假 7 天
+   老師自己請假：超過就不能送出；管理員、代填帳號：跳出提醒，確定後仍可送出 */
+function lvLimit(email,date,cat,hours,excl){
+ const k=slKey(email);if(!k||!okDate(date)||!cat||!(hours>0))return "";
+ const who=k===myMail()?"您":tName((slPeople().find(o=>o.k===k)||{}).name||"這位老師");
+ const al=LV_ALIAS[k],sy=syOf(date);
+ const mineL=list.filter(x=>okDate(x.date)&&x.status!=="returned"&&x.id!==excl&&(slKey(x.email)===k||(al&&slKey(x.email)===al)));
+ const sum=(cs,f)=>mineL.filter(x=>cs.includes((priv[x.id]||{}).cat)&&(f?f(x):syOf(x.date)===sy)).reduce((a,x)=>a+hrs(x),0);
+ const over=(lim,used)=>used+hours>lim*8;
+ const tell=(rule,used)=>`${rule}\n${who}在 ${sy} 學年度已經請了 ${slH(used)}，這次再請 ${slH(hours)}就會超過。`;
+ if(cat==="特休假"){
+  const o=slPeople().find(x=>x.k===k),doc=(o&&o.doc)||sl[k]||{};
+  if(!okDate(doc.hireDate))return `${who}還沒有設定到職日，系統無法確認特休天數，所以不能請特休假。\n請洽行政（rdrd320320）填寫到職日，或改請其他假別。`;
+  const c=slCalc(k,doc,date,excl),p=c.ps.find(p=>p.s<=date&&date<p.e);
+  if(!p)return `依勞動基準法第 38 條，到職滿 6 個月才有特休（${who}從 ${addM(doc.hireDate,6).replace(/-/g,"/")} 起才有），這一天還沒有特休可以請。\n請改請其他假別。`;
+  const left=p.leftH+p.inLeft;
+  if(hours>left)return `${who}在特休年度 ${slRange(p)} 的特休只剩 ${slH(left)}${p.inH?`（含前一年度遞延）`:""}，這次請 ${slH(hours)}，超過了。\n請改請其他假別，或減少時數。`;
+  return ""}
+ if(cat==="事假"||cat==="家庭照顧假"){
+  const u=sum(["事假","家庭照顧假"]);if(over(14,u))return tell("依勞工請假規則第 7 條，事假一年合計不得超過 14 天（家庭照顧假也併入事假計算）。",u);
+  if(cat==="家庭照顧假"){const v=sum(["家庭照顧假"]);if(over(7,v))return tell("依性別平等工作法第 20 條，家庭照顧假一年不得超過 7 天。",v)}
+  return ""}
+ if(cat==="生理假"){
+  const ym=date.slice(0,7),m=sum(["生理假"],x=>x.date.slice(0,7)===ym);
+  if(m+hours>8)return `依性別平等工作法第 14 條，生理假每個月 1 天。\n${who}在 ${+ym.slice(5)} 月已經請了 ${slH(m)}，這次再請 ${slH(hours)}就會超過。`;}
+ if(cat==="病假"||cat==="生理假"){
+  const mp=sum(["生理假"])+(cat==="生理假"?hours:0),sick=sum(["病假"])+Math.max(0,mp-24)+(cat==="病假"?hours:0);
+  if(sick>30*8)return `依勞工請假規則第 4 條，未住院的病假一年合計不得超過 30 天（生理假一年超過 3 天的部分也併入病假）。\n${who}在 ${sy} 學年度合計已經請了 ${slH(sick-hours)}，這次再請 ${slH(hours)}就會超過。`;
+  return ""}
+ if(cat==="婚假"){const u=sum(["婚假"]);if(over(8,u))return tell("依勞工請假規則第 2 條，婚假是 8 天。",u)}
+ if(cat==="陪產假"){const u=sum(["陪產假"]);if(over(7,u))return tell("依性別平等工作法第 15 條，陪產檢及陪產假是 7 天。",u)}
+ return ""}
+/* 送出前檢查：老師自己請假超過上限就擋下來；管理員、代填帳號跳出提醒，確定後仍可送出。回傳 true＝可以繼續 */
+function lvLimitOk(email,date,cat,hours,excl){const m=lvLimit(email,date,cat,hours,excl);if(!m)return true;
+ if(canFile())return confirm("⚠️ "+m+"\n\n您是管理員／代填帳號，確定仍要送出嗎？");
+ alert("⚠️ 無法送出假單\n\n"+m);return false}
 function slChange(t){
  const k=t.dataset.slk,f=t.dataset.slf,s=t.dataset.sls,o=slPeople().find(x=>x.k===k),name=o?o.name:k.replace(/^nomail:/,"");if(!slEd())return;
  if(f==="hire"){const d=slParseDate(t.value);if(d===null){alert("到職日看不懂，請打成 2020/8/1（西元）或 109/8/1（民國）");const o2=slPeople().find(x=>x.k===k);t.value=(((o2&&o2.doc)||{}).hireDate||"").replace(/-/g,"/");return}
@@ -16640,7 +16682,7 @@ function formHtml(){
 <span>請假老師</span><div>${who}</div>
 <span>日期<b style="color:#c0392b">*</b></span><div><input type="date" data-f="date" class="lvin${mc("date")}" value="${esc(F.date)}" ${F.id?"disabled":""}>${F.id?`<span class="lvtip">日期不能改；填錯請刪除後重新填寫</span>`:`<span class="lvtip">連續請假請一天一筆，送出後可以「複製」到其他日期</span>`}</div>
 </div>
-${dayInfo(F.date,F.id)}
+${dayInfo(F.date,F.id)}${(()=>{const m=lvLimit(canFile()?F.email:(F.email||myMail()),F.date,F.cat,Math.round(Number(F.hours)*2)/2,F.id||"");return m?`<div class="lvwarn" style="white-space:pre-line">⚠️ ${esc(m)}${canFile()?"\n（您是管理員／代填帳號，送出時會再確認一次，仍可以送出）":"\n這樣的假單無法送出。"}</div>`:""})()}
 ${blocked?`<div class="lvwarn">⚠️ ${esc(full(F.date))} 已經有${seeAll()?" "+esc(taken.map(x=>tName(x.name)).join("、"))+" ":"其他老師"}請假。每天只能一位老師請假，第二位起請找管理員新增。</div>`:`
 <div class="lvgrid">
 <span>類別<b style="color:#c0392b">*</b></span><div>${cur&&(priv[cur.id]||{}).catAuto&&!adm?`<b>${esc(F.cat)}</b> <span class="lvtip" style="color:#b03a2e">${esc(priv[cur.id].catAuto)}，已改成事假（只有管理員能改）</span></div><span style="display:none"></span><div style="display:none"><select class="lvin">`:`<select data-f="cat" class="lvin${mc("cat")}">`}${!F.cat?`<option value="">請選擇</option>`:""}${CATS.map(c=>`<option ${c===F.cat?"selected":""}>${c}</option>`).join("")}</select> <span class="lvtip">🔒 只有您和管理員看得到</span></div>
@@ -16808,7 +16850,7 @@ function onChange(e){
  if(t.dataset&&t.dataset.lvup){const fs=[...(t.files||[])];t.value="";return quickUpload(t.dataset.lvup,fs,t.dataset.k)}
  if(form&&t.dataset&&t.dataset.f){
   if(t.dataset.f==="email"){form.email=t.value;const m=(members||[]).find(x=>x.email===t.value);form.name=m?(m.name||m.email):form.name;return render()}
-  form[t.dataset.f]=t.value;if(t.dataset.f==="sub"&&!isTel(form.phone)){const f=subPhone(t.value,form.id);if(f){form.phone=f;return render()}}if(t.dataset.f==="date"||t.dataset.f==="cat")return render()}
+  form[t.dataset.f]=t.value;if(t.dataset.f==="sub"&&!isTel(form.phone)){const f=subPhone(t.value,form.id);if(f){form.phone=f;return render()}}if(t.dataset.f==="date"||t.dataset.f==="cat"||t.dataset.f==="hours")return render()}
 }
 function onKey(e){if(e.key==="Escape"&&pv){pv=null;render()}}
 function mount(){
