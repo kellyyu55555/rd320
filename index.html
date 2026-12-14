@@ -2117,7 +2117,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L211</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L212</footer>
     </div>
   </template>
 
@@ -5133,7 +5133,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L211</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L212</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16358,10 +16358,10 @@ function slCalc(k,doc){
   cashH:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwnH+p.cashInH,0),
   cash:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwn+p.cashIn,0),
   needWage:past.some(p=>!p.paid&&p.needWage)}}
-/* 特休名單：不是教職員的帳號不列入（仁德、mam wang、含「劇」的共用帳號）；帳號名稱改顯示本名 */
+/* 特休名單：不是教職員的帳號不列入（仁德、mam wang、含「劇」的共用帳號、含「測試」的測試帳號）；帳號名稱改顯示本名 */
 const SL_NAME={"pennymint@gmail.com":"黃瓊儀","gina":"解佳蓉","kelly yu":"游雅真","kellyyu1209@gmail.com":"游雅真"};
 const slShow=o=>SL_NAME[o.k]||SL_NAME[String(o.name||"").trim().toLowerCase()]||o.name;
-const slHide=o=>{const n=String(o.name||"").trim().toLowerCase();return n==="仁德"||n==="mam wang"||/劇/.test(n)};
+const slHide=o=>{const n=String(o.name||"").trim().toLowerCase();return n==="仁德"||n==="mam wang"||/劇/.test(n)||/測試/.test(n)};
 function slPeople(){
  const m=new Map();(members||[]).forEach(x=>m.set(slKey(x.email),{k:slKey(x.email),name:String(x.name||x.email).trim()}));
  Object.entries(sl).forEach(([k,v])=>{const o=m.get(k)||{k,name:""};o.name=String(v.name||o.name||k.replace(/^nomail:/,"")).trim();m.set(k,o)});
