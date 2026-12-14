@@ -16356,10 +16356,14 @@ function slCalc(k,doc){
   cashH:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwnH+p.cashInH,0),
   cash:past.filter(p=>!p.paid).reduce((a,p)=>a+p.cashOwn+p.cashIn,0),
   needWage:past.some(p=>!p.paid&&p.needWage)}}
+/* 特休名單：不是教職員的帳號不列入（仁德、mam wang、含「劇」的共用帳號）；帳號名稱改顯示本名 */
+const SL_NAME={"gina":"解佳蓉","kelly yu":"游雅真","kellyyu1209@gmail.com":"游雅真"};
+const slShow=o=>SL_NAME[o.k]||SL_NAME[String(o.name||"").trim().toLowerCase()]||o.name;
+const slHide=o=>{const n=String(o.name||"").trim().toLowerCase();return n==="仁德"||n==="mam wang"||/劇/.test(n)};
 function slPeople(){
  const m=new Map();(members||[]).forEach(x=>m.set(slKey(x.email),{k:slKey(x.email),name:String(x.name||x.email).trim()}));
  Object.entries(sl).forEach(([k,v])=>{const o=m.get(k)||{k,name:""};o.name=String(v.name||o.name||k.replace(/^nomail:/,"")).trim();m.set(k,o)});
- return [...m.values()].map(o=>({...o,doc:sl[o.k]||{}})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
+ return [...m.values()].map(o=>({...o,name:slShow(o)})).filter(o=>!slHide(o)).map(o=>({...o,doc:sl[o.k]||{}})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"))}
 async function slSave(k,name,patch){
  try{await db().collection("staffLeave").doc(k).set({email:k,name:String(name||"").trim(),...patch,updatedAt:Date.now(),updatedBy:myMail()},{merge:true});toast("已儲存 ✅")}
  catch(e){alert("儲存失敗："+perr(e).replace("leaves、leavePrivate、leavePhotos","staffLeave、staffPay"))}}
