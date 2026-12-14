@@ -635,7 +635,8 @@ service cloud.firestore {
     //   - 管理者可以看、修改（已完成／退件、上傳雲端）、刪除全部
     function wsSt(d) { return d.get('status', 'draft'); }
     match /worksheets/{id} {
-      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin())) || viewAll();
+      // 老師：自己的學習單，以及管理員檢視完成（status = done）的學習單（畫面上只列同年段，僅檢視）
+      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin() || resource.data.get('status', '') == 'done')) || viewAll();
       allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
         (isAdmin() || wsSt(request.resource.data) in ['draft', 'submitted']);
       allow update: if isMember() && (isAdmin() ||
@@ -654,7 +655,8 @@ service cloud.firestore {
         (resource.data.uid == request.auth.uid && wsSt(resource.data) != 'done'));
       match /chunks/{c} {
         allow read: if (isMember() && (isAdmin() ||
-          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid)) || viewAll();
+          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid ||
+          get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', '') == 'done')) || viewAll();
         allow write: if isMember() && (isAdmin() ||
           (get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid &&
            (get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done' ||

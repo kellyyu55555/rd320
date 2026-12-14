@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L224</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L225</footer>
     </div>
   </template>
 
@@ -2297,7 +2297,7 @@ function sync(data){
   const uid=d.currentUser&&d.currentUser.uid;
   if(d.db&&uid&&subAccUid!==uid){if(subAcc)subAcc();subAccUid=uid;subAcc=d.db.doc("config/planAccess").onSnapshot(x=>{acc=(x.exists&&x.data())||{};if(d)sync(d);else render()},()=>{acc={}})}
   const pk=uid+"|"+(admin()?"*":myAges().join(",")+"|"+openSems().join(",")+"|"+allT());
-  if(d.db&&uid&&subUid!==pk){if(sub){sub();sub=null}subUid=pk;plans=[];const _ps=(hh,er)=>{const col=d.db.collection("teachingPlans");if(admin())return col.onSnapshot(hh,er);const ag=myAges();if(!ag.length&&!allT())return null;const parts={};const pub=(k,sn)=>{parts[k]=sn;const seen=new Set();hh({docs:[].concat(...Object.values(parts).map(p=>p.docs)).filter(x=>!seen.has(x.id)&&seen.add(x.id)),docChanges:()=>sn.docChanges()})};const us=[].concat(...ag.map(c=>openSems().map(sm=>[c,sm]))).map(([c,sm])=>col.where("cls","==",c).where("sem","==",sm).onSnapshot(sn=>pub(c+"|"+sm,sn),er));if(allT())us.push(col.where("sem","==",ALL_SEM).onSnapshot(sn=>pub("*|"+ALL_SEM,sn),er));return()=>us.forEach(u=>u())};if(root&&root.dataset.init){root.dataset.adm="";}sub=_ps(s=>{plans=s.docs.map(x=>{const o={...x.data(),id:x.id};if(typeof o.name==="string")o.name=o.name.replace(/教學計[畫劃]/g,"課程規劃");return o});try{if(plan&&plan.id&&snap){const c=s.docChanges().find(x=>x.doc.id===plan.id&&x.type==="modified"&&!x.doc.metadata.hasPendingWrites),rec=c&&plans.find(x=>x.id===plan.id);if(rec&&rec.at&&rec.at!==lastAt&&!seenAt.has(rec.at)&&rec.at!==(JSON.parse(snap).at||"")){pendR=normPlan(JSON.parse(JSON.stringify(rec)));pendBy=rec.byName||rec.by||"";setTimeout(collabTick,0)}}}catch(e0){}if(autoPick())render();else if(tab==="list"||tab==="view")render();else if(tab==="plan"&&root.querySelector("#ps"))root.querySelector("#ps").innerHTML=selOpts();else if(tab==="plan"&&admin()&&root.querySelector("#ps")&&!document.activeElement.matches("#ps")){const el=$("#ps");if(el)el.innerHTML=selOpts()}},e=>{plans=[];root.dataset.err=e.code||e.message;if(!root._ea){root._ea=1;alert("無法讀取已存的課程規劃（"+(e.code||e.message)+"）。請確認 Firestore 規則已開放 teachingPlans 集合給登入者讀取。")}if(tab==="list")render()})}
+  if(d.db&&uid&&subUid!==pk){if(sub){sub();sub=null}subUid=pk;plans=[];const _ps=(hh,er)=>{const col=d.db.collection("teachingPlans");if(admin())return col.onSnapshot(hh,er);const ag=myAges();if(!ag.length&&!allT())return null;const parts={};const pub=(k,sn)=>{parts[k]=sn;const seen=new Set();hh({docs:[].concat(...Object.values(parts).map(p=>p.docs)).filter(x=>!seen.has(x.id)&&seen.add(x.id)),docChanges:()=>sn.docChanges()})};const emA=(((acc.ages||{})[meMail()])||[]);const us=[].concat(...ag.map(c=>openSems().map(sm=>[c,sm]))).filter(([c,sm])=>sm===ALL_SEM||emA.includes(c)).map(([c,sm])=>col.where("cls","==",c).where("sem","==",sm).onSnapshot(sn=>pub(c+"|"+sm,sn),er));if(allT())us.push(col.where("sem","==",ALL_SEM).onSnapshot(sn=>pub("*|"+ALL_SEM,sn),er));return()=>us.forEach(u=>u())};if(root&&root.dataset.init){root.dataset.adm="";}sub=_ps(s=>{plans=s.docs.map(x=>{const o={...x.data(),id:x.id};if(typeof o.name==="string")o.name=o.name.replace(/教學計[畫劃]/g,"課程規劃");return o});try{if(plan&&plan.id&&snap){const c=s.docChanges().find(x=>x.doc.id===plan.id&&x.type==="modified"&&!x.doc.metadata.hasPendingWrites),rec=c&&plans.find(x=>x.id===plan.id);if(rec&&rec.at&&rec.at!==lastAt&&!seenAt.has(rec.at)&&rec.at!==(JSON.parse(snap).at||"")){pendR=normPlan(JSON.parse(JSON.stringify(rec)));pendBy=rec.byName||rec.by||"";setTimeout(collabTick,0)}}}catch(e0){}if(autoPick())render();else if(tab==="list"||tab==="view")render();else if(tab==="plan"&&root.querySelector("#ps"))root.querySelector("#ps").innerHTML=selOpts();else if(tab==="plan"&&admin()&&root.querySelector("#ps")&&!document.activeElement.matches("#ps")){const el=$("#ps");if(el)el.innerHTML=selOpts()}},e=>{plans=[];root.dataset.err=e.code||e.message;if(!root._ea){root._ea=1;alert("無法讀取已存的課程規劃（"+(e.code||e.message)+"）。請確認 Firestore 規則已開放 teachingPlans 集合給登入者讀取。")}if(tab==="list")render()})}
   const lu=(d.isAdmin&&uid)?uid:null;if(lu!==subLogUid){if(subLog){subLog();subLog=null}subLogUid=lu;logs=[];delete root.dataset.logErr;if(lu&&d.db)subLog=d.db.collection("teachingPlanLogs").orderBy("createdAt","desc").limit(300).onSnapshot(s=>{logs=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="logs")render()},e=>{root.dataset.logErr=e.code||e.message;if(tab==="logs")render()})}
   if(!root._ud){root._ud=1;let UH=[],UI=-1,UID=null,UT=null;root._uRebase=(B,R)=>{if(UID!==plan.id)return;UH=UH.map(x=>{try{const o=window.RDCollab.merge(B,JSON.parse(x),R);o.id=plan.id;return JSON.stringify(o)}catch(e){return x}});ubtn()};const usn=()=>JSON.stringify(plan);const ucommit=()=>{if(UID!==plan.id){UID=plan.id;UH=[];UI=-1}const s=usn();if(UH[UI]===s)return;UH=UH.slice(0,UI+1);UH.push(s);if(UH.length>150)UH.shift();UI=UH.length-1;ubtn()};const ugo=dir=>{if(tab!=="plan"||!ed())return;clearTimeout(UT);ucommit();const ni=UI+dir;if(ni<0||ni>=UH.length){setLiveSt(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");d&&d.showToast&&d.showToast(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");return}UI=ni;plan=JSON.parse(UH[UI]);lastEdit=Date.now();const y=window.scrollY;rPlan();window.scrollTo(0,y);ubtn();d&&d.showToast&&d.showToast(dir<0?"已復原上一步":"已重做")};const ub=document.createElement("div");ub.id="tp-undo";ub.style.cssText="position:fixed;right:16px;bottom:44px;z-index:60;display:none;gap:8px";ub.innerHTML='<button type="button" title="復原上一步（Ctrl+Z）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↶</button><button type="button" title="重做（Ctrl+Y）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↷</button>';document.body.appendChild(ub);ub.children[0].onclick=()=>ugo(-1);ub.children[1].onclick=()=>ugo(1);const uvis=()=>ed()&&tab==="plan"&&root&&root.offsetParent!==null;function ubtn(){const v=uvis();ub.style.display=v?"flex":"none";if(!v)return;ub.children[0].disabled=UI<=0;ub.children[1].disabled=UI>=UH.length-1;ub.children[0].style.opacity=UI<=0?".45":"1";ub.children[1].style.opacity=UI>=UH.length-1?".45":"1"}setInterval(()=>{if(uvis()){if(UID!==plan.id||UI<0)ucommit();}ubtn()},800);["input","change","click"].forEach(ev=>root.addEventListener(ev,()=>{clearTimeout(UT);UT=setTimeout(ucommit,600)},false));document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||!uvis())return;const t=document.activeElement,ty=t&&(t.tagName==="TEXTAREA"||(t.tagName==="INPUT"&&!/^(checkbox|radio|button|file|date)$/i.test(t.type))||t.isContentEditable);if(ty)return;const k=(e.key||"").toLowerCase();if(k==="z"&&!e.shiftKey){e.preventDefault();ugo(-1)}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();ugo(1)}})}if(!root._lv){root._lv=1;["input","change","keydown"].forEach(ev=>root.addEventListener(ev,e=>{lastEdit=Date.now();if(presP&&ev!=="keydown")presP.edited()},true));setInterval(liveTick,2000);setInterval(collabTick,1000);document.addEventListener("visibilitychange",()=>{if(document.hidden&&ed()&&dirty()&&!liveBusy)liveSave()});window.addEventListener("pagehide",()=>{if(ed()&&dirty()&&!liveBusy)liveSave()})}
   if(!root._tm){root._tm=1;["input","click","keydown","change","mousemove"].forEach(ev=>root.addEventListener(ev,touch,true))}
@@ -5183,7 +5183,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L224</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L225</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -15739,11 +15739,22 @@ function say(m){busy=m;const e=root&&root.querySelector("#wsSt");if(e)e.textCont
 function toast(m){try{D&&D.showToast&&D.showToast(m)}catch(e){}}
 
 /* ---------- 資料 ---------- */
+/* 同年段：老師的班級（老師／班級組合）→ 年齡層（課程規劃「老師權限」的班級年齡層）→ 學習單年齡層 */
+let clsAges={},caUnsub=null;
+const CLS_AGE_DEF={"仙草花班":"兩歲專班","幸運草班":"兩歲專班","兩歲專班":"兩歲專班"};
+const GRADES={"中大混齡班":["中班","大班"],"小中混齡班":["小班","中班"],"兩歲專班":["兩歲專班"]};
+function myGrades(){if(isAdm()||!D||!D.myPairClasses)return [];const m={...CLS_AGE_DEF,...clsAges};return [...new Set(D.myPairClasses().flatMap(c=>GRADES[m[c]]||[]))].filter(a=>AGES.includes(a))}
 function subscribe(){
- const u=me();if(!u)return;const k=u.uid+"|"+(isAdm()?"a":"t");if(k===subKey&&unsub)return;
+ const u=me();if(!u)return;
+ if(!isAdm()&&!caUnsub)caUnsub=db().collection("config").doc("planAccess").onSnapshot(d=>{clsAges=(d.exists&&d.data().clsAges)||{};subscribe()},()=>{});
+ const gs=myGrades(),k=u.uid+"|"+(isAdm()?"a":"t")+"|"+gs.join(",");if(k===subKey&&unsub)return;
  if(unsub)unsub();subKey=k;err="";
- const ref=isAdm()?db().collection(COL):db().collection(COL).where("uid","==",u.uid);
- unsub=ref.onSnapshot(s=>{err="";list=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{err=perr(e);render()});
+ const col=db().collection(COL);
+ /* 老師：自己的學習單＋同年段已完成（管理員檢視過）的學習單（只能檢視） */
+ const qs=isAdm()?[["all",col]]:[["mine",col.where("uid","==",u.uid)]].concat(gs.map(a=>["g:"+a,col.where("age","==",a).where("status","==","done")]));
+ const parts={};
+ const us=qs.map(([kk,ref])=>ref.onSnapshot(sn=>{parts[kk]=sn;err="";const m=new Map();Object.values(parts).forEach(x=>x.docs.forEach(d=>m.set(d.id,{id:d.id,...d.data()})));list=[...m.values()];render()},e=>{err=perr(e);render()}));
+ unsub=()=>us.forEach(f=>f());
  /* 雲端資料夾網址只有管理員讀得到（firestore.rules 也擋住非管理員） */
  if(isAdm()&&!fUnsub)fUnsub=db().collection("settings").doc("worksheets").onSnapshot(d=>{const x=d.exists?d.data():{};folder=x.folder||"";folders=x.folders||{};render()},()=>{});
 }
@@ -15903,7 +15914,7 @@ async function upDrive(id,btn){
 /* ---------- 畫面 ---------- */
 function badge(x){const r=ST[x.status||"draft"]||ST.draft;return ` <span style="font-size:12px;font-weight:800;color:${r[1]};background:${r[2]};border:1px solid ${r[3]};border-radius:999px;padding:1px 8px;white-space:nowrap">${r[0]}</span>`}
 function info(x){
- let s=`<span style="font-size:12px;color:#7a6f57">${x.cls?esc(x.cls)+"　｜　":""}${isAdm()?"送出者：<b style=\"color:#2f5597\">"+esc(owner(x))+"</b>　｜　":""}${x.kind==="link"?"🔗 連結":"📕 PDF"+(x.size?"（"+fsize(x.size)+"）":"")}${x.subAt?"　｜　送出："+fmt(x.subAt):""}${x.submitCount>1?"（第"+x.submitCount+"次）":""}</span>`;
+ let s=`<span style="font-size:12px;color:#7a6f57">${x.cls?esc(x.cls)+"　｜　":""}${isAdm()?"送出者：<b style=\"color:#2f5597\">"+esc(owner(x))+"</b>　｜　":x.uid!==(me()||{}).uid?"<b style=\"color:#2f5597\">"+esc(owner(x))+"・同年段（僅檢視）</b>　｜　":""}${x.kind==="link"?"🔗 連結":"📕 PDF"+(x.size?"（"+fsize(x.size)+"）":"")}${x.subAt?"　｜　送出："+fmt(x.subAt):""}${x.submitCount>1?"（第"+x.submitCount+"次）":""}</span>`;
  if(x.note)s+=`<div style="font-size:12px;color:#5a4632;margin-top:2px">💬 ${esc(x.note)}</div>`;
  if(x.status==="returned")s+=`<div style="font-size:12px;color:#b03a2e;font-weight:700;margin-top:2px">退件原因：<span style="font-weight:400">（${esc(x.rvByName||x.rvBy||"")} ${fmt(x.rvAt)}）</span>${inl&&inl.at==="list"&&inl.id===x.id?"":`<div style="white-space:pre-wrap;margin:2px 0 0 0;padding-left:8px;border-left:3px solid #e6b3ac">${esc(x.rvNote||"")}</div>`}${isAdm()?`　<button class="ffbtn" data-wsrvedit="${x.id}" style="font-size:11px;padding:1px 7px">✏️ 編輯說明</button>`:"　請按「✏️ 修改後重新送出」"}</div>`;
  if(inl&&inl.at==="list"&&inl.id===x.id)s+=inlBox();
@@ -15940,6 +15951,7 @@ function formHtml(){
 function render(){
  if(!root)return;
  const adm=isAdm(),me0=me();if(!me0){root.innerHTML="";return}
+ if(!adm&&unsub&&subKey!==me0.uid+"|t|"+myGrades().join(","))setTimeout(subscribe,0); /* 老師／班級組合載入後補訂閱同年段 */
  const qq=q.trim().toLowerCase();
  /* 類別、年齡層按鈕上的數字算全部學習單（含已完成）；列表預設不顯示「已完成」（還要老師補 PDF、或老師已補上待存雲端的除外）；選「已完成」或「全部（含已完成）」才看得到 */
  const vis=x=>stF||x.status!=="done"||(x.needFile&&needF(x))||(x.fileNew&&x.chunks&&!x.driveAt);
