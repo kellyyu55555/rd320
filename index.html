@@ -2122,7 +2122,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L220</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L221</footer>
     </div>
   </template>
 
@@ -2261,7 +2261,11 @@ function ageLabel(c){return{"兩歲專班":"兩歲專班","小中混齡班":"中
 /* 依年齡層開放：config/planAccess.ages = { 老師Email: ["兩歲專班", ...] }；管理員／編輯者可看全部 */
 let acc={},subAcc=null,subAccUid=null,accDir=null;
 const meMail=()=>String(((d&&d.currentUser)||{}).email||"").toLowerCase();
-const myAges=()=>admin()?CLS.slice():(((acc.ages||{})[meMail()])||[]).filter(c=>CLS.includes(c));
+/* 班級 → 年齡層（config/planAccess.clsAges 可在「老師權限」調整）；老師只看得到自己班級（老師／班級組合）年齡層的課程規劃 */
+const CLS_AGE_DEF={"仙草花班":"兩歲專班","幸運草班":"兩歲專班","兩歲專班":"兩歲專班"};
+const clsAgeMap=()=>({...CLS_AGE_DEF,...(acc.clsAges||{})});
+const grpAges=()=>{const cs=(d&&d.myPairClasses)?d.myPairClasses():[],m=clsAgeMap();return [...new Set(cs.map(c=>m[c]).filter(c=>CLS.includes(c)))]};
+const myAges=()=>{if(admin())return CLS.slice();const g=grpAges();return g.length?g:(((acc.ages||{})[meMail()])||[]).filter(c=>CLS.includes(c))};
 /* 115學年度下學期：開放全部老師（所有年齡層）檢視、編輯；列印／匯出 PDF 仍只限管理員與原本被開放該年齡層的老師 */
 const ALL_SEM="115學年度下學期";
 const allT=()=>!!(d&&d.currentUser)&&!(d&&d.restrictedPW);
@@ -2271,7 +2275,7 @@ const canCls=c=>admin()||myAges().includes(c);
 const SEM_DEF=["115學年度下學期"];
 const openSems=()=>(Array.isArray(acc.sems)&&acc.sems.length?acc.sems:SEM_DEF);
 const canPlanOld=p=>admin()||(!!p&&canCls(p.cls)&&openSems().includes(p.sem));
-const canPlan=p=>canPlanOld(p)||(!!p&&allT()&&p.sem===ALL_SEM);
+const canPlan=p=>canPlanOld(p)||(!!p&&allT()&&p.sem===ALL_SEM&&(!grpAges().length||canCls(p.cls)));
 const canPrint=p=>canPlanOld(p);
 const showP115=()=>admin()||!!acc.showP115;
 /* 老師進入「計畫編輯」時，如果還是空白新計畫，自動開啟管理員已編好的同年齡層、同學期計畫 */
@@ -2744,19 +2748,23 @@ async function rAcc(){
  if(!accDir){try{const sn=await d.db.collection("teacherDir").get();accDir=sn.docs.map(x=>x.data()).filter(x=>x&&x.email)}catch(e){accDir=[]}}
  if(tab!=="acc")return;
  const ages=JSON.parse(JSON.stringify(acc.ages||{}));
+ const CLA=[...new Set(["梔子花班","風鈴草班","山茶花班","幸運草班","仙草花班"].concat((d.classes||[]),Object.keys(acc.clsAges||{})).map(x=>String(x||"").trim()).filter(x=>x&&!CLS.includes(x)))];
  const emails=[...new Set(accDir.map(x=>String(x.email).toLowerCase()).concat(Object.keys(ages)))].sort();
  const info=e=>accDir.find(x=>String(x.email).toLowerCase()===e)||{};
  const row=e=>{const i=info(e),a=ages[e]||[];return `<tr data-e="${esc(e)}"><td>${esc(i.name||"")}</td><td style="font-size:12px">${esc(e)}</td><td style="font-size:12px">${esc((i.classes||[]).join("、"))}</td>${CLS.map(c=>`<td style="text-align:center"><input type="checkbox" data-ac="${esc(c)}" ${a.includes(c)?"checked":""}></td>`).join("")}</tr>`};
  body(`<div class="pu-card"><b>👥 課程規劃老師權限</b><p class="pu-m">先勾選要開放的學期，再勾選每位老師可以<b>檢視和編輯</b>的年齡層；老師只看得到「開放的學期 × 自己的年齡層」的課程規劃，沒勾的老師看不到。管理員和編輯者不受限制，可以看全部。改完請按「儲存權限」。</p>
 <div class="pu-row" style="margin-top:6px"><b>開放的學期</b>${[...new Set(SEM_DEF.concat(openSems(),plans.map(p=>p.sem).filter(Boolean)))].sort().reverse().map(sm=>`<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><input type="checkbox" data-sm="${esc(sm)}" ${openSems().includes(sm)?"checked":""}>${esc(sm)}</label>`).join("")}</div>
 <div class="pu-row"><label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="accP115" ${acc.showP115?"checked":""}>也讓老師看「📁 115學年上學期課程規劃」PDF（依年齡層）</label></div>
+<div class="pu-row" style="margin-top:8px"><b>班級的年齡層</b><span class="pu-m">老師只看得到自己班級（管理者後台「老師／班級組合」）年齡層的課程規劃；班級沒設定年齡層時，照下面表格勾選的權限。</span></div>
+<div class="pu-row" id="accCls">${CLA.map(c=>`<label style="display:inline-flex;align-items:center;gap:4px;margin-right:12px">${esc(c)}<select data-ca="${esc(c)}"><option value="">（未設定）</option>${CLS.map(a=>`<option value="${esc(a)}" ${clsAgeMap()[c]===a?"selected":""}>${esc(ageLabel(a))}</option>`).join("")}</select></label>`).join("")}</div>
 <div style="overflow-x:auto"><table class="pu-acc" style="width:100%;border-collapse:collapse;margin-top:6px"><thead><tr><th>老師</th><th>Email</th><th>班級</th>${CLS.map(c=>`<th>${esc(ageLabel(c))}</th>`).join("")}</tr></thead><tbody id="accB">${emails.map(row).join("")||'<tr><td colspan="6" class="pu-m">還沒有老師名單，請在下面輸入 Email 新增</td></tr>'}</tbody></table></div>
 <div class="pu-row" style="margin-top:8px"><input id="accNew" placeholder="新增老師 Email" style="min-width:240px"><button id="accAdd">＋ 新增</button><span style="flex:1"></span><button class="pu-p" id="accSave">💾 儲存權限</button><span class="pu-m" id="accSt"></span></div></div>
 <style>#planRoot .pu-acc th,#planRoot .pu-acc td{border:1px solid #e3d9c2;padding:5px 8px}#planRoot .pu-acc th{background:#f6f1e4}</style>`);
  $("#accAdd").onclick=()=>{const e=$("#accNew").value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){alert("請輸入正確的 Email");return}if($(`#accB tr[data-e="${CSS.escape(e)}"]`)){alert("名單裡已經有這位老師");return}const tb=$("#accB");if(tb.querySelector("td[colspan]"))tb.innerHTML="";tb.insertAdjacentHTML("beforeend",row(e));$("#accNew").value=""};
  $("#accSave").onclick=async()=>{const o={};$$("#accB tr[data-e]").forEach(tr=>{const a=[...tr.querySelectorAll("[data-ac]")].filter(x=>x.checked).map(x=>x.dataset.ac);if(a.length)o[tr.dataset.e]=a});
   const st=$("#accSt");st.textContent="儲存中…";try{const sms=[...root.querySelectorAll("[data-sm]")].filter(x=>x.checked).map(x=>x.dataset.sm);if(!sms.length){st.textContent="";alert("請至少勾選一個開放的學期");return}
-  await d.db.doc("config/planAccess").set({ages:o,sems:sms,showP115:!!($("#accP115")&&$("#accP115").checked),updatedAt:Date.now(),updatedBy:meMail()});st.textContent="已儲存 ✓";d.showToast&&d.showToast("老師權限已儲存")}catch(e){st.textContent="";alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請先發布 firestore.rules）":(e.message||e)))}};
+  const ca={};root.querySelectorAll("[data-ca]").forEach(x=>{if(x.value)ca[x.dataset.ca]=x.value});
+  await d.db.doc("config/planAccess").set({ages:o,clsAges:ca,sems:sms,showP115:!!($("#accP115")&&$("#accP115").checked),updatedAt:Date.now(),updatedBy:meMail()});st.textContent="已儲存 ✓";d.showToast&&d.showToast("老師權限已儲存")}catch(e){st.textContent="";alert("儲存失敗："+(e.code==="permission-denied"?"沒有權限（請先發布 firestore.rules）":(e.message||e)))}};
 }
 function rP115(){
  const K2C={two:"兩歲專班",xz:"小中混齡班",zd:"中大混齡班"},DOCS=P115.docs.filter(x=>canCls(K2C[x[0]]));
@@ -3078,11 +3086,11 @@ const LINE_COOLDOWN=60*60*1000;
 const lineMsg=r=>{if(!r)return"LINE 通知失敗（沒有回應）";if(r.noBinding)return"這位老師尚未綁定 LINE，所以沒有傳 LINE（請她在「🏠 目錄」按「取得綁定碼」完成綁定）。";if((r.errors||[]).some(x=>x&&x.status===429)||String(r.detail||"").indexOf("monthly limit")>=0||String(r.error||"").indexOf("monthly limit")>=0)return"本月 LINE 訊息額度已用完（免費方案每月 200 則），要等下個月 1 號重置，或升級官方帳號方案。系統內的狀態和說明已經存好，老師開啟系統就看得到。";if(r.error)return"LINE 通知沒有送出："+r.error+(r.detail?"（"+r.detail+"）":"");if(r.sent>0)return"已傳 LINE 通知給老師 ✅";return"LINE 通知沒有送出："+JSON.stringify(r.errors||r).slice(0,160)};
 const myEmail=()=>String(((d&&d.currentUser)||{}).email||"").toLowerCase();
 const myNm=()=>String((d&&d.myName)||((d&&d.currentUser)||{}).displayName||((d&&d.currentUser)||{}).email||"").replace(/[\\\/:*?"<>|]/g,"").trim();
-function resubCls(){if(!d||d.isAdmin)return;const c=col(),cl=[...new Set(dirCl.concat(pairCls()))];Object.keys(subC).forEach(k=>{if(!cl.includes(k)){try{subC[k]()}catch(e){}delete subC[k];delete clsMap[k]}});cl.forEach(k=>{if(subC[k])return;subC[k]=c.where("cls","==",k).where("status","==","reviewed").onSnapshot(s=>{clsMap[k]=s.docs.map(x=>({...x.data(),id:x.id,_cls:1}));logsCls=[].concat(...Object.values(clsMap));mergeLogs();if(!cur)render()},()=>{})});logsCls=[].concat(...Object.values(clsMap));mergeLogs();if(!cur)render()}
+function resubCls(){if(!d||d.isAdmin)return;const c=col(),cl=[...new Set((window.__viewAllMode==="teacher"?[]:dirCl).concat(pairCls()))]; /* 以老師身分瀏覽：只用「老師／班級組合」的班級 */Object.keys(subC).forEach(k=>{if(!cl.includes(k)){try{subC[k]()}catch(e){}delete subC[k];delete clsMap[k]}});cl.forEach(k=>{if(subC[k])return;subC[k]=c.where("cls","==",k).where("status","==","reviewed").onSnapshot(s=>{clsMap[k]=s.docs.map(x=>({...x.data(),id:x.id,_cls:1}));logsCls=[].concat(...Object.values(clsMap));mergeLogs();if(!cur)render()},()=>{})});logsCls=[].concat(...Object.values(clsMap));mergeLogs();if(!cur)render()}
 function askClass(){const em=myEmail(),nm=tName()||em;if(!reqSent){reqSent=true;try{d.notifyAdmin&&d.notifyAdmin("老師需要設定班級",`${nm}（${em}）在「管理者後台 → 班級老師 → 老師／班級組合」裡還沒有組合，無法新增週誌／班刊。請幫她新增「${nm}／班級」的組合。`)}catch(e){}}
  alert("管理員還沒設定您帶的班級（管理者後台的「老師／班級組合」），所以還不能新增週誌或班刊。\n\n已經通知管理員幫您設定，設定好之後就可以新增了。")}
 function mergeLogs(){const ids=new Set(logsOwn.map(x=>x.id)),hid=new Set((prefs&&prefs.hiddenShared)||[]);logs=logsOwn.concat(logsShr.filter(x=>!ids.has(x.id)&&!hid.has(x.id)));logs.forEach(x=>ids.add(x.id));logs=logs.concat(logsCls.filter(x=>!ids.has(x.id)&&(ids.add(x.id),true)))}
-async function dirTouch(){try{const em=myEmail();if(!d||!d.db||!em)return;const cl=[...new Set(logsOwn.map(l=>l.cls).concat([(prefs||{}).cls]).concat(d.isAdmin?[]:pairCls()).filter(Boolean))].sort(),nm=String(d.myName||(d.currentUser||{}).displayName||"").trim(),k=em+"|"+nm+"|"+cl.join(",");if(k===dirKey)return;dirKey=k;await d.db.collection("teacherDir").doc(em).set({email:em,name:nm,classes:cl,uid:(d.currentUser||{}).uid||"",updatedAt:Date.now()},{merge:true})}catch(e){dirKey=""}}
+async function dirTouch(){try{const em=myEmail();if(!d||!d.db||!em)return;const myUid=(d.currentUser||{}).uid;const cl=[...new Set(logsOwn.filter(l=>!d.isAdmin||l.uid===myUid).map(l=>l.cls).concat([(prefs||{}).cls]).concat(d.isAdmin?[]:pairCls()).filter(Boolean))].sort(),nm=String(d.myName||(d.currentUser||{}).displayName||"").trim(),k=em+"|"+nm+"|"+cl.join(",");if(k===dirKey)return;dirKey=k;await d.db.collection("teacherDir").doc(em).set({email:em,name:nm,classes:cl,uid:(d.currentUser||{}).uid||"",updatedAt:Date.now()},{merge:true})}catch(e){dirKey=""}}
 const RTM="<!--rt-->";
 const STRAT_DEF=RTM+"<div>● 說明：</div><div><br></div><div>● 發展(疑似)調整策略：</div>";
 const SOPTS=["幼兒喜好應用","口語提示","同儕支持","成人支持","幼兒喜好運用","活動簡化","素材調整","環境支持","隱性支持"];
@@ -5168,7 +5176,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L220</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L221</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
