@@ -541,7 +541,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
       </header>
 
       <main class="max-w-6xl mx-auto px-5 mt-6">
-        <div x-show="asTeacher" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold flex flex-wrap items-center gap-2" style="background:#e8f3ec;border:1px solid #7fb08f;color:#2f5b3d"><span>🧑‍🏫 目前是「以老師身分瀏覽」：畫面和一般老師看到的一樣（只看得到您自己的資料，管理員功能都隱藏）。這是預覽，只能看、不會存任何修改。</span><button @click="toggleAsTeacher()" class="ml-auto px-3 py-1 rounded-full bg-paper border border-wood-light/60 text-wood-dark text-xs font-bold hover:bg-cream">↩ 切回管理員</button></div>
+        <div x-show="asTeacher" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold flex flex-wrap items-center gap-2" style="background:#e8f3ec;border:1px solid #7fb08f;color:#2f5b3d"><span>🧑‍🏫 目前是「以老師身分瀏覽」：畫面和一般老師看到的一樣（只看得到您自己的資料，管理員功能都隱藏）。這是預覽，只能看、不會存任何修改。</span><label class="flex items-center gap-1" title="用這個班級老師的身分預覽（特教業務、各式表格只看得到這個班的資料）">預覽班級：<select class="rounded-full border border-wood-light/60 bg-paper px-2 py-0.5 text-xs font-bold text-wood-dark" :value="asTeacherCls" @change="setAsTeacherCls($event.target.value)"><option value="">（我自己的班級）</option><template x-for="c in driveClassList" :key="'atc_'+c"><option :value="c" x-text="c" :selected="c===asTeacherCls"></option></template></select></label><button @click="toggleAsTeacher()" class="ml-auto px-3 py-1 rounded-full bg-paper border border-wood-light/60 text-wood-dark text-xs font-bold hover:bg-cream">↩ 切回管理員</button></div>
         <div x-show="isViewAll" class="mb-4 rounded-2xl px-4 py-2 text-sm font-bold" style="background:#fff4cc;border:1px solid #e6c65c;color:#6b4f00">👁️ 目前是「檢視全系統」模式：所有功能與資料都看得到（本人專用除外），但只能檢視，不能新增、修改或刪除（特教業務維持原本可編輯；行事曆擁有完整權限，可新增、修改、刪除、開放）。要做自己的工作，請按右上角「切回一般」。</div>
 
         <!-- ============ 目錄 ============ -->
@@ -2121,7 +2121,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L215</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1214-L216</footer>
     </div>
   </template>
 
@@ -3638,7 +3638,7 @@ function kgApp() {
     itemFormOpen: false, categoryFormOpen: false, publisherPanelOpen: false, selectedTeacherName: '',
     lamQ: '', lamFrom: '', lamTo: '', lamStatus: 'all', lamShowAll: false,
     notifPerm: (window.Notification ? Notification.permission : 'unsupported'), baseTitle: '', titleTimer: null, audioCtx: null,
-    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, asTeacher: false, canAsTeacher: false, homeLineBound: null, homeLineName: '', homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
+    spedPending: [], spedReturned: [], worksheetPending: [], worksheetReturned: [], leavePending: [], leaveNeedPic: [], leaveNeedRc: [], _lvDocs: {}, _lvSick: {}, calRvPending: [], calRvReturned: [], spedDue: 0, spedDueTxt: '', isEditor: false, isOwner: false, isStuViewer: false, isViewAll: false, canViewAll: false, asTeacher: false, asTeacherCls: '', canAsTeacher: false, homeLineBound: null, homeLineName: '', homeLineAsked: false, weeklyMode: 'mine', myName: '', lineUsage: null, driveUrl: '', driveFolder: '', driveUrlInput: '', driveFolderInput: '', driveFolders: {}, driveFolderIn: {}, drivePlanFolder: '', drivePlanFolderInput: '', formsFolder: '', formsFolderInput: '', blankForms: [], formQ: '', formCatSel: '', formUpName: '', formUpCat: '', formUpCount: 0, formBusy: false, formBusyMsg: '', accessState: 'checking', submittedWeekly: [], healthPending: [], members: [], newMemberEmail: '', newMemberName: '', memberQ: '', pollTimer: null,
     teacherPick: '', pairs: [], newPairTeacher: '', newPairClass: '', pairPick: '',
     genres: ['遊戲書','韻文','故事','散文','知識概念','文化類'], cultureSubs: ['新年','母親節','端午節','中秋節','聖誕節'],
     exportGenres: [], exportSubs: [], classifyAll: false, classifyMore: false,
@@ -3737,6 +3737,7 @@ function kgApp() {
             let on = false; try { on = localStorage.getItem('asTeacher') === '1'; } catch (e4) {}
             if (this.canAsTeacher && on) {
               this.asTeacher = true; window.__viewAllMode = 'teacher';
+              try { this.asTeacherCls = localStorage.getItem('asTeacherCls') || ''; } catch (e6) {} window.__asTeacherCls = this.asTeacherCls;
               this.isAdmin = false; this.isRealAdmin = false; this.isEditor = false; this.isOwner = false; this.isStuViewer = false; this.isViewAll = false;
               try { const md = await this.db.collection('members').doc((user.email || '').trim().toLowerCase()).get(); if (md.exists) this.myName = String(md.data().name || '').trim(); } catch (e5) {}
               if (!this.myName) this.myName = String(user.displayName || '').trim();
@@ -3786,6 +3787,10 @@ function kgApp() {
     },
     toggleAsTeacher() {
       try { localStorage.setItem('asTeacher', this.asTeacher ? '0' : '1'); } catch (e) {}
+      location.reload();
+    },
+    setAsTeacherCls(c) {
+      try { localStorage.setItem('asTeacherCls', c || ''); } catch (e) {}
       location.reload();
     },
     toggleViewAll() {
@@ -5152,7 +5157,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L215</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1214-L216</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -14486,6 +14491,7 @@ async function subscribe(){
  if(Date.now()-myClsAt>300000){myClsAt=Date.now();
   try{if(adm){const sn=await db().collection("teacherDir").get();allCls=[...new Set(sn.docs.flatMap(x=>(x.data().classes||[]).map(String)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant-TW"))}
    else{const t=await db().collection("teacherDir").doc(String(u.email||"").toLowerCase()).get();myCls=((t.exists&&t.data().classes)||[]).map(String).filter(Boolean)}}catch(e){}}
+ if(!adm&&window.__viewAllMode==="teacher"&&window.__asTeacherCls)myCls=[String(window.__asTeacherCls)]; /* 以老師身分瀏覽：管理員選的預覽班級 */
  const key=u.uid+"|"+adm+"|"+myCls.join(",");if(unsub&&subUid===key)return;
  if(unsub)unsub();subUid=key;subAdm=adm;
  const err=e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()};
@@ -14889,6 +14895,7 @@ function mineVis(x,uid){const c=sCls(x);return c?myKeys().includes(c):x.uid===ui
 async function subscribe(){
  const u=me();if(!u)return;const adm=isAdm();
  if(!adm&&Date.now()-myClsAt>300000){myClsAt=Date.now();try{const t=await db().collection("teacherDir").doc(String(u.email||"").toLowerCase()).get();myCls=((t.exists&&t.data().classes)||[]).map(String).filter(Boolean)}catch(e){myCls=[]}}
+ if(!adm&&window.__viewAllMode==="teacher"&&window.__asTeacherCls)myCls=[String(window.__asTeacherCls)]; /* 以老師身分瀏覽：管理員選的預覽班級 */
  const key=u.uid+"|"+adm+"|"+myCls.join(",");if(unsub&&subUid===key)return;
  if(unsub)unsub();subUid=key;subAdm=adm;
  const err=e=>{listErr=(e&&e.code==="permission-denied")?"讀取不到線上表格：請管理員到 Firebase 主控台更新「firestore.rules」權限規則。":"讀取線上表格發生問題（"+(e.code||e.message)+"）";if(!cur)renderList()};
@@ -15196,7 +15203,7 @@ function dueRows(t,all){
 function allCls(){if(!isAdm())return myKeys().sort(zhCmp);const s=new Set(docs.filter(x=>x.tpl==="sped").map(sCls).filter(Boolean));myCls.forEach(c=>{const k=clsKey({cls:c});if(k)s.add(k)});return [...s].sort(zhCmp)}
 function clsBarHtml(){
  const cs=allCls(),adm=isAdm();
- if(!adm&&!cs.length)return `<div class="ffcard" style="margin-bottom:10px;font-size:15px;color:#b03a2e"><b>🏫 班級頁面</b>　管理員還沒設定您的班級，所以看不到班級的輔導紀錄與幼兒名單。請管理員到「帳號管理」設定您的班級。</div>`;
+ if(!adm&&!cs.length)return `<div class="ffcard" style="margin-bottom:10px;font-size:15px;color:#b03a2e"><b>🏫 班級頁面</b>　管理員還沒設定您的班級，所以看不到班級的輔導紀錄與幼兒名單。請管理員到「帳號管理」設定您的班級。${window.__viewAllMode==="teacher"?"（以老師身分瀏覽時，可以在上方「預覽班級」選一個班）":""}</div>`;
  if(!cs.length)return "";if(clsF&&!cs.includes(clsF))clsF="";if(!adm&&cs.length===1)clsF=cs[0];
  const t=dueTarget(),bad=dueRows(t).filter(r=>r.st!=="ok"),n=c=>docs.filter(x=>x.tpl==="sped"&&sCls(x)===c).length;
  const chip=(c,lb)=>{const k=bad.filter(r=>!c||r.cls===c).length;return `<button class="ffbtn${clsF===c?" on":""}" data-cls="${esc(c)}" style="font-size:16px;padding:5px 12px">${lb}${k?` <span style="background:#c0392b;color:#fff;border-radius:999px;padding:0 6px;font-size:13px" title="${t.mon}月還沒送審">${k}</span>`:""}</button>`};
