@@ -614,6 +614,19 @@ service cloud.firestore {
         || (lvProxy() && (!exists(/databases/$(database)/documents/leaves/$(resource.data.leaveId)) || lvProxyPending(resource.data.leaveId)));
     }
 
+    // 特休（勞動基準法第 38 條）：
+    //   - staffLeave/{Email 或 nomail:姓名}：到職日、遞延／折現選擇、系統外已休天數。行政帳號 rdrd320320 與管理員可以讀寫，
+    //     全系統檢視帳號可以讀，老師只能讀自己的（文件 ID = 自己的 Email）
+    //   - staffPay/{同上}：每個特休年度的月薪（算折現金額），只有行政帳號 rdrd320320 與管理員可以讀寫
+    match /staffLeave/{id} {
+      allow read: if isAdmin() || noPlan() || viewAll();
+      allow get: if isMember() && id == myEmail();
+      allow write: if (isAdmin() || noPlan()) && request.resource.data.email == id;
+    }
+    match /staffPay/{id} {
+      allow read, write: if isAdmin() || noPlan();
+    }
+
     // 學習單：老師依類別上傳（PDF 切塊存在 chunks，或連結）送給管理員檢視
     //   - 老師只能看、新增自己的；狀態只能是上傳中（draft）或送出（submitted），不能自己改成已完成／退件，也不能改審核說明
     //   - 管理員已完成（done）之後，老師不能再修改或刪除；只給連結的要補 PDF 檔（needFile）時，老師只能上傳檔案
