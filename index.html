@@ -536,6 +536,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='repair' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🛠️ 維修紀錄
+          </button><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="adminArea" @click="view='account'"
+            class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
+            :class="view==='account' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
+            💰 會計退費
           </button>
         </nav>
       </header>
@@ -687,6 +691,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">🛠️</span></div>
             <h3 class="font-heading font-black text-base mt-3">🏢 維修紀錄</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各學期園舍設備維修日期、項目、地點與照片，可列印</p>
+          </button>
+          <button type="button" x-show="adminArea" @click="view='account'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+            <div class="flex items-start justify-between gap-2"><span class="text-4xl">💰</span></div>
+            <h3 class="font-heading font-black text-base mt-3">🏢 會計退費計算</h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">幼兒離園退費：輸入金額或計算式，自動算出應退或應收，可列印退費計算表</p>
           </button>
             </div>
           </div>
@@ -1093,6 +1102,11 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         <!-- ============ 行政區：維修紀錄 ============ -->
         <section x-show="view==='repair' && adminArea" x-effect="window.RepairUI && RepairUI.sync($data, view==='repair' && adminArea)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="rpRoot" x-ignore></div></div>
+        </section>
+
+        <!-- ============ 行政區：會計退費計算 ============ -->
+        <section x-show="view==='account' && adminArea" x-effect="window.AccountUI && AccountUI.sync($data, view==='account' && adminArea)" class="space-y-4">
+          <div class="paper-card rounded-3xl p-6 shadow-card"><div id="acRoot" x-ignore></div></div>
         </section>
 
         <!-- ============ 各式表格（空白表格 PDF） ============ -->
@@ -2130,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L228</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L229</footer>
     </div>
   </template>
 
@@ -5217,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L228</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L229</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17493,5 +17507,152 @@ function onClick(e){const b=e.target.closest("[data-a],[data-zoom]");if(!b||!roo
  else if(a==="pdel"&&edit){readForm();edit.pics.splice(+b.dataset.i,1);render()}
  else if(a==="pl"&&edit){readForm();const i=+b.dataset.i,p=edit.pics;[p[i-1],p[i]]=[p[i],p[i-1]];render()}}
 window.RepairUI={sync};
+})();
+</script>
+<script>
+/* ===== 行政區：會計退費計算（只有管理員名單 config/admins emails 與行政帳號 rdrd320320 看得到、可以編輯；身分證字號只存在這裡）
+   資料：accountRefunds/{id} { sem, cls, name, birth, idNo, tier, fee, enroll, leave,
+         lines:[{ m(月份/項目), f(計算式), note, dir:"+"應退 / "-"應收 }],
+         ins/lv/af/oth:{ f(計算式), note }（保險、請假、課後留園、其他退費；oth 另有 label），memo, createdAt, updatedAt, by }
+   計算：每格金額可以直接打數字，也可以打計算式（例如 2000÷22天×13天），四捨五入到元。
+         未結清費用 = 各列（應退加、應收減）；退費合計 = 保險＋請假＋課後留園＋其他；合計 = 未結清費用＋退費合計，正數「應退」、負數「應收」 ===== */
+(function(){
+const COL="accountRefunds";
+let D=null,root=null,sub=null,subUid=null,list=[],err="",sem="",q="",edit=null,busy="";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const db=()=>D&&D.db,me=()=>D&&D.currentUser;
+const toast=(m,t)=>{try{D.showToast(m,t||3500)}catch(e){alert(m)}};
+const curSem=()=>{const y=new Date().getFullYear()-1911,m=new Date().getMonth()+1;return m>=8?`${y}學年度上學期`:m>=2?`${y-1}學年度下學期`:`${y-1}學年度上學期`};
+const sems=()=>[...new Set(list.map(r=>r.sem).filter(Boolean))].sort().reverse();
+const shown=()=>list.filter(r=>(!sem||r.sem===sem)&&(!q||[r.name,r.cls].join(" ").includes(q))).sort((a,b)=>String(b.leave||"").localeCompare(String(a.leave||""))||(b.createdAt||0)-(a.createdAt||0));
+const maskId=s=>{s=String(s||"");return s.length>5?s.slice(0,3)+"*".repeat(s.length-6)+s.slice(-3):s};
+const money=n=>(n<0?"-":"")+Math.abs(n).toLocaleString("en-US");
+const REF=[["ins","保險退費"],["lv","請假退費"],["af","課後留園退費"],["oth","其他退費"]];
+
+/* 計算式：只認數字、＋－×÷、括號；中文字（天、個月…）會略過 */
+function ev(f){let s=String(f==null?"":f).replace(/[０-９．（）＋－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[÷／]/g,"/").replace(/[×xX＊*]/g,"*").replace(/[−–—]/g,"-").replace(/,/g,"").replace(/[^0-9.+\-*/()]/g,"");
+ if(!s)return 0;let i=0;
+ const num=()=>{const m=/^\d*\.?\d+/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return +m[0]};
+ const fac=()=>{if(s[i]==="-"){i++;return -fac()}if(s[i]==="+"){i++;return fac()}if(s[i]==="("){i++;const v=add();if(s[i]!==")")throw 0;i++;return v}return num()};
+ const mul=()=>{let v=fac();while(s[i]==="*"||s[i]==="/"){const o=s[i++],w=fac();v=o==="*"?v*w:v/w}return v};
+ const add=()=>{let v=mul();while(s[i]==="+"||s[i]==="-"){const o=s[i++],w=mul();v=o==="+"?v+w:v-w}return v};
+ try{const v=add();if(i<s.length||!isFinite(v))return NaN;return Math.round(v)}catch(e){return NaN}}
+const amt=f=>{const v=ev(f);return isNaN(v)?0:v};
+function calc(r){const L=(r.lines||[]).map(x=>({...x,a:ev(x.f)}));
+ const unsettled=L.reduce((s,x)=>s+(isNaN(x.a)?0:x.a)*(x.dir==="-"?-1:1),0);
+ const R={};REF.forEach(([k])=>R[k]=amt((r[k]||{}).f));const refund=REF.reduce((s,[k])=>s+R[k],0);
+ const total=unsettled+refund;return{L,unsettled,R,refund,total,bad:L.some(x=>isNaN(x.a))||REF.some(([k])=>isNaN(ev((r[k]||{}).f)))}}
+const verdict=t=>t>0?{t:"合計應退",c:"#2d6a4a",bg:"#e2efe6",v:money(t)}:t<0?{t:"合計應收",c:"#b0412e",bg:"#fbe3dc",v:money(-t)}:{t:"兩清",c:"#6b5a48",bg:"#f1ebe1",v:"0"};
+
+function mount(){root=document.getElementById("acRoot");if(!root||root.dataset.m)return;root.dataset.m="1";root.addEventListener("click",onClick);root.addEventListener("change",onChange);root.addEventListener("input",onInput)}
+function subscribe(){const u=me();if(!u||!db()||subUid===u.uid)return;if(sub)sub();subUid=u.uid;err="";
+ sub=db().collection(COL).onSnapshot(s=>{list=s.docs.map(x=>({...x.data(),id:x.id}));if(sem&&!sems().includes(sem))sem="";if(!sem)sem=sems()[0]||"";if(!edit)render()},e=>{err=e.code||e.message;render()})}
+function sync(d,on){D=d;if(!on)return;mount();if(!root||!me())return;subscribe();render()}
+const BTN="padding:6px 12px;border-radius:12px;border:1px solid #c8a27a;background:#fffaf2;font-weight:700;font-size:14px;cursor:pointer";
+const IP="width:100%;padding:7px 9px;border:1px solid #c8a27a;border-radius:10px;font-size:15px;background:#fff";
+function render(){if(!root)return;
+ if(err){root.innerHTML=`<p style="color:#c0392b;font-weight:700">無法讀取會計資料（${esc(err)}）。如果剛更新系統，請確認 Firebase 的 Firestore 規則已經發布。</p>`;return}
+ if(edit)return renderEdit();
+ const S=sems();if(S.length&&!S.includes(sem))sem=S[0];const L=shown();
+ root.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+  <h2 style="font-weight:900;font-size:20px;margin-right:8px">💰 會計：退費計算</h2>
+  <select data-k="sem" style="${BTN}">${S.length?S.map(x=>`<option ${x===sem?"selected":""}>${esc(x)}</option>`).join(""):`<option>（還沒有資料）</option>`}</select>
+  <input data-k="q" value="${esc(q)}" placeholder="🔍 搜尋姓名或班級" style="${BTN};font-weight:400;width:170px">
+  <button data-a="new" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">＋ 新增退費計算</button>
+  <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印這學期（每位一張）</button>
+  ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
+  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員與行政帳號看得到（含身分證字號）。共 ${L.length} 位。</p>
+  ${L.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;background:#fffdf8">
+   <tr style="background:#f4ede2">${["班級","姓名","身分證字號","入學","離園","未結清費用","退費合計","結果",""].map(h=>`<th style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap">${h}</th>`).join("")}</tr>
+   ${L.map(r=>{const c=calc(r),v=verdict(c.total);return`<tr>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.cls)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd;font-weight:800">${esc(r.name)}</td>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd;font-family:monospace">${esc(maskId(r.idNo))}</td>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.enroll)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.leave)}</td>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd;text-align:right">${money(c.unsettled)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd;text-align:right">${money(c.refund)}</td>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap"><span style="padding:2px 10px;border-radius:999px;background:${v.bg};color:${v.c};font-weight:900">${v.t} ${v.v}</span></td>
+    <td style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap"><button data-a="print1" data-id="${esc(r.id)}" style="${BTN};padding:3px 9px">🖨️</button> <button data-a="edit" data-id="${esc(r.id)}" style="${BTN};padding:3px 9px">✏️ 修改</button></td></tr>`}).join("")}
+  </table></div>`:`<p style="text-align:center;color:#a08b74;padding:30px 0">${q?"找不到符合的資料。":"還沒有退費計算，按「＋ 新增退費計算」。"}</p>`}`}
+
+function lineRow(x,i){return`<tr>
+ <td style="padding:3px"><input data-l="m" data-i="${i}" value="${esc(x.m)}" placeholder="${i?"":"12月"}" style="${IP};width:80px"></td>
+ <td style="padding:3px"><input data-l="f" data-i="${i}" value="${esc(x.f)}" placeholder="${i?"":"2000÷22天×13天"}" style="${IP};min-width:160px"></td>
+ <td style="padding:3px;text-align:right;font-weight:900;white-space:nowrap" data-out="l${i}"></td>
+ <td style="padding:3px"><input data-l="note" data-i="${i}" value="${esc(x.note)}" placeholder="${i?"":"12/14-12/31共13天"}" style="${IP};min-width:150px"></td>
+ <td style="padding:3px"><select data-l="dir" data-i="${i}" style="${IP};width:auto"><option value="+" ${x.dir!=="-"?"selected":""}>退給家長</option><option value="-" ${x.dir==="-"?"selected":""}>家長補繳</option></select></td>
+ <td style="padding:3px"><button data-a="ldel" data-i="${i}" title="刪除這列" style="${BTN};padding:3px 8px;color:#c0392b">✕</button></td></tr>`}
+function renderEdit(){const r=edit,f=(k,lab,ph)=>`<label style="font-size:13px;font-weight:700">${lab}<input data-f="${k}" value="${esc(r[k])}" placeholder="${ph||""}" style="${IP}"></label>`;
+ root.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><button data-a="back" style="${BTN}">← 返回清單</button><h2 style="font-weight:900;font-size:18px">${r.id?"修改":"新增"}退費計算</h2>
+  <span style="flex:1"></span>${r.id?`<button data-a="print1" data-id="${esc(r.id)}" style="${BTN}">🖨️ 列印（儲存後的內容）</button>`:""}</div>
+ <h3 style="font-weight:900;margin:4px 0 6px">👧 幼兒資料</h3>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px">
+  ${f("sem","學期","114學年度上學期")}${f("cls","班級","山茶花")}${f("name","姓名")}${f("tier","胎次／身分","第一胎")}${f("fee","月費","2000")}
+  ${f("birth","出生日期","1120604")}${f("idNo","身分證字號")}${f("enroll","入學日期","1140930")}${f("leave","離園日期","1151211")}</div>
+ <h3 style="font-weight:900;margin:4px 0 2px">🧮 未結清費用（計算式）</h3>
+ <p style="font-size:12px;color:#8a7360;margin-bottom:6px">金額可以直接打數字，或打計算式，例如「2000÷22天×13天」「2000×1個月」，系統自動算出（四捨五入到元）。家長還欠的費用請選「家長補繳」。</p>
+ <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">月份／項目</th><th style="text-align:left">計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th><th style="text-align:left">方向</th><th></th></tr>
+  ${r.lines.map(lineRow).join("")}</table></div>
+ <button data-a="ladd" style="${BTN};margin:6px 0 12px">＋ 加一列</button>
+ <h3 style="font-weight:900;margin:4px 0 6px">↩️ 退費項目</h3>
+ <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">項目</th><th style="text-align:left">金額或計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th></tr>
+  ${REF.map(([k,lab])=>`<tr><td style="padding:3px;font-weight:700;white-space:nowrap">${k==="oth"?`<input data-g="oth" data-p="label" value="${esc(r.oth.label)}" placeholder="其他退費" style="${IP};width:120px">`:lab}</td>
+   <td style="padding:3px"><input data-g="${k}" data-p="f" value="${esc(r[k].f)}" placeholder="${k==="lv"?"例如 364 或 2000÷22×4":"0"}" style="${IP};min-width:160px"></td>
+   <td style="padding:3px;text-align:right;font-weight:900;white-space:nowrap" data-out="${k}"></td>
+   <td style="padding:3px"><input data-g="${k}" data-p="note" value="${esc(r[k].note)}" placeholder="${k==="lv"?"12/1-12/4共4天":k==="af"?"12/1-12/4、12/14-12/31":""}" style="${IP};min-width:180px"></td></tr>`).join("")}</table></div>
+ <label style="font-size:13px;font-weight:700;display:block;margin-top:10px">備註<textarea data-f="memo" rows="2" style="${IP}">${esc(r.memo)}</textarea></label>
+ <div data-out="sum" style="margin-top:14px"></div>
+ <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button data-a="save" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">💾 儲存</button>${r.id?`<button data-a="del" style="${BTN};color:#c0392b;border-color:#c0392b">🗑 刪除這筆</button>`:""}${busy?`<span style="color:#2f6271;font-weight:700;align-self:center">${esc(busy)}</span>`:""}</div>`;
+ paint()}
+function paint(){if(!edit||!root)return;const c=calc(edit),out=k=>root.querySelector(`[data-out="${k}"]`);
+ c.L.forEach((x,i)=>{const o=out("l"+i);if(o)o.innerHTML=isNaN(x.a)?`<span style="color:#c0392b">算式有誤</span>`:`<span style="color:${x.dir==="-"?"#b0412e":"#2d6a4a"}">${x.dir==="-"?"−":""}${money(x.a)}</span>`});
+ REF.forEach(([k])=>{const o=out(k),v=ev(edit[k].f);if(o)o.innerHTML=isNaN(v)?`<span style="color:#c0392b">算式有誤</span>`:money(v)});
+ const v=verdict(c.total),o=out("sum");if(o)o.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:stretch">
+  <div style="padding:10px 14px;border-radius:14px;background:#fdf0e6;border:1px solid #f0d3bd"><div style="font-size:12px;color:#8a7360">未結清費用</div><div style="font-size:20px;font-weight:900">${money(c.unsettled)}</div></div>
+  <div style="align-self:center;font-size:20px;font-weight:900">＋</div>
+  <div style="padding:10px 14px;border-radius:14px;background:#fff6dc;border:1px solid #f0e0a8"><div style="font-size:12px;color:#8a7360">退費合計</div><div style="font-size:20px;font-weight:900">${money(c.refund)}</div></div>
+  <div style="align-self:center;font-size:20px;font-weight:900">＝</div>
+  <div style="padding:10px 18px;border-radius:14px;background:${v.bg};border:2px dashed ${v.c};color:${v.c}"><div style="font-size:12px;font-weight:700">${v.t}</div><div style="font-size:28px;font-weight:900">${v.v}</div></div>
+  ${c.bad?`<div style="align-self:center;color:#c0392b;font-weight:700">⚠️ 有算式看不懂，請檢查紅字那格</div>`:""}</div>`}
+function readForm(){if(!edit)return;root.querySelectorAll("[data-f]").forEach(el=>edit[el.dataset.f]=el.value);
+ root.querySelectorAll("[data-l]").forEach(el=>{const x=edit.lines[+el.dataset.i];if(x)x[el.dataset.l]=el.value});
+ root.querySelectorAll("[data-g]").forEach(el=>edit[el.dataset.g][el.dataset.p]=el.value)}
+const blank=()=>({id:"",sem:sem||curSem(),cls:"",name:"",birth:"",idNo:"",tier:"",fee:"",enroll:"",leave:"",lines:[{m:"",f:"",note:"",dir:"+"}],ins:{f:"",note:""},lv:{f:"",note:""},af:{f:"",note:""},oth:{f:"",note:"",label:""},memo:""});
+function load(r){const b=blank();return{...b,...r,lines:(r.lines&&r.lines.length?r.lines:b.lines).map(x=>({m:"",f:"",note:"",dir:"+",...x})),...Object.fromEntries(REF.map(([k])=>[k,{...b[k],...(r[k]||{})}])),memo:r.memo||""}}
+async function save(){readForm();const r=edit;if(!String(r.name).trim()){toast("請填幼兒姓名");return}
+ const c=calc(r);if(c.bad&&!confirm("有計算式看不懂（紅字），那格會當作 0。仍要儲存嗎？"))return;
+ const id=r.id||db().collection(COL).doc().id,T=s=>String(s==null?"":s).trim();
+ const data={sem:T(r.sem)||curSem(),cls:T(r.cls),name:T(r.name),birth:T(r.birth),idNo:T(r.idNo).toUpperCase(),tier:T(r.tier),fee:T(r.fee),enroll:T(r.enroll),leave:T(r.leave),
+  lines:r.lines.filter(x=>T(x.m)||T(x.f)||T(x.note)).map(x=>({m:T(x.m),f:T(x.f),note:T(x.note),dir:x.dir==="-"?"-":"+"})),
+  ...Object.fromEntries(REF.map(([k])=>[k,{f:T(r[k].f),note:T(r[k].note),...(k==="oth"?{label:T(r[k].label)}:{})}])),memo:T(r.memo),
+  total:c.total,updatedAt:Date.now(),by:(me().email||"").toLowerCase(),...(r.id?{}:{createdAt:Date.now()})};
+ try{busy="儲存中…";render();await db().collection(COL).doc(id).set(data,{merge:true});sem=data.sem;busy="";edit=null;toast("已儲存 ✓");render()}catch(e){busy="";render();toast("儲存失敗："+(e.code||e.message),6000)}}
+async function del(){const r=edit;if(!r.id||!confirm(`確定刪除「${r.name}」的退費計算？`))return;
+ try{busy="刪除中…";render();await db().collection(COL).doc(r.id).delete();busy="";edit=null;toast("已刪除");render()}catch(e){busy="";render();toast("刪除失敗："+(e.code||e.message),6000)}}
+function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w){toast("請允許彈出視窗才能列印");return}
+ const pg=r0=>{const r=load(r0),c=calc(r),v=verdict(c.total),N=Math.max(9,c.L.length+1),fx=f=>esc(String(f||"").replace(/\*/g,"×").replace(/\//g,"÷"));
+  const left=[["班級",r.cls,r.tier],["姓名",r.name,r.fee],["出生日期",r.birth,""],["身分證字號",r.idNo,""],["入學日期",r.enroll,""],["離園日期",r.leave,""],["","",""],
+   ["未結清費用",money(c.unsettled),""],...REF.filter(([k])=>k!=="oth"||r.oth.f||r.oth.note).map(([k,lab])=>[k==="oth"?(r.oth.label||lab):lab,money(c.R[k]),r[k].note])];
+  const rows=[];for(let i=0;i<N;i++){const x=c.L[i];rows.push(x?[x.m,fx(x.f),(x.dir==="-"?"−":"")+money(isNaN(x.a)?0:x.a),x.note]:["","","",""])}
+  const H=Math.max(left.length,rows.length+1);while(left.length<H)left.push(["","",""]);while(rows.length<H-1)rows.push(["","","",""]);
+  return`<div class="pg"><table><tr><th colspan="7" class="t">桃園市仁德非營利幼兒園　　退費計算表</th></tr>
+   ${left.map((l,i)=>`<tr><td class="lb">${esc(l[0])}</td><td class="c">${esc(l[1])}</td><td class="c n">${esc(l[2])}</td>${i===0?`<td class="lb sp">計算式：</td><td></td><td></td><td></td>`:`<td class="c sp">${esc(rows[i-1][0])}</td><td class="c">${rows[i-1][1]}</td><td class="c">${esc(rows[i-1][2])}</td><td class="c n">${esc(rows[i-1][3])}</td>`}</tr>`).join("")}
+   <tr class="tt"><td class="lb">合計：</td><td class="c y">${money(c.refund)}</td><td></td><td class="lb sp">未結清費用：</td><td></td><td class="c o">${money(c.unsettled)}</td><td></td></tr>
+   <tr class="tt"><td colspan="3" class="n">${esc(r.memo)}</td><td class="lb sp">${v.t}：</td><td></td><td class="c big">${v.v}</td><td></td></tr></table>
+   <div class="sg"><span>承辦人：<i></i></span><span>會計：<i></i></span><span>園長：<i></i></span></div></div>`};
+ const T=L.length===1?`退費計算表_${L[0].cls||""}_${L[0].name||""}`:`退費計算表_${sem}`;
+ w.document.open();w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(T)}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:"標楷體","DFKai-SB","Noto Serif TC",serif;margin:0}.bar{padding:8px;background:#f4ede2;font-family:sans-serif}@media print{.bar{display:none}}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}@media screen{.pg{border-bottom:2px dashed #bbb;margin-bottom:10mm;padding-bottom:6mm}}table{width:100%;border-collapse:collapse;border:2px solid #000}td,th{padding:3px 6px;height:8mm;font-size:12pt}.t{font-size:17pt;padding:6px;border-bottom:1px solid #000;font-weight:400;letter-spacing:2px}.lb{text-align:center;width:14%}.c{text-align:center}.n{font-size:10.5pt}.sp{border-left:2px solid #000}.tt td{border-top:1px solid #000}.y{background:#fff3cc}.o{background:#fde3d2}.big{font-size:18pt;font-weight:900;border:2px dashed #000;background:#fde3d2}.sg{display:flex;justify-content:space-around;font-size:13pt;margin-top:8mm}.sg i{display:inline-block;width:45mm;border-bottom:1px solid #000;margin-left:2mm}</style></head><body><div class="bar"><button onclick="print()">🖨 列印</button> 建議：A4 橫式。每位幼兒印成一張。</div>${L.map(pg).join("")}<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script></body></html>`);w.document.close()}
+function onInput(e){const t=e.target;if(t.dataset.k==="q"){q=t.value.trim();const p=t.selectionStart;render();const n=root.querySelector('[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}return}
+ if(edit&&(t.dataset.l||t.dataset.g||t.dataset.f)){readForm();paint()}}
+function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render();return}if(edit&&t.dataset.l==="dir"){readForm();paint()}}
+function onClick(e){const b=e.target.closest("[data-a]");if(!b||!root.contains(b))return;const a=b.dataset.a;
+ if(busy&&a!=="back")return;
+ if(a==="new"){edit=blank();render()}
+ else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit=load(r);render()}}
+ else if(a==="back"){edit=null;render()}
+ else if(a==="save")save();else if(a==="del")del();
+ else if(a==="print")printRecs(shown());
+ else if(a==="print1"){const r=list.find(x=>x.id===b.dataset.id);if(r)printRecs([r])}
+ else if(a==="ladd"&&edit){readForm();const p=edit.lines[edit.lines.length-1];edit.lines.push({m:"",f:p&&edit.fee?`${edit.fee}×1個月`:"",note:"",dir:"+"});render()}
+ else if(a==="ldel"&&edit){readForm();edit.lines.splice(+b.dataset.i,1);if(!edit.lines.length)edit.lines.push({m:"",f:"",note:"",dir:"+"});render()}}
+window.AccountUI={sync,_ev:ev,_calc:calc};
 })();
 </script>
