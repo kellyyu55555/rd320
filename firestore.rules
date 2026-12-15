@@ -692,8 +692,10 @@ service cloud.firestore {
     }
     match /adminRepairs/{id} { allow read, write: if adminArea(); }
     match /adminRepairPhotos/{id} { allow read, write: if adminArea(); }
-    // 會計退費計算（含幼兒身分證字號）：同樣只有管理員名單與行政帳號可以讀寫
-    match /accountRefunds/{id} { allow read, write: if adminArea(); }
+    // 會計退費計算（含幼兒身分證字號）：只有管理員名單（config/admins emails）可以讀寫，行政帳號不行
+    match /accountRefunds/{id} { allow read, write: if isAdmin(); }
+    // 會計編輯紀錄：管理員可讀、可新增；不能修改或刪除
+    match /accountRefundLogs/{id} { allow read, create: if isAdmin(); }
 
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
     match /presence/{id} {
