@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L230</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L231</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L230</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L231</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17519,7 +17519,7 @@ window.RepairUI={sync};
          未結清費用 = 各列（應退加、應收減）；退費合計 = 保險＋請假＋課後留園＋其他；合計 = 未結清費用＋退費合計，正數「應退」、負數「應收」 ===== */
 (function(){
 const COL="accountRefunds",LOG="accountRefundLogs";
-let D=null,root=null,sub=null,sub2=null,subUid=null,list=[],logs=[],err="",sem="",q="",edit=null,busy="";
+let STU={y:null,list:[],busy:false,err:""},pcls="",D=null,root=null,sub=null,sub2=null,subUid=null,list=[],logs=[],err="",sem="",q="",edit=null,busy="";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const db=()=>D&&D.db,me=()=>D&&D.currentUser;
 const toast=(m,t)=>{try{D.showToast(m,t||3500)}catch(e){alert(m)}};
@@ -17587,6 +17587,23 @@ function render(){if(!root)return;
     <td style="padding:5px 8px;border:1px solid #e3d3bd">${esc(g.diff||(g.act==="修改"?"（沒有改內容）":""))}</td><td style="padding:5px 8px;border:1px solid #e3d3bd;white-space:nowrap">${v.t} ${v.v}</td></tr>`}).join("")}
   </table></div>`:`<p style="font-size:13px;color:#a08b74">還沒有編輯紀錄。</p>`}`}
 
+/* 從幼生資料庫（students，依學期的學年度）帶入班級、姓名、出生日期、身分證、入學／離園日期 */
+const semYear=t=>{const m=/(\d{2,3})\s*學年/.exec(String(t||""));if(m)return +m[1];const d=new Date();return d.getFullYear()-1911-(d.getMonth()<7?1:0)};
+const roc=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||""));return m?`${+m[1]-1911}${m[2]}${m[3]}`:String(v||"")};
+function loadStu(y){if(STU.y===y&&(STU.busy||STU.list.length||STU.err))return;STU={y,list:[],busy:true,err:""};
+ db().collection("students").where("year","==",y).get().then(s=>{STU.list=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(a.cls).localeCompare(String(b.cls),"zh-Hant")||(parseInt(a.no,10)||999)-(parseInt(b.no,10)||999)||String(a.name).localeCompare(String(b.name),"zh-Hant"));STU.busy=false;if(edit){readForm();render()}})
+  .catch(e=>{STU.busy=false;STU.err=e.code||e.message;if(edit){readForm();render()}})}
+function pickBar(){const y=semYear(edit.sem);loadStu(y);const C=[...new Set(STU.list.map(x=>String(x.cls||"")).filter(Boolean))];if(pcls&&!C.includes(pcls))pcls="";
+ const L=STU.list.filter(x=>String(x.cls||"")===pcls);
+ return`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:#eef5f0;border:1px solid #cfe3d6;margin-bottom:10px">
+  <b style="font-size:14px">📇 從幼生資料庫帶入（${y} 學年度）</b>
+  ${STU.busy?`<span style="color:#2f6271">讀取中…</span>`:STU.err?`<span style="color:#c0392b">讀不到幼生資料（${esc(STU.err)}）</span>`:!STU.list.length?`<span style="color:#8a7360">這個學年度的幼生資料庫還沒有資料</span>`:`
+  <select data-k="pcls" style="${BTN};font-weight:400"><option value="">選班級</option>${C.map(c=>`<option ${c===pcls?"selected":""}>${esc(c)}</option>`).join("")}</select>
+  <select data-k="pstu" style="${BTN};font-weight:400" ${pcls?"":"disabled"}><option value="">選幼生姓名</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.no?x.no+" ":"")}${esc(x.name)}${String(x.status||"")==="離園"?"（離園）":""}</option>`).join("")}</select>
+  <span style="font-size:12px;color:#5d7a68">選好就會自動填入下面的班級、姓名、出生日期、身分證字號、入學日期${"、"}離園日期，可以再修改。</span>`}</div>`}
+function fillStu(id){const x=STU.list.find(v=>v.id===id);if(!x||!edit)return;readForm();
+ Object.assign(edit,{cls:String(x.cls||""),name:String(x.name||""),birth:roc(x.birthday),idNo:String(x.idno||"").toUpperCase(),enroll:roc(x.enrollDate),...(x.leaveDate?{leave:roc(x.leaveDate)}:{})});
+ render();toast(`已帶入 ${edit.cls} ${edit.name} 的資料`)}
 function lineRow(x,i){return`<tr>
  <td style="padding:3px"><input data-l="m" data-i="${i}" value="${esc(x.m)}" placeholder="${i?"":"12月"}" style="${IP};width:80px"></td>
  <td style="padding:3px"><input data-l="f" data-i="${i}" value="${esc(x.f)}" placeholder="${i?"":"2000÷22天×13天"}" style="${IP};min-width:160px"></td>
@@ -17598,6 +17615,7 @@ function renderEdit(){const r=edit,f=(k,lab,ph)=>`<label style="font-size:13px;f
  root.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><button data-a="back" style="${BTN}">← 返回清單</button><h2 style="font-weight:900;font-size:18px">${r.id?"修改":"新增"}退費計算</h2>
   <span style="flex:1"></span>${r.id?`<button data-a="print1" data-id="${esc(r.id)}" style="${BTN}">🖨️ 列印（儲存後的內容）</button>`:""}</div>
  <h3 style="font-weight:900;margin:4px 0 6px">👧 幼兒資料</h3>
+ ${pickBar()}
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px">
   ${f("sem","學期","114學年度上學期")}${f("cls","班級","山茶花")}${f("name","姓名")}${f("tier","胎次／身分","第一胎")}${f("fee","月費","2000")}
   ${f("birth","出生日期","1120604")}${f("idNo","身分證字號")}${f("enroll","入學日期","1140930")}${f("leave","離園日期","1151211")}</div>
@@ -17658,11 +17676,14 @@ function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w
  w.document.open();w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(T)}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:"標楷體","DFKai-SB","Noto Serif TC",serif;margin:0}.bar{padding:8px;background:#f4ede2;font-family:sans-serif}@media print{.bar{display:none}}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}@media screen{.pg{border-bottom:2px dashed #bbb;margin-bottom:10mm;padding-bottom:6mm}}table{width:100%;border-collapse:collapse;border:2px solid #000}td,th{padding:3px 6px;height:8mm;font-size:12pt}.t{font-size:17pt;padding:6px;border-bottom:1px solid #000;font-weight:400;letter-spacing:2px}.lb{text-align:center;width:14%}.c{text-align:center}.n{font-size:10.5pt}.sp{border-left:2px solid #000}.tt td{border-top:1px solid #000}.y{background:#fff3cc}.o{background:#fde3d2}.big{font-size:18pt;font-weight:900;border:2px dashed #000;background:#fde3d2}.sg{display:flex;justify-content:space-around;font-size:13pt;margin-top:8mm}.sg i{display:inline-block;width:45mm;border-bottom:1px solid #000;margin-left:2mm}</style></head><body><div class="bar"><button onclick="print()">🖨 列印</button> 建議：A4 橫式。每位幼兒印成一張。</div>${L.map(pg).join("")}<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script></body></html>`);w.document.close()}
 function onInput(e){const t=e.target;if(t.dataset.k==="q"){q=t.value.trim();const p=t.selectionStart;render();const n=root.querySelector('[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}return}
  if(edit&&(t.dataset.l||t.dataset.g||t.dataset.f)){readForm();paint()}}
-function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render();return}if(edit&&t.dataset.l==="dir"){readForm();paint()}}
+function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render();return}
+ if(edit&&t.dataset.k==="pcls"){readForm();pcls=t.value;render();return}
+ if(edit&&t.dataset.k==="pstu"){if(t.value)fillStu(t.value);return}
+ if(edit&&t.dataset.f==="sem"){readForm();render();return}if(edit&&t.dataset.l==="dir"){readForm();paint()}}
 function onClick(e){const b=e.target.closest("[data-a]");if(!b||!root.contains(b))return;const a=b.dataset.a;
  if(busy&&a!=="back")return;
- if(a==="new"){edit=blank();render()}
- else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit=load(r);render()}}
+ if(a==="new"){edit=blank();pcls="";render()}
+ else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit=load(r);pcls=String(r.cls||"");render()}}
  else if(a==="back"){edit=null;render()}
  else if(a==="save")save();else if(a==="del")del();
  else if(a==="print")printRecs(shown());
