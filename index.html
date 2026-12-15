@@ -685,7 +685,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             </div>
           </div>
           <div class="home-group" x-show="adminArea">
-            <h3 class="home-group-title"><span>🏢</span> 行政區<small>僅管理員與行政帳號</small></h3>
+            <h3 class="home-group-title"><span>🏢</span> 行政區<small>僅管理員</small></h3>
             <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           <button type="button" x-show="adminArea" @click="view='repair'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">🛠️</span></div>
@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L243</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L244</footer>
     </div>
   </template>
 
@@ -3860,7 +3860,7 @@ function kgApp() {
       location.reload();
     },
     get leaveAlertN() { return this.isAdmin ? this.leavePending.length : this.leaveNeedPic.length + this.leaveNeedRc.filter(id => !this.leaveNeedPic.includes(id)).length; },
-    get adminArea() { return !!this.currentUser && (this.isRealAdmin || this.restrictedPW); },   // 行政區：管理員＋rdrd320320
+    get adminArea() { return !!this.currentUser && this.isRealAdmin; },   // 行政區：只有管理員名單（老師、行政帳號 rdrd320320 都看不到）
     get restrictedPW() { return ['rdrd320320@gmail.com'].includes(((this.currentUser && this.currentUser.email) || '').trim().toLowerCase()); },
     get pendingMembers() { return this.members.filter(m => m.status === 'pending'); },
     get approvedMembers() { return this.members.filter(m => m.status === 'approved' && this.memberMatch(m)).sort((a,b) => (a.name||a.id).localeCompare(b.name||b.id,'zh-Hant')); },
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L243</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L244</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17462,7 +17462,7 @@ function lmUl(a){return lmMarked(a)?"list-style:none;padding-left:.4em":null}
 })();
 </script>
 <script>
-/* ===== 行政區：維修紀錄（只有管理員名單 config/admins emails 與行政帳號 rdrd320320 看得到、可以編輯）
+/* ===== 行政區：維修紀錄（只有管理員名單 config/admins emails 看得到、可以編輯；老師與行政帳號 rdrd320320 都看不到）
    資料：adminRepairs/{id} { sem, date:"YYYY-MM-DD", item, place, note, pics:[照片ID], createdAt, updatedAt, by }
          adminRepairPhotos/{id} { recId, d(JPEG dataURL), at }
    匯入檔（JSON）：{ type:"adminRepairs", sem, records:[{ date, item, place, note, photos:[dataURL] }] }，同一筆重複匯入會覆蓋，不會重複 ===== */
@@ -17496,7 +17496,7 @@ function render(){if(!root)return;
   <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印本學期（每筆一張）</button>
   <label style="${BTN}">📥 匯入檔案<input type="file" accept=".json,application/json" data-k="imp" style="display:none"></label>
   ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
-  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員與行政帳號看得到。共 ${L.length} 筆。</p>
+  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員看得到。共 ${L.length} 筆。</p>
   ${L.length?L.map(r=>`<div style="border:1px solid #e3d3bd;border-radius:16px;padding:12px;margin-bottom:12px;background:#fffdf8">
    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px">
     <b style="font-size:16px">${esc(fmtD(r.date))}</b><span style="font-weight:900;font-size:16px">${esc(r.item)}</span>
