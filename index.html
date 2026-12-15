@@ -19,6 +19,8 @@
   /* 全系統檢視帳號：可以看到系統所有功能與資料（含管理員、本人專用頁面），但只能看、不能新增／修改／刪除。
      特教業務原本就有編輯權限，維持可編輯。登入後頂端有按鈕可切回一般模式（做自己的工作時用）。 */
   window.VIEW_ALL_EMAILS = ["babyanitacvc@gmail.com"];
+  // 行政區（維修紀錄）只有這三個帳號看得到（firestore.rules 的 adminArea() 要同步修改）
+  window.ADMIN_AREA_EMAILS = ["kellyyu1209@gmail.com", "rdrd320320@gmail.com", "babyanitacvc@gmail.com"];
   // 行事曆管理帳號：不論是不是「檢視全系統」模式，行事曆都跟管理者一樣（新增、修改、刪除、開放／改回草稿、老師行事曆）
   window.CAL_ADMINS = ["babyanitacvc@gmail.com"];
   (function () {
@@ -536,7 +538,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='repair' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🛠️ 維修紀錄
-          </button><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="currentUser && isRealAdmin" @click="view='account'"
+          </button><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="adminArea && isRealAdmin" @click="view='account'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='account' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             💰 會計退費
@@ -685,14 +687,14 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             </div>
           </div>
           <div class="home-group" x-show="adminArea">
-            <h3 class="home-group-title"><span>🏢</span> 行政區<small>僅管理員</small></h3>
+            <h3 class="home-group-title"><span>🏢</span> 行政區<small>僅限指定三個帳號</small></h3>
             <div class="home-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           <button type="button" x-show="adminArea" @click="view='repair'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">🛠️</span></div>
             <h3 class="font-heading font-black text-base mt-3">🏢 維修紀錄</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各學期園舍設備維修日期、項目、地點與照片，可列印</p>
           </button>
-          <button type="button" x-show="currentUser && isRealAdmin" @click="view='account'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+          <button type="button" x-show="adminArea && isRealAdmin" @click="view='account'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">💰</span></div>
             <h3 class="font-heading font-black text-base mt-3">🏢 會計退費計算 <small style="font-size:11px;color:#b0412e">僅管理員</small></h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">（只有管理員看得到）幼兒離園退費：輸入金額或計算式，自動算出應退或應收，可列印退費計算表</p>
@@ -1105,7 +1107,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         </section>
 
         <!-- ============ 行政區：會計退費計算 ============ -->
-        <section x-show="view==='account' && currentUser && isRealAdmin" x-effect="window.AccountUI && AccountUI.sync($data, view==='account' && !!currentUser && isRealAdmin)" class="space-y-4">
+        <section x-show="view==='account' && adminArea && isRealAdmin" x-effect="window.AccountUI && AccountUI.sync($data, view==='account' && adminArea && isRealAdmin)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="acRoot" x-ignore></div></div>
         </section>
 
@@ -2144,7 +2146,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L244</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L245</footer>
     </div>
   </template>
 
@@ -3860,7 +3862,7 @@ function kgApp() {
       location.reload();
     },
     get leaveAlertN() { return this.isAdmin ? this.leavePending.length : this.leaveNeedPic.length + this.leaveNeedRc.filter(id => !this.leaveNeedPic.includes(id)).length; },
-    get adminArea() { return !!this.currentUser && this.isRealAdmin; },   // 行政區：只有管理員名單（老師、行政帳號 rdrd320320 都看不到）
+    get adminArea() { return !!this.currentUser && !this.asTeacher && (window.ADMIN_AREA_EMAILS || []).includes(String(this.currentUser.email || '').trim().toLowerCase()); },   // 行政區：只有 ADMIN_AREA_EMAILS 這三個帳號看得到
     get restrictedPW() { return ['rdrd320320@gmail.com'].includes(((this.currentUser && this.currentUser.email) || '').trim().toLowerCase()); },
     get pendingMembers() { return this.members.filter(m => m.status === 'pending'); },
     get approvedMembers() { return this.members.filter(m => m.status === 'approved' && this.memberMatch(m)).sort((a,b) => (a.name||a.id).localeCompare(b.name||b.id,'zh-Hant')); },
@@ -5231,7 +5233,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L244</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L245</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17462,7 +17464,7 @@ function lmUl(a){return lmMarked(a)?"list-style:none;padding-left:.4em":null}
 })();
 </script>
 <script>
-/* ===== 行政區：維修紀錄（只有管理員名單 config/admins emails 看得到、可以編輯；老師與行政帳號 rdrd320320 都看不到）
+/* ===== 行政區：維修紀錄（只有 ADMIN_AREA_EMAILS：kellyyu1209、rdrd320320、babyanitacvc 看得到；其他管理員與老師都看不到）
    資料：adminRepairs/{id} { sem, date:"YYYY-MM-DD", item, place, note, pics:[照片ID], createdAt, updatedAt, by }
          adminRepairPhotos/{id} { recId, d(JPEG dataURL), at }
    匯入檔（JSON）：{ type:"adminRepairs", sem, records:[{ date, item, place, note, photos:[dataURL] }] }，同一筆重複匯入會覆蓋，不會重複 ===== */
@@ -17496,7 +17498,7 @@ function render(){if(!root)return;
   <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印本學期（每筆一張）</button>
   <label style="${BTN}">📥 匯入檔案<input type="file" accept=".json,application/json" data-k="imp" style="display:none"></label>
   ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
-  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員看得到。共 ${L.length} 筆。</p>
+  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有指定的三個帳號看得到。共 ${L.length} 筆。</p>
   ${L.length?L.map(r=>`<div style="border:1px solid #e3d3bd;border-radius:16px;padding:12px;margin-bottom:12px;background:#fffdf8">
    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px">
     <b style="font-size:16px">${esc(fmtD(r.date))}</b><span style="font-weight:900;font-size:16px">${esc(r.item)}</span>
