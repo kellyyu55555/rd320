@@ -536,7 +536,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='repair' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             🛠️ 維修紀錄
-          </button><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="adminArea" @click="view='account'"
+          </button><button style="outline:2px dashed #3f8a63;outline-offset:-2px;" x-show="currentUser && isRealAdmin" @click="view='account'"
             class="px-4 py-1 rounded-full font-heading font-bold text-sm transition-all"
             :class="view==='account' ? 'washi-tab-active' : 'bg-paper/20 text-paper/85 hover:bg-paper/30'">
             💰 會計退費
@@ -692,10 +692,10 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <h3 class="font-heading font-black text-base mt-3">🏢 維修紀錄</h3>
             <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">各學期園舍設備維修日期、項目、地點與照片，可列印</p>
           </button>
-          <button type="button" x-show="adminArea" @click="view='account'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
+          <button type="button" x-show="currentUser && isRealAdmin" @click="view='account'" class="home-card paper-card rounded-3xl p-5 shadow-card text-left">
             <div class="flex items-start justify-between gap-2"><span class="text-4xl">💰</span></div>
-            <h3 class="font-heading font-black text-base mt-3">🏢 會計退費計算</h3>
-            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">幼兒離園退費：輸入金額或計算式，自動算出應退或應收，可列印退費計算表</p>
+            <h3 class="font-heading font-black text-base mt-3">🏢 會計退費計算 <small style="font-size:11px;color:#b0412e">僅管理員</small></h3>
+            <p class="text-xs text-wood-dark/65 mt-1 leading-relaxed">（只有管理員看得到）幼兒離園退費：輸入金額或計算式，自動算出應退或應收，可列印退費計算表</p>
           </button>
             </div>
           </div>
@@ -1105,7 +1105,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
         </section>
 
         <!-- ============ 行政區：會計退費計算 ============ -->
-        <section x-show="view==='account' && adminArea" x-effect="window.AccountUI && AccountUI.sync($data, view==='account' && adminArea)" class="space-y-4">
+        <section x-show="view==='account' && currentUser && isRealAdmin" x-effect="window.AccountUI && AccountUI.sync($data, view==='account' && !!currentUser && isRealAdmin)" class="space-y-4">
           <div class="paper-card rounded-3xl p-6 shadow-card"><div id="acRoot" x-ignore></div></div>
         </section>
 
@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L229</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L230</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L229</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L230</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17510,15 +17510,16 @@ window.RepairUI={sync};
 })();
 </script>
 <script>
-/* ===== 行政區：會計退費計算（只有管理員名單 config/admins emails 與行政帳號 rdrd320320 看得到、可以編輯；身分證字號只存在這裡）
+/* ===== 行政區：會計退費計算（只有管理員名單 config/admins emails 看得到、可以編輯，行政帳號也看不到；身分證字號只存在這裡）
+   編輯紀錄：accountRefundLogs/{id} { at, by, act:"新增|修改|刪除", name, cls, total, diff:"改了哪些欄位" }，清單頁顯示最新 10 筆
    資料：accountRefunds/{id} { sem, cls, name, birth, idNo, tier, fee, enroll, leave,
          lines:[{ m(月份/項目), f(計算式), note, dir:"+"應退 / "-"應收 }],
          ins/lv/af/oth:{ f(計算式), note }（保險、請假、課後留園、其他退費；oth 另有 label），memo, createdAt, updatedAt, by }
    計算：每格金額可以直接打數字，也可以打計算式（例如 2000÷22天×13天），四捨五入到元。
          未結清費用 = 各列（應退加、應收減）；退費合計 = 保險＋請假＋課後留園＋其他；合計 = 未結清費用＋退費合計，正數「應退」、負數「應收」 ===== */
 (function(){
-const COL="accountRefunds";
-let D=null,root=null,sub=null,subUid=null,list=[],err="",sem="",q="",edit=null,busy="";
+const COL="accountRefunds",LOG="accountRefundLogs";
+let D=null,root=null,sub=null,sub2=null,subUid=null,list=[],logs=[],err="",sem="",q="",edit=null,busy="";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const db=()=>D&&D.db,me=()=>D&&D.currentUser;
 const toast=(m,t)=>{try{D.showToast(m,t||3500)}catch(e){alert(m)}};
@@ -17546,7 +17547,12 @@ const verdict=t=>t>0?{t:"合計應退",c:"#2d6a4a",bg:"#e2efe6",v:money(t)}:t<0?
 
 function mount(){root=document.getElementById("acRoot");if(!root||root.dataset.m)return;root.dataset.m="1";root.addEventListener("click",onClick);root.addEventListener("change",onChange);root.addEventListener("input",onInput)}
 function subscribe(){const u=me();if(!u||!db()||subUid===u.uid)return;if(sub)sub();subUid=u.uid;err="";
- sub=db().collection(COL).onSnapshot(s=>{list=s.docs.map(x=>({...x.data(),id:x.id}));if(sem&&!sems().includes(sem))sem="";if(!sem)sem=sems()[0]||"";if(!edit)render()},e=>{err=e.code||e.message;render()})}
+ sub=db().collection(COL).onSnapshot(s=>{list=s.docs.map(x=>({...x.data(),id:x.id}));if(sem&&!sems().includes(sem))sem="";if(!sem)sem=sems()[0]||"";if(!edit)render()},e=>{err=e.code||e.message;render()});
+ if(sub2)sub2();sub2=db().collection(LOG).orderBy("at","desc").limit(10).onSnapshot(s=>{logs=s.docs.map(x=>x.data());if(!edit)render()},()=>{})}
+const FL={sem:"學期",cls:"班級",name:"姓名",birth:"出生日期",idNo:"身分證字號",tier:"胎次",fee:"月費",enroll:"入學日期",leave:"離園日期",lines:"未結清費用",ins:"保險退費",lv:"請假退費",af:"課後留園退費",oth:"其他退費",memo:"備註"};
+const diffOf=(a,b)=>Object.keys(FL).filter(k=>JSON.stringify(a[k]==null?"":a[k])!==JSON.stringify(b[k]==null?"":b[k])).map(k=>FL[k]).join("、");
+function addLog(act,r,diff){return db().collection(LOG).add({at:Date.now(),by:(me().email||"").toLowerCase(),act,name:r.name||"",cls:r.cls||"",total:typeof r.total==="number"?r.total:calc(r).total,diff:diff||""}).catch(()=>{})}
+const fmtT=t=>{const d=new Date(t),z=n=>String(n).padStart(2,"0");return`${d.getFullYear()-1911}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
 function sync(d,on){D=d;if(!on)return;mount();if(!root||!me())return;subscribe();render()}
 const BTN="padding:6px 12px;border-radius:12px;border:1px solid #c8a27a;background:#fffaf2;font-weight:700;font-size:14px;cursor:pointer";
 const IP="width:100%;padding:7px 9px;border:1px solid #c8a27a;border-radius:10px;font-size:15px;background:#fff";
@@ -17561,7 +17567,7 @@ function render(){if(!root)return;
   <button data-a="new" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">＋ 新增退費計算</button>
   <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印這學期（每位一張）</button>
   ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
-  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🏢 行政區：只有管理員與行政帳號看得到（含身分證字號）。共 ${L.length} 位。</p>
+  <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🔒 只有管理員看得到（含身分證字號）。共 ${L.length} 位。</p>
   ${L.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;background:#fffdf8">
    <tr style="background:#f4ede2">${["班級","姓名","身分證字號","入學","離園","未結清費用","退費合計","結果",""].map(h=>`<th style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap">${h}</th>`).join("")}</tr>
    ${L.map(r=>{const c=calc(r),v=verdict(c.total);return`<tr>
@@ -17571,7 +17577,15 @@ function render(){if(!root)return;
     <td style="padding:6px 8px;border:1px solid #e3d3bd;text-align:right">${money(c.unsettled)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd;text-align:right">${money(c.refund)}</td>
     <td style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap"><span style="padding:2px 10px;border-radius:999px;background:${v.bg};color:${v.c};font-weight:900">${v.t} ${v.v}</span></td>
     <td style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap"><button data-a="print1" data-id="${esc(r.id)}" style="${BTN};padding:3px 9px">🖨️</button> <button data-a="edit" data-id="${esc(r.id)}" style="${BTN};padding:3px 9px">✏️ 修改</button></td></tr>`}).join("")}
-  </table></div>`:`<p style="text-align:center;color:#a08b74;padding:30px 0">${q?"找不到符合的資料。":"還沒有退費計算，按「＋ 新增退費計算」。"}</p>`}`}
+  </table></div>`:`<p style="text-align:center;color:#a08b74;padding:30px 0">${q?"找不到符合的資料。":"還沒有退費計算，按「＋ 新增退費計算」。"}</p>`}
+  <h3 style="font-weight:900;font-size:16px;margin:18px 0 6px">📝 最新 10 筆編輯紀錄</h3>
+  ${logs.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;background:#fffdf8">
+   <tr style="background:#f4ede2">${["時間","編輯者","動作","幼兒","改了什麼","當時結果"].map(h=>`<th style="padding:5px 8px;border:1px solid #e3d3bd;white-space:nowrap">${h}</th>`).join("")}</tr>
+   ${logs.map(g=>{const v=verdict(g.total||0),c=g.act==="刪除"?"#b0412e":g.act==="新增"?"#2d6a4a":"#2f6271";return`<tr>
+    <td style="padding:5px 8px;border:1px solid #e3d3bd;white-space:nowrap">${esc(fmtT(g.at))}</td><td style="padding:5px 8px;border:1px solid #e3d3bd">${esc(String(g.by||"").split("@")[0])}</td>
+    <td style="padding:5px 8px;border:1px solid #e3d3bd;color:${c};font-weight:800;white-space:nowrap">${esc(g.act)}</td><td style="padding:5px 8px;border:1px solid #e3d3bd;white-space:nowrap">${esc(g.cls)} ${esc(g.name)}</td>
+    <td style="padding:5px 8px;border:1px solid #e3d3bd">${esc(g.diff||(g.act==="修改"?"（沒有改內容）":""))}</td><td style="padding:5px 8px;border:1px solid #e3d3bd;white-space:nowrap">${v.t} ${v.v}</td></tr>`}).join("")}
+  </table></div>`:`<p style="font-size:13px;color:#a08b74">還沒有編輯紀錄。</p>`}`}
 
 function lineRow(x,i){return`<tr>
  <td style="padding:3px"><input data-l="m" data-i="${i}" value="${esc(x.m)}" placeholder="${i?"":"12月"}" style="${IP};width:80px"></td>
@@ -17624,9 +17638,11 @@ async function save(){readForm();const r=edit;if(!String(r.name).trim()){toast("
   lines:r.lines.filter(x=>T(x.m)||T(x.f)||T(x.note)).map(x=>({m:T(x.m),f:T(x.f),note:T(x.note),dir:x.dir==="-"?"-":"+"})),
   ...Object.fromEntries(REF.map(([k])=>[k,{f:T(r[k].f),note:T(r[k].note),...(k==="oth"?{label:T(r[k].label)}:{})}])),memo:T(r.memo),
   total:c.total,updatedAt:Date.now(),by:(me().email||"").toLowerCase(),...(r.id?{}:{createdAt:Date.now()})};
- try{busy="儲存中…";render();await db().collection(COL).doc(id).set(data,{merge:true});sem=data.sem;busy="";edit=null;toast("已儲存 ✓");render()}catch(e){busy="";render();toast("儲存失敗："+(e.code||e.message),6000)}}
+ const old=list.find(x=>x.id===id);
+ try{busy="儲存中…";render();await db().collection(COL).doc(id).set(data,{merge:true});await addLog(old?"修改":"新增",data,old?diffOf(load(old),load(data)):"");sem=data.sem;busy="";edit=null;toast("已儲存 ✓");render()}catch(e){busy="";render();toast("儲存失敗："+(e.code||e.message),6000)}}
 async function del(){const r=edit;if(!r.id||!confirm(`確定刪除「${r.name}」的退費計算？`))return;
- try{busy="刪除中…";render();await db().collection(COL).doc(r.id).delete();busy="";edit=null;toast("已刪除");render()}catch(e){busy="";render();toast("刪除失敗："+(e.code||e.message),6000)}}
+ try{busy="刪除中…";render();const old=list.find(x=>x.id===r.id)||r;await db().collection(COL).doc(r.id).delete();await addLog("刪除",old,"");busy="";edit=null;toast("已刪除")
+;render()}catch(e){busy="";render();toast("刪除失敗："+(e.code||e.message),6000)}}
 function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w){toast("請允許彈出視窗才能列印");return}
  const pg=r0=>{const r=load(r0),c=calc(r),v=verdict(c.total),N=Math.max(9,c.L.length+1),fx=f=>esc(String(f||"").replace(/\*/g,"×").replace(/\//g,"÷"));
   const left=[["班級",r.cls,r.tier],["姓名",r.name,r.fee],["出生日期",r.birth,""],["身分證字號",r.idNo,""],["入學日期",r.enroll,""],["離園日期",r.leave,""],["","",""],
