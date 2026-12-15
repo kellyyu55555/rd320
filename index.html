@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L234</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L235</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L234</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L235</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -12477,14 +12477,14 @@ function stuCell(x, k, opt){
   return el;
 }
 function stuTableInline(list, T, withCls){
-  const th = ["座號",...(withCls?["班級"]:[]),"姓名","性別","班別","出生日期","身分證字號","今天年紀","入學學年","入學日期","父親姓名","父親電話","母親姓名","母親電話","其他家人","關係","其他家人電話","狀態",""];
+  const th = ["座號",...(withCls?["班級"]:[]),"姓名","性別","班別","出生日期","身分證字號","胎次／身分","月費","今天年紀","入學學年","入學日期","父親姓名","父親電話","母親姓名","母親電話","其他家人","關係","其他家人電話","狀態",""];
   return h("div",{class:"stu-wrap stu-full"}, h("table",{class:"stu-tb inl"},
     h("thead",null,h("tr",null,th.map(t=>h("th",null,t)))),
     h("tbody",null,stuWithGaps(list,T).map(x=>x._gap ? h("tr",{class:"gap"}, h("td",{class:"c"},x.no), th.slice(1).map(()=>h("td",null))) : h("tr",{class:str(x.status)==="離園"?"left":""},
       h("td",null,stuCell(x,"no",{w:"xs"})), ...(withCls?[h("td",null,stuCell(x,"cls",{sel:stuClsList().map(c=>[c,c])}))]:[]),
       h("td",null,stuCell(x,"name",{w:"md"})), h("td",null,stuCell(x,"gender",{sel:[["男","男"],["女","女"]]})),
       h("td",null,stuCell(x,"grade",{sel:[["","自動："+stuGrade(Object.assign({},x,{grade:""}),T.year)],...STU_GR.map(g=>[g,g])]})),
-      h("td",null,stuCell(x,"birthday",{type:"date"})), h("td",null,stuCell(x,"idno",{w:"md",ph:"A123456789"})), h("td",{class:"c"},stuAgeNow(x.birthday)),
+      h("td",null,stuCell(x,"birthday",{type:"date"})), h("td",null,stuCell(x,"idno",{w:"md",ph:"A123456789"})), h("td",null,stuCell(x,"tier",{w:"sm",ph:"第一胎"})), h("td",null,stuCell(x,"fee",{w:"xs",ph:"2000"})), h("td",{class:"c"},stuAgeNow(x.birthday)),
       h("td",null,stuCell(x,"enrollYear",{w:"xs",ph:String(stuEnrollYear(Object.assign({},x,{enrollYear:""}))||"")})), h("td",null,stuCell(x,"enrollDate",{type:"date"})),
       h("td",null,stuCell(x,"fatherName",{w:"md"})), h("td",null,stuCell(x,"fatherPhone",{type:"tel"})),
       h("td",null,stuCell(x,"motherName",{w:"md"})), h("td",null,stuCell(x,"motherPhone",{type:"tel"})),
@@ -12495,14 +12495,14 @@ function stuTableInline(list, T, withCls){
 function stuTable(list, T, withCls){
   if (!list.length) return h("div",{class:"notice"},"沒有符合的幼兒資料。");
   if (T.inline && !stuRO()) return stuTableInline(list, T, withCls);
-  const th = ["座號",...(withCls?["班級"]:[]),"姓名","性別","班別","出生日期","身分證字號","今天年紀","入學學年／日期","父親","母親","其他家人","身分別","最後修改",""];
+  const th = ["座號",...(withCls?["班級"]:[]),"姓名","性別","班別","出生日期","身分證字號","胎次／月費","今天年紀","入學學年／日期","父親","母親","其他家人","身分別","最後修改",""];
   const fam = (n,p,r) => (str(n)||str(p)) ? h("div",{class:"stu-fam"}, r?h("small",null,r+"　"):null, h("b",null,str(n)||"—"), str(p)?h("div",{class:"ph"},"📞 "+str(p)):null) : h("span",{class:"note"},"—");
   return h("div",{class:"stu-wrap stu-full"}, h("table",{class:"stu-tb"},
     h("thead",null,h("tr",null,th.map(t=>h("th",null,t)))),
     h("tbody",null,stuWithGaps(list,T).map(x=>x._gap ? h("tr",{class:"gap"}, h("td",{class:"c"},x.no), th.slice(1).map(()=>h("td",null))) : h("tr",{class:(str(x.status)==="離園"?"left ":"")+(stuIds(x).some(t=>t!=="一般生")?"flag":"")},
       h("td",{class:"c"},str(x.no)), ...(withCls?[h("td",null,str(x.cls))]:[]),
       h("td",{class:"nm"},str(x.name), str(x.entry)?h("div",{class:"note",style:"font-size:11px;font-weight:400"},str(x.entry)):null), h("td",{class:"c"},str(x.gender)), h("td",{class:"c"},h("span",{class:"stu-gr g"+STU_GR.indexOf(stuGrade(x,T.year))},stuGrade(x,T.year))),
-      h("td",{class:"c"},stuBirthEl(x.birthday)), h("td",{class:"c idno"},str(x.idno)||h("span",{class:"note"},"—")), h("td",{class:"c"},stuAgeNow(x.birthday)),
+      h("td",{class:"c"},stuBirthEl(x.birthday)), h("td",{class:"c idno"},str(x.idno)||h("span",{class:"note"},"—")), h("td",{class:"c"}, str(x.tier)||str(x.fee) ? [h("div",null,str(x.tier)||"—"), str(x.fee)?h("div",{class:"note",style:"font-size:11px"},"月費 "+str(x.fee)):null] : h("span",{class:"note"},"—")), h("td",{class:"c"},stuAgeNow(x.birthday)),
       h("td",{class:"c"}, stuEnrollYear(x) ? h("div",null,stuEnrollYear(x)+" 學年") : h("span",{class:"note"},"—"), str(x.enrollDate) ? h("div",{class:"note",style:"font-size:11px"},stuRoc(x.enrollDate)) : null),
       h("td",null,fam(x.fatherName,x.fatherPhone)), h("td",null,fam(x.motherName,x.motherPhone)), h("td",null,fam(x.otherName||x.parent,x.otherPhone||x.phone,str(x.otherRel)||str(x.relation))),
       h("td",null, stuRO() ? stuSpedChips(x) : stuIds(x).filter(t=>t!=="一般生").map(t=>h("span",{class:"stu-tag"},t))),
@@ -12600,7 +12600,7 @@ function stuEdit(x, cls){
   const sel = (k, opts, def) => h("select",{class:"in"}, opts.map(o=>h("option",{value:o,selected:(v(k)||def)===o},o)));
   const L = stuClsList();
   const f = { cls: h("select",{class:"in"}, L.map(c=>h("option",{value:c,selected:(v("cls")||cls||T.cls)===c},c))),
-    no: inp("no","例如 1"), name: inp("name","幼兒姓名"), gender: sel("gender",["男","女"],"男"), birthday: inp("birthday","","date"), idno: inp("idno","（選填）"),
+    no: inp("no","例如 1"), name: inp("name","幼兒姓名"), gender: sel("gender",["男","女"],"男"), birthday: inp("birthday","","date"), idno: inp("idno","（選填）"), tier: inp("tier","例如 第一胎、第二胎、低收"), fee: inp("fee","例如 2000"),
     fatherName: inp("fatherName"), fatherPhone: inp("fatherPhone","0912-345-678","tel"), motherName: inp("motherName"), motherPhone: inp("motherPhone","","tel"),
     otherName: (()=>{ const e = inp("otherName"); if (x && !e.value) e.value = v("parent"); return e; })(), otherRel: (()=>{ const e = inp("otherRel","例如 祖母、舅舅"); if (x && !e.value) e.value = v("relation"); return e; })(),
     otherPhone: (()=>{ const e = inp("otherPhone","","tel"); if (x && !e.value) e.value = v("phone"); return e; })(),
@@ -12620,7 +12620,7 @@ function stuEdit(x, cls){
     const clsV = f.cls.value, dup = T.list.find(o=>o.id!==(x&&x.id) && o.cls===clsV && str(o.name)===name);
     if (dup && !confirm(`${clsV} 已經有「${name}」了，確定還要再存一筆嗎？`)) return;
     let idsV = ids.map(l=>l.querySelector("input")).filter(c=>c.checked).map(c=>c.value); if (idsV.length>1) idsV = idsV.filter(t=>t!=="一般生");   // 有其他身分就不再標「一般生」
-    const d = { year:T.year, cls:clsV, no:f.no.value.trim(), name, gender:f.gender.value, birthday:f.birthday.value, idno:f.idno.value.trim().toUpperCase(),
+    const d = { year:T.year, cls:clsV, no:f.no.value.trim(), name, gender:f.gender.value, birthday:f.birthday.value, idno:f.idno.value.trim().toUpperCase(), tier:f.tier.value.trim(), fee:f.fee.value.trim().replace(/[^\d.]/g,""),
       ids: idsV.length ? idsV : ["一般生"], grade:f.grade.value, entry:f.entry.value,
       fatherName:f.fatherName.value.trim(), fatherPhone:f.fatherPhone.value.trim(), motherName:f.motherName.value.trim(), motherPhone:f.motherPhone.value.trim(),
       otherName:f.otherName.value.trim(), otherRel:f.otherRel.value.trim(), otherPhone:f.otherPhone.value.trim(), parent:"", relation:"", phone:"",
@@ -12637,6 +12637,7 @@ function stuEdit(x, cls){
       h("div",{class:"f2"}, L2("班級",f.cls), L2("座號",f.no)),
       h("div",{class:"f2"}, L2("姓名",f.name), L2("性別",f.gender)),
       h("div",{class:"f2"}, L2("出生日期",f.birthday), L2("身分證字號",f.idno)),
+      h("div",{class:"f2"}, L2("胎次／身分（會計退費會帶入）",f.tier), L2("月費（會計退費會帶入）",f.fee)),
       h("div",{class:"fl"}, h("span",null,"身分別 ",h("small",null,"（可複選）")), h("div",{class:"stu-cks"},ids)),
       h("div",{class:"f2"}, L2("班別",f.grade), L2("入園身分",f.entry)),
       h("div",{class:"f2"}, L2("父親姓名",f.fatherName), L2("父親電話",f.fatherPhone)),
@@ -12656,7 +12657,7 @@ function stuEdit(x, cls){
 
 /* ---------- Excel 匯入／匯出 ---------- */
 const STU_HEAD = { cls:["班級","班別"], no:["座號","號碼","編號"], name:["姓名","幼兒姓名","學生姓名","幼生姓名"], gender:["性別"], birthday:["出生日期","生日","出生年月日"],
-  idno:["身分證","身分證字號","身分證號","身分證統一編號"], grade:["班別","年段","大中小班"], entry:["入園身分","新生/直升生","新生直升生","入學身分"],
+  idno:["身分證","身分證字號","身分證號","身分證統一編號"], tier:["胎次","胎次/身分","胎次／身分","胎別"], fee:["月費","每月月費","月繳費用"], grade:["班別","年段","大中小班"], entry:["入園身分","新生/直升生","新生直升生","入學身分"],
   fatherName:["父親","父親姓名","爸爸","爸爸姓名"], fatherPhone:["父親電話","爸爸電話","父親手機"], motherName:["母親","母親姓名","媽媽","媽媽姓名"], motherPhone:["母親電話","媽媽電話","母親手機"],
   otherName:["其他家人","其他家人姓名","其他聯絡人"], otherRel:["其他家人關係","與幼兒關係"], otherPhone:["其他家人電話","其他聯絡人電話"], ids:["身分別","身份別","身分","特殊身分"], parent:["家長","家長姓名","監護人","家長／監護人","家長/監護人","聯絡人"], relation:["關係","稱謂"],
   phone:["電話","聯絡電話","手機","家長電話","連絡電話"], phone2:["其他電話","電話2","市話"], address:["地址","住址","通訊地址","戶籍地址"], enrollDate:["入園日期","入學日期"], enrollYear:["入學學年","入學學年度","入園學年","入學年度"],
@@ -12680,7 +12681,7 @@ function stuImport(T){
       const name = str(g("name")).trim(); if (!name) return null;
       let gender = str(g("gender")).trim(); gender = /女|F/i.test(gender) ? "女" : (/男|M/i.test(gender) ? "男" : gender);
       let ids = str(g("ids")).split(/[、,，\/\s]+/).map(t=>t.trim()).filter(Boolean); if (ids.length>1) ids = ids.filter(t=>t!=="一般生");
-      return { year:T.year, cls:str(g("cls")).trim()||defCls, no:str(g("no")).trim(), name, gender, birthday:stuDate(g("birthday")), idno:str(g("idno")).trim().toUpperCase(),
+      return { year:T.year, cls:str(g("cls")).trim()||defCls, no:str(g("no")).trim(), name, gender, birthday:stuDate(g("birthday")), idno:str(g("idno")).trim().toUpperCase(), tier:str(g("tier")).trim(), fee:str(g("fee")).replace(/[^\d.]/g,""),
         ids: ids.length ? ids : ["一般生"], grade: STU_GR.includes(str(g("grade")).trim()) ? str(g("grade")).trim() : "", entry:str(g("entry")).trim(),
         fatherName:str(g("fatherName")).trim(), fatherPhone:str(g("fatherPhone")).trim(), motherName:str(g("motherName")).trim(), motherPhone:str(g("motherPhone")).trim(),
         otherName:str(g("otherName")).trim(), otherRel:str(g("otherRel")).trim(), otherPhone:str(g("otherPhone")).trim(),
@@ -12702,7 +12703,7 @@ function stuImport(T){
     const moved = pairs.filter(([r,o])=>o && o.cls!==r.cls).map(([r,o])=>`・${r.name}：${o.cls} → ${r.cls}`);
     const sysDup = stuDupGroups(T.list);
     const byCls = {}; uniq.forEach(r=>{ byCls[r.cls]=(byCls[r.cls]||0)+1; });
-    const fieldsTxt = Object.keys(col).map(k=>({cls:"班級",no:"座號",name:"姓名",gender:"性別",birthday:"出生日期",idno:"身分證",ids:"身分別",grade:"班別",entry:"入園身分",fatherName:"父親姓名",fatherPhone:"父親電話",motherName:"母親姓名",motherPhone:"母親電話",otherName:"其他家人",otherRel:"其他家人關係",otherPhone:"其他家人電話",parent:"家長",relation:"關係",phone:"電話",phone2:"其他電話",address:"地址",enrollDate:"入學日期",enrollYear:"入學學年",status:"狀態",leaveDate:"離園日期",note:"備註"})[k]).join("、");
+    const fieldsTxt = Object.keys(col).map(k=>({cls:"班級",no:"座號",name:"姓名",gender:"性別",birthday:"出生日期",idno:"身分證",tier:"胎次／身分",fee:"月費",ids:"身分別",grade:"班別",entry:"入園身分",fatherName:"父親姓名",fatherPhone:"父親電話",motherName:"母親姓名",motherPhone:"母親電話",otherName:"其他家人",otherRel:"其他家人關係",otherPhone:"其他家人電話",parent:"家長",relation:"關係",phone:"電話",phone2:"其他電話",address:"地址",enrollDate:"入學日期",enrollYear:"入學學年",status:"狀態",leaveDate:"離園日期",note:"備註"})[k]).join("、");
     if (!confirm(`要匯入 ${T.year} 學年度幼生名冊嗎？\n\n共 ${uniq.length} 位：新增 ${nNew} 位、覆蓋舊資料 ${nUpd} 位\n（用身分證、姓名＋生日比對同一位幼兒，舊資料直接以檔案內容覆蓋；檔案裡空白的格子不會清掉系統原有的資料）\n\n${Object.entries(byCls).map(([c,n])=>`・${c}：${n} 位`).join("\n")}`
       + (moved.length ? `\n\n🔀 換班 ${moved.length} 位：\n${moved.slice(0,10).join("\n")}${moved.length>10?"\n…":""}` : "")
       + (fileDup.length ? `\n\n⚠️ 檔案裡有 ${fileDup.length} 筆重複（只匯入第一筆）：\n${fileDup.slice(0,10).join("\n")}${fileDup.length>10?"\n…":""}` : "\n\n✅ 檔案裡沒有重複的幼兒")
@@ -12764,7 +12765,7 @@ function stuDupView(T){
 function stuExport(list, title, T){
   if (!window.XLSX){ alert("Excel 元件還沒載入，請重新整理頁面後再試。"); return; }
   const rows = (T ? stuWithGaps(list,T) : list).map(x=>x._gap ? { 班級:str(x.cls), 座號:x.no } : ({ 班級:str(x.cls), 座號:str(x.no), 姓名:str(x.name), 性別:str(x.gender), 班別:stuGrade(x,x.year), 出生日期:stuRoc(x.birthday), "出生日期（西元）":stuAd(x.birthday), 今天年紀:stuAgeNow(x.birthday), 身分證字號:str(x.idno),
-    入園身分:str(x.entry), 身分別:stuIds(x).join("、"), 父親姓名:str(x.fatherName), 父親電話:str(x.fatherPhone), 母親姓名:str(x.motherName), 母親電話:str(x.motherPhone),
+    入園身分:str(x.entry), 身分別:stuIds(x).join("、"), "胎次／身分":str(x.tier), 月費:str(x.fee), 父親姓名:str(x.fatherName), 父親電話:str(x.fatherPhone), 母親姓名:str(x.motherName), 母親電話:str(x.motherPhone),
     其他家人:str(x.otherName||x.parent), 其他家人關係:str(x.otherRel||x.relation), 其他家人電話:str(x.otherPhone||x.phone), 地址:str(x.address),
     入學學年:String(stuEnrollYear(x)||""), 入學日期:stuRoc(x.enrollDate), 狀態:str(x.status)||"在學", 離園日期:stuRoc(x.leaveDate), 備註:str(x.note) }));
   if (!rows.length){ toast("沒有資料可以匯出"); return; }
@@ -12782,6 +12783,8 @@ const STU_PCOLS = [
   { k:"birthday", l:"出生日期", w:21, v:x=>`${esc(stuRoc(x.birthday))}${stuAd(x.birthday)?`<div class="ph">${stuAd(x.birthday)}</div>`:""}` },
   { k:"age", l:"今天年紀", w:22, v:x=>esc(stuAgeNow(x.birthday)) },
   { k:"idno", l:"身分證字號", w:24, v:x=>esc(x.idno) },
+  { k:"tier", l:"胎次／身分", w:18, v:x=>esc(x.tier) },
+  { k:"fee", l:"月費", w:13, v:x=>esc(x.fee) },
   { k:"enrollYear", l:"入學學年", w:15, v:x=>esc(stuEnrollYear(x)) },
   { k:"enrollDate", l:"入學日期", w:20, v:x=>esc(stuRoc(x.enrollDate)) },
   { k:"entry", l:"入園身分", w:15, v:x=>esc(x.entry) },
@@ -17602,9 +17605,9 @@ function pickBar(){const y=semYear(edit.sem);loadStu(y);const C=[...new Set(STU.
   ${STU.busy?`<span style="color:#2f6271">讀取中…</span>`:STU.err?`<span style="color:#c0392b">讀不到幼生資料（${esc(STU.err)}）</span>`:!STU.list.length?`<span style="color:#8a7360">這個學年度的幼生資料庫還沒有資料</span>`:`
   <select data-k="pcls" style="${BTN};font-weight:400"><option value="">選班級</option>${C.map(c=>`<option ${c===pcls?"selected":""}>${esc(c)}</option>`).join("")}</select>
   <select data-k="pstu" style="${BTN};font-weight:400" ${pcls?"":"disabled"}><option value="">選幼生姓名</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.no?x.no+" ":"")}${esc(x.name)}${String(x.status||"")==="離園"?"（離園）":""}</option>`).join("")}</select>
-  <span style="font-size:12px;color:#5d7a68">選好就會自動填入下面的班級、姓名、出生日期、身分證字號、入學日期${"、"}離園日期，可以再修改。</span>`}</div>`}
+  <span style="font-size:12px;color:#5d7a68">選好就會自動填入下面的班級、姓名、胎次／身分、月費、出生日期、身分證字號、入學日期${"、"}離園日期，可以再修改。</span>`}</div>`}
 function fillStu(id){const x=STU.list.find(v=>v.id===id);if(!x||!edit)return;readForm();
- Object.assign(edit,{cls:String(x.cls||""),name:String(x.name||""),birth:roc(x.birthday),idNo:String(x.idno||"").toUpperCase(),enroll:roc(x.enrollDate),...(x.leaveDate?{leave:roc(x.leaveDate)}:{})});
+ Object.assign(edit,{cls:String(x.cls||""),name:String(x.name||""),birth:roc(x.birthday),idNo:String(x.idno||"").toUpperCase(),enroll:roc(x.enrollDate),...(x.tier?{tier:String(x.tier)}:{}),...(x.fee?{fee:String(x.fee)}:{}),...(x.leaveDate?{leave:roc(x.leaveDate)}:{})});
  render();toast(`已帶入 ${edit.cls} ${edit.name} 的資料`)}
 /* 📅 選日期：選一段或多段日期，算上課日（扣週六日、國定假日與「📅 放假日設定」的學校放假日），填入說明，也可以順便填計算式（月費÷當月上課日×天數） */
 let DP=null,HOL=null;
