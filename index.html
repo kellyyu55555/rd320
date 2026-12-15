@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L240</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L241</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L240</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L241</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17658,9 +17658,15 @@ function pickBar(){const y=semYear(edit.sem);loadStu(y);const C=[...new Set(STU.
   <select data-k="pstu" style="${BTN};font-weight:400" ${pcls?"":"disabled"}><option value="">選幼生姓名</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.no?x.no+" ":"")}${esc(x.name)}${String(x.status||"")==="離園"?"（離園）":""}</option>`).join("")}</select>
   <span style="font-size:12px;color:#5d7a68">選好就會自動填入下面的班級、姓名、胎次／身分、月費、出生日期、身分證字號、入學日期${"、"}離園日期，可以再修改。</span>`}</div>`}
 /* 依目前表單的姓名（＋班級或身分證）在幼生名冊找月費 */
-function rosterFee(){if(!edit)return"";const nm=String(edit.name||"").trim(),id=String(edit.idNo||"").trim().toUpperCase(),cl=String(edit.cls||"").trim();
- const L=STU.list.filter(x=>x.fee&&((id&&String(x.idno||"").toUpperCase()===id)||(nm&&String(x.name||"").trim()===nm)));
- const x=L.find(x=>id&&String(x.idno||"").toUpperCase()===id)||L.find(x=>String(x.cls||"")===cl)||L[0];return x?String(x.fee):""}
+function rosterFind(r,list,need){r=r||{};const nm=String(r.name||"").trim(),id=String(r.idNo||"").trim().toUpperCase(),cl=String(r.cls||"").trim();
+ const L=(list||[]).filter(x=>(!need||x[need])&&((id&&String(x.idno||"").toUpperCase()===id)||(nm&&String(x.name||"").trim()===nm)));
+ return L.find(x=>id&&String(x.idno||"").toUpperCase()===id)||L.find(x=>String(x.cls||"")===cl)||L[0]||null}
+function rosterFee(){if(!edit)return"";const x=rosterFind(edit,STU.list,"fee");return x?String(x.fee):""}
+/* 計算式補單位：「1000÷20×6」→「1000÷20天×6天」、「1000×3」→「1000×3個月」（已經有中文字的不動） */
+function unitize(f){let t=String(f||"").trim().replace(/\*/g,"×").replace(/\//g,"÷").replace(/\s+/g,"");if(!t||/[\u4e00-\u9fff]/.test(t))return String(f||"").trim();
+ let m=/^(\d+(?:\.\d+)?)÷(\d+)×(\d+)$/.exec(t);if(m)return`${m[1]}÷${m[2]}天×${m[3]}天`;m=/^(\d+(?:\.\d+)?)×(\d+)$/.exec(t);if(m&&+m[2]<=12)return`${m[1]}×${m[2]}個月`;return String(f||"").trim()}
+/* 從說明的日期（12/14-12/31、11/1-1/31）推月份：「12月」「11月-1月」 */
+function monFromNote(n){const M=[...String(n||"").matchAll(/(\d{1,2})\/(\d{1,2})/g)].map(x=>+x[1]).filter(x=>x>=1&&x<=12);if(!M.length)return"";const a=M[0],b=M[M.length-1];return a===b?`${a}月`:`${a}月-${b}月`}
 function feeFromRoster(){if(!edit||!DP||String(DP.fee||"").trim())return;const f=rosterFee();if(!f)return;DP.fee=f;if(!String(edit.fee||"").trim())edit.fee=f}
 function fillStu(id){const x=STU.list.find(v=>v.id===id);if(!x||!edit)return;readForm();
  Object.assign(edit,{cls:String(x.cls||""),name:String(x.name||""),birth:roc(x.birthday),idNo:String(x.idno||"").toUpperCase(),enroll:roc(x.enrollDate),...(x.tier?{tier:String(x.tier)}:{}),...(x.fee?{fee:String(x.fee)}:{}),...(x.leaveDate?{leave:roc(x.leaveDate)}:{})});
@@ -17746,6 +17752,8 @@ const todayRoc=()=>{const d=new Date();return`${d.getFullYear()-1911}${String(d.
 const blank=()=>({id:"",sem:sem||curSem(),cls:"",name:"",birth:"",idNo:"",tier:"",fee:"",enroll:"",leave:"",lines:[{m:"",f:"",note:"",dir:"+"}],ins:{f:"",note:""},lv:{f:"",note:""},af:{f:"",note:""},oth:{f:"",note:"",label:""},memo:""});
 function load(r){const b=blank();return{...b,...r,lines:(r.lines&&r.lines.length?r.lines:b.lines).map(x=>({m:"",f:"",note:"",dir:"+",...x})),...Object.fromEntries(REF.map(([k])=>[k,{...b[k],...(r[k]||{})}])),memo:r.memo||""}}
 async function save(){readForm();const r=edit;if(!String(r.name).trim()){toast("請填幼兒姓名");return}
+ {const x=rosterFind(r,STU.list);if(x){if(!String(r.tier||"").trim()&&x.tier)r.tier=String(x.tier);if(!String(r.fee||"").trim()&&x.fee)r.fee=String(x.fee)}}
+ r.lines.forEach(x=>{x.f=unitize(x.f);if(!String(x.m||"").trim()&&String(x.f||"").trim())x.m=monFromNote(x.note)});
  const c=calc(r);if(c.bad&&!confirm("有計算式看不懂（紅字），那格會當作 0。仍要儲存嗎？"))return;
  const id=r.id||db().collection(COL).doc().id,T=s=>String(s==null?"":s).trim();
  const data={sem:T(r.sem)||curSem(),fdate:T(r.fdate),cls:T(r.cls),name:T(r.name),birth:T(r.birth),idNo:T(r.idNo).toUpperCase(),tier:T(r.tier),fee:T(r.fee),enroll:T(r.enroll),leave:T(r.leave),
@@ -17757,11 +17765,17 @@ async function save(){readForm();const r=edit;if(!String(r.name).trim()){toast("
 async function del(){const r=edit;if(!r.id||!confirm(`確定刪除「${r.name}」的退費計算？`))return;
  try{busy="刪除中…";render();const old=list.find(x=>x.id===r.id)||r;await db().collection(COL).doc(r.id).delete();await addLog("刪除",old,"");busy="";edit=null;toast("已刪除")
 ;render()}catch(e){busy="";render();toast("刪除失敗："+(e.code||e.message),6000)}}
-function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w){toast("請允許彈出視窗才能列印");return}
- const pg=r0=>{const r=load(r0),c=calc(r),v=verdict(c.total),N=Math.max(4,c.L.length),fx=f=>esc(String(f||"").replace(/\*/g,"×").replace(/\//g,"÷"));
+const STUC={};
+async function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w){toast("請允許彈出視窗才能列印");return}
+ try{w.document.write("<p style='font-family:sans-serif'>準備列印…</p>")}catch(e){}
+ /* 沒填胎次／月費的，從幼生名冊補上 */
+ const ys=[...new Set(L.filter(r=>!String(r.tier||"").trim()||!String(r.fee||"").trim()).map(r=>semYear(r.sem)))];
+ for(const y of ys){if(STUC[y])continue;if(STU.y===y&&STU.list.length){STUC[y]=STU.list;continue}try{const q=await db().collection("students").where("year","==",y).get();STUC[y]=q.docs.map(x=>({id:x.id,...x.data()}))}catch(e){STUC[y]=[]}}
+ const pg=r1=>{const r0={...r1},sx=rosterFind(r0,STUC[semYear(r0.sem)]||[]);if(sx){if(!String(r0.tier||"").trim()&&sx.tier)r0.tier=String(sx.tier);if(!String(r0.fee||"").trim()&&sx.fee)r0.fee=String(sx.fee)}
+  const r=load(r0),c=calc(r),v=verdict(c.total),N=Math.max(4,c.L.length),fx=f=>esc(String(f||"").replace(/\*/g,"×").replace(/\//g,"÷"));
   const left=[["班級",r.cls,r.tier],["姓名",r.name,r.fee],["出生日期",r.birth,""],["身分證字號",r.idNo,""],["入學日期",r.enroll,""],["離園日期",r.leave,""],["","",""],
    ["未結清費用",money(c.unsettled),""],...REF.filter(([k])=>k!=="oth"||r.oth.f||r.oth.note).map(([k,lab])=>[k==="oth"?(r.oth.label||lab):lab,money(c.R[k]),r[k].note])];
-  const rows=[];for(let i=0;i<N;i++){const x=c.L[i];rows.push(x?[x.m,fx(x.f),(x.dir==="-"?"−":"")+money(isNaN(x.a)?0:x.a),x.note]:["","","",""])}
+  const rows=[];for(let i=0;i<N;i++){const x=c.L[i];rows.push(x?[String(x.m||"").trim()||monFromNote(x.note),fx(unitize(x.f)),(x.dir==="-"?"−":"")+money(isNaN(x.a)?0:x.a),x.note]:["","","",""])}
   const H=Math.max(left.length,rows.length+1);while(left.length<H)left.push(["","",""]);while(rows.length<H-1)rows.push(["","","",""]);
   return`<div class="hf"><div class="fd">填寫日期：<u></u>年<u></u>月<u></u>日</div><table><colgroup><col class="a"><col class="b"><col class="c3"><col class="d"><col class="e"><col class="f"><col class="g"></colgroup><tr><th colspan="7" class="t">桃園市仁德非營利幼兒園　　退費計算表</th></tr>
    ${left.map((l,i)=>`<tr><td class="lb">${esc(l[0])}</td><td class="c">${esc(l[1])}</td><td class="c n">${esc(l[2])}</td>${i===0?`<td class="lb sp">計算式：</td><td></td><td></td><td></td>`:`<td class="c sp">${esc(rows[i-1][0])}</td><td class="c">${rows[i-1][1]}</td><td class="c">${esc(rows[i-1][2])}</td><td class="c n">${esc(rows[i-1][3])}</td>`}</tr>`).join("")}
