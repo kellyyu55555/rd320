@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L231</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L232</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L231</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L232</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -16977,7 +16977,7 @@ async function rcCheck(app,docs,admin){
     if(app&&app.showToast)setTimeout(()=>app.showToast("🧾 "+msg,10000),3500);
    }}}
  finally{rcBusy=false}}
-window.LeaveUI={sync,CATS,rcCheck};
+window.LeaveUI={sync,CATS,rcCheck,HOLI_GOV};
 })();
 </script>
 
@@ -17604,13 +17604,46 @@ function pickBar(){const y=semYear(edit.sem);loadStu(y);const C=[...new Set(STU.
 function fillStu(id){const x=STU.list.find(v=>v.id===id);if(!x||!edit)return;readForm();
  Object.assign(edit,{cls:String(x.cls||""),name:String(x.name||""),birth:roc(x.birthday),idNo:String(x.idno||"").toUpperCase(),enroll:roc(x.enrollDate),...(x.leaveDate?{leave:roc(x.leaveDate)}:{})});
  render();toast(`已帶入 ${edit.cls} ${edit.name} 的資料`)}
+/* 📅 選日期：選一段或多段日期，算上課日（扣週六日、國定假日與「📅 放假日設定」的學校放假日），填入說明，也可以順便填計算式（月費÷當月上課日×天數） */
+let DP=null,HOL=null;
+const iso=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`;
+const dO=d=>new Date(d+"T00:00:00");
+function loadHol(){if(HOL)return;HOL={off:[],work:[]};db().collection("config").doc("leaveHolidays").get().then(x=>{const v=x.exists?x.data():{};HOL={off:Array.isArray(v.off)?v.off:[],work:Array.isArray(v.work)?v.work:[]};if(DP)paintDP()}).catch(()=>{})}
+const isSchool=d=>{const H=HOL||{off:[],work:[]};if(H.work.includes(d))return true;const w=dO(d).getDay(),G=(window.LeaveUI&&LeaveUI.HOLI_GOV)||new Set();return w!==0&&w!==6&&!G.has(d)&&!H.off.includes(d)};
+const okD=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"");
+function dpDays(){const out=[];(DP.ranges||[]).forEach(g=>{if(!okD(g.a))return;let a=g.a,b=okD(g.b)?g.b:g.a;if(b<a)[a,b]=[b,a];for(let t=dO(a),i=0;iso(t)<=b&&i<400;t.setDate(t.getDate()+1),i++){const d=iso(t);if(isSchool(d))out.push(d)}});return[...new Set(out)].sort()}
+function monthDays(ym){const[y,m]=ym.split("-").map(Number);let n=0;for(let t=new Date(y,m-1,1);t.getMonth()===m-1;t.setDate(t.getDate()+1))if(isSchool(iso(t)))n++;return n}
+const md=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
+function dpResult(){const days=dpDays(),R=(DP.ranges||[]).filter(g=>okD(g.a)).map(g=>{let a=g.a,b=okD(g.b)?g.b:g.a;if(b<a)[a,b]=[b,a];return a===b?md(a):`${md(a)}-${md(b)}`});
+ const note=R.length?R.join("、")+`共${days.length}天`:"";const by={};days.forEach(d=>{const k=d.slice(0,7);by[k]=(by[k]||0)+1});
+ const fee=String(DP.fee||"").trim(),parts=Object.keys(by).sort().map(k=>({k,M:monthDays(k),N:by[k]}));
+ const f=fee&&parts.length?parts.map(x=>`${fee}÷${x.M}天×${x.N}天`).join("＋"):"";
+ const mon=parts.length?[...new Set(parts.map(x=>+x.k.slice(5)+"月"))].join("、"):"";return{days,note,f,parts,mon}}
+function dpRow(cols){if(!DP)return"";const D2=DP;return`<tr><td colspan="${cols}" style="padding:4px 3px 10px"><div style="padding:10px 12px;border-radius:14px;background:#f2f6fb;border:1px solid #c9d8ea">
+ <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px"><b>📅 選日期</b>
+  <label style="font-size:13px">每月金額 <input data-dp="fee" value="${esc(D2.fee)}" placeholder="例如 2000" style="${IP};width:90px;display:inline-block"></label>
+  <span style="font-size:12px;color:#5b6f86">只算上課日（週六日、國定假日、放假日設定的學校放假日不算）</span></div>
+ ${D2.ranges.map((g,i)=>`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px"><span style="font-size:13px">第 ${i+1} 段</span>
+  <input type="date" data-dp="a" data-i="${i}" value="${esc(g.a)}" style="${IP};width:auto">～<input type="date" data-dp="b" data-i="${i}" value="${esc(g.b)}" style="${IP};width:auto">
+  ${D2.ranges.length>1?`<button data-a="dpdel" data-i="${i}" style="${BTN};padding:3px 8px;color:#c0392b">✕</button>`:""}</div>`).join("")}
+ <button data-a="dpadd" style="${BTN};padding:3px 10px">＋ 再加一段</button>
+ <div data-out="dp" style="margin:8px 0;font-size:14px"></div>
+ <div style="display:flex;flex-wrap:wrap;gap:6px"><button data-a="dpboth" style="${BTN};background:#2f6271;color:#fff;border-color:#2f6271">填入說明＋計算式</button><button data-a="dpnote" style="${BTN}">只填說明</button><button data-a="dpclose" style="${BTN}">關閉</button></div></div></td></tr>`}
+function paintDP(){const o=root&&root.querySelector('[data-out="dp"]');if(!o||!DP)return;const r=dpResult();
+ o.innerHTML=r.days.length?`說明：<b>${esc(r.note)}</b><br>計算式：<b>${r.f?esc(r.f)+"　＝ "+money(amt(r.f)):"（填每月金額才會有計算式）"}</b><br><span style="font-size:12px;color:#5b6f86">${r.parts.map(x=>`${+x.k.slice(5)}月整月上課日 ${x.M} 天，選到 ${x.N} 天`).join("；")}</span>`:`<span style="color:#8a7360">請選日期（同一天可以只填開始日）</span>`}
+function readDP(){if(!DP||!root)return;root.querySelectorAll("[data-dp]").forEach(el=>{const k=el.dataset.dp;if(k==="fee")DP.fee=el.value;else{const g=DP.ranges[+el.dataset.i];if(g)g[k]=el.value}})}
+function dpApply(withF){readDP();readForm();const r=dpResult();if(!r.days.length){toast("選的日期裡沒有上課日");return}
+ const k=DP.key,t=k[0]==="l"&&k!=="lv"?edit.lines[+k.slice(1)]:edit[k];if(!t)return;t.note=r.note;
+ if(withF){if(!r.f){toast("請先填每月金額");return}t.f=r.f;if(t===edit.lines[+k.slice(1)]&&!String(t.m||"").trim())t.m=r.mon}
+ DP=null;render()}
 function lineRow(x,i){return`<tr>
  <td style="padding:3px"><input data-l="m" data-i="${i}" value="${esc(x.m)}" placeholder="${i?"":"12月"}" style="${IP};width:80px"></td>
  <td style="padding:3px"><input data-l="f" data-i="${i}" value="${esc(x.f)}" placeholder="${i?"":"2000÷22天×13天"}" style="${IP};min-width:160px"></td>
  <td style="padding:3px;text-align:right;font-weight:900;white-space:nowrap" data-out="l${i}"></td>
  <td style="padding:3px"><input data-l="note" data-i="${i}" value="${esc(x.note)}" placeholder="${i?"":"12/14-12/31共13天"}" style="${IP};min-width:150px"></td>
+ <td style="padding:3px"><button data-a="dpopen" data-key="l${i}" title="選日期算天數" style="${BTN};padding:3px 8px">📅</button></td>
  <td style="padding:3px"><select data-l="dir" data-i="${i}" style="${IP};width:auto"><option value="+" ${x.dir!=="-"?"selected":""}>退給家長</option><option value="-" ${x.dir==="-"?"selected":""}>家長補繳</option></select></td>
- <td style="padding:3px"><button data-a="ldel" data-i="${i}" title="刪除這列" style="${BTN};padding:3px 8px;color:#c0392b">✕</button></td></tr>`}
+ <td style="padding:3px"><button data-a="ldel" data-i="${i}" title="刪除這列" style="${BTN};padding:3px 8px;color:#c0392b">✕</button></td></tr>${DP&&DP.key==="l"+i?dpRow(7):""}`}
 function renderEdit(){const r=edit,f=(k,lab,ph)=>`<label style="font-size:13px;font-weight:700">${lab}<input data-f="${k}" value="${esc(r[k])}" placeholder="${ph||""}" style="${IP}"></label>`;
  root.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><button data-a="back" style="${BTN}">← 返回清單</button><h2 style="font-weight:900;font-size:18px">${r.id?"修改":"新增"}退費計算</h2>
   <span style="flex:1"></span>${r.id?`<button data-a="print1" data-id="${esc(r.id)}" style="${BTN}">🖨️ 列印（儲存後的內容）</button>`:""}</div>
@@ -17621,19 +17654,20 @@ function renderEdit(){const r=edit,f=(k,lab,ph)=>`<label style="font-size:13px;f
   ${f("birth","出生日期","1120604")}${f("idNo","身分證字號")}${f("enroll","入學日期","1140930")}${f("leave","離園日期","1151211")}</div>
  <h3 style="font-weight:900;margin:4px 0 2px">🧮 未結清費用（計算式）</h3>
  <p style="font-size:12px;color:#8a7360;margin-bottom:6px">金額可以直接打數字，或打計算式，例如「2000÷22天×13天」「2000×1個月」，系統自動算出（四捨五入到元）。家長還欠的費用請選「家長補繳」。</p>
- <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">月份／項目</th><th style="text-align:left">計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th><th style="text-align:left">方向</th><th></th></tr>
+ <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">月份／項目</th><th style="text-align:left">計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th><th></th><th style="text-align:left">方向</th><th></th></tr>
   ${r.lines.map(lineRow).join("")}</table></div>
  <button data-a="ladd" style="${BTN};margin:6px 0 12px">＋ 加一列</button>
  <h3 style="font-weight:900;margin:4px 0 6px">↩️ 退費項目</h3>
- <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">項目</th><th style="text-align:left">金額或計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th></tr>
+ <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr style="font-size:13px;color:#6b5a48"><th style="text-align:left">項目</th><th style="text-align:left">金額或計算式</th><th style="text-align:right">金額</th><th style="text-align:left">說明</th><th></th></tr>
   ${REF.map(([k,lab])=>`<tr><td style="padding:3px;font-weight:700;white-space:nowrap">${k==="oth"?`<input data-g="oth" data-p="label" value="${esc(r.oth.label)}" placeholder="其他退費" style="${IP};width:120px">`:lab}</td>
    <td style="padding:3px"><input data-g="${k}" data-p="f" value="${esc(r[k].f)}" placeholder="${k==="lv"?"例如 364 或 2000÷22×4":"0"}" style="${IP};min-width:160px"></td>
    <td style="padding:3px;text-align:right;font-weight:900;white-space:nowrap" data-out="${k}"></td>
-   <td style="padding:3px"><input data-g="${k}" data-p="note" value="${esc(r[k].note)}" placeholder="${k==="lv"?"12/1-12/4共4天":k==="af"?"12/1-12/4、12/14-12/31":""}" style="${IP};min-width:180px"></td></tr>`).join("")}</table></div>
+   <td style="padding:3px"><input data-g="${k}" data-p="note" value="${esc(r[k].note)}" placeholder="${k==="lv"?"12/1-12/4共4天":k==="af"?"12/1-12/4、12/14-12/31":""}" style="${IP};min-width:180px"></td>
+   <td style="padding:3px"><button data-a="dpopen" data-key="${k}" title="選日期算天數" style="${BTN};padding:3px 8px">📅</button></td></tr>${DP&&DP.key===k?dpRow(5):""}`).join("")}</table></div>
  <label style="font-size:13px;font-weight:700;display:block;margin-top:10px">備註<textarea data-f="memo" rows="2" style="${IP}">${esc(r.memo)}</textarea></label>
  <div data-out="sum" style="margin-top:14px"></div>
  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button data-a="save" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">💾 儲存</button>${r.id?`<button data-a="del" style="${BTN};color:#c0392b;border-color:#c0392b">🗑 刪除這筆</button>`:""}${busy?`<span style="color:#2f6271;font-weight:700;align-self:center">${esc(busy)}</span>`:""}</div>`;
- paint()}
+ paint();paintDP()}
 function paint(){if(!edit||!root)return;const c=calc(edit),out=k=>root.querySelector(`[data-out="${k}"]`);
  c.L.forEach((x,i)=>{const o=out("l"+i);if(o)o.innerHTML=isNaN(x.a)?`<span style="color:#c0392b">算式有誤</span>`:`<span style="color:${x.dir==="-"?"#b0412e":"#2d6a4a"}">${x.dir==="-"?"−":""}${money(x.a)}</span>`});
  REF.forEach(([k])=>{const o=out(k),v=ev(edit[k].f);if(o)o.innerHTML=isNaN(v)?`<span style="color:#c0392b">算式有誤</span>`:money(v)});
@@ -17675,6 +17709,7 @@ function printRecs(L){if(!L.length)return;const w=window.open("","_blank");if(!w
  const T=L.length===1?`退費計算表_${L[0].cls||""}_${L[0].name||""}`:`退費計算表_${sem}`;
  w.document.open();w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(T)}</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:"標楷體","DFKai-SB","Noto Serif TC",serif;margin:0}.bar{padding:8px;background:#f4ede2;font-family:sans-serif}@media print{.bar{display:none}}.pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}@media screen{.pg{border-bottom:2px dashed #bbb;margin-bottom:10mm;padding-bottom:6mm}}table{width:100%;border-collapse:collapse;border:2px solid #000}td,th{padding:3px 6px;height:8mm;font-size:12pt}.t{font-size:17pt;padding:6px;border-bottom:1px solid #000;font-weight:400;letter-spacing:2px}.lb{text-align:center;width:14%}.c{text-align:center}.n{font-size:10.5pt}.sp{border-left:2px solid #000}.tt td{border-top:1px solid #000}.y{background:#fff3cc}.o{background:#fde3d2}.big{font-size:18pt;font-weight:900;border:2px dashed #000;background:#fde3d2}.sg{display:flex;justify-content:space-around;font-size:13pt;margin-top:8mm}.sg i{display:inline-block;width:45mm;border-bottom:1px solid #000;margin-left:2mm}</style></head><body><div class="bar"><button onclick="print()">🖨 列印</button> 建議：A4 橫式。每位幼兒印成一張。</div>${L.map(pg).join("")}<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script></body></html>`);w.document.close()}
 function onInput(e){const t=e.target;if(t.dataset.k==="q"){q=t.value.trim();const p=t.selectionStart;render();const n=root.querySelector('[data-k="q"]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}return}
+ if(edit&&t.dataset.dp){readDP();paintDP();return}
  if(edit&&(t.dataset.l||t.dataset.g||t.dataset.f)){readForm();paint()}}
 function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render();return}
  if(edit&&t.dataset.k==="pcls"){readForm();pcls=t.value;render();return}
@@ -17682,14 +17717,19 @@ function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render
  if(edit&&t.dataset.f==="sem"){readForm();render();return}if(edit&&t.dataset.l==="dir"){readForm();paint()}}
 function onClick(e){const b=e.target.closest("[data-a]");if(!b||!root.contains(b))return;const a=b.dataset.a;
  if(busy&&a!=="back")return;
- if(a==="new"){edit=blank();pcls="";render()}
- else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit=load(r);pcls=String(r.cls||"");render()}}
- else if(a==="back"){edit=null;render()}
+ if(a==="new"){edit=blank();pcls="";DP=null;render()}
+ else if(a==="edit"){const r=list.find(x=>x.id===b.dataset.id);if(r){edit=load(r);pcls=String(r.cls||"");DP=null;render()}}
+ else if(a==="back"){edit=null;DP=null;render()}
  else if(a==="save")save();else if(a==="del")del();
  else if(a==="print")printRecs(shown());
  else if(a==="print1"){const r=list.find(x=>x.id===b.dataset.id);if(r)printRecs([r])}
+ else if(a==="dpopen"&&edit){readForm();readDP();const k=b.dataset.key;if(DP&&DP.key===k)DP=null;else{loadHol();DP={key:k,fee:edit.fee||"",ranges:[{a:"",b:""}]}}render()}
+ else if(a==="dpadd"&&DP){readForm();readDP();DP.ranges.push({a:"",b:""});render()}
+ else if(a==="dpdel"&&DP){readForm();readDP();DP.ranges.splice(+b.dataset.i,1);render()}
+ else if(a==="dpclose"){readForm();DP=null;render()}
+ else if(a==="dpnote"&&DP)dpApply(false);else if(a==="dpboth"&&DP)dpApply(true);
  else if(a==="ladd"&&edit){readForm();const p=edit.lines[edit.lines.length-1];edit.lines.push({m:"",f:p&&edit.fee?`${edit.fee}×1個月`:"",note:"",dir:"+"});render()}
- else if(a==="ldel"&&edit){readForm();edit.lines.splice(+b.dataset.i,1);if(!edit.lines.length)edit.lines.push({m:"",f:"",note:"",dir:"+"});render()}}
+ else if(a==="ldel"&&edit){readForm();DP=null;edit.lines.splice(+b.dataset.i,1);if(!edit.lines.length)edit.lines.push({m:"",f:"",note:"",dir:"+"});render()}}
 window.AccountUI={sync,_ev:ev,_calc:calc};
 })();
 </script>
