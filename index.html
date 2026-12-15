@@ -2144,7 +2144,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L232</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1215-L233</footer>
     </div>
   </template>
 
@@ -5231,7 +5231,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L232</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1215-L233</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -17519,7 +17519,7 @@ window.RepairUI={sync};
          未結清費用 = 各列（應退加、應收減）；退費合計 = 保險＋請假＋課後留園＋其他；合計 = 未結清費用＋退費合計，正數「應退」、負數「應收」 ===== */
 (function(){
 const COL="accountRefunds",LOG="accountRefundLogs";
-let STU={y:null,list:[],busy:false,err:""},pcls="",D=null,root=null,sub=null,sub2=null,subUid=null,list=[],logs=[],err="",sem="",q="",edit=null,busy="";
+const SEL=new Set();let STU={y:null,list:[],busy:false,err:""},pcls="",D=null,root=null,sub=null,sub2=null,subUid=null,list=[],logs=[],err="",sem="",q="",edit=null,busy="";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const db=()=>D&&D.db,me=()=>D&&D.currentUser;
 const toast=(m,t)=>{try{D.showToast(m,t||3500)}catch(e){alert(m)}};
@@ -17565,12 +17565,14 @@ function render(){if(!root)return;
   <select data-k="sem" style="${BTN}">${S.length?S.map(x=>`<option ${x===sem?"selected":""}>${esc(x)}</option>`).join(""):`<option>（還沒有資料）</option>`}</select>
   <input data-k="q" value="${esc(q)}" placeholder="🔍 搜尋姓名或班級" style="${BTN};font-weight:400;width:170px">
   <button data-a="new" style="${BTN};background:#3f8a63;color:#fff;border-color:#3f8a63">＋ 新增退費計算</button>
-  <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印這學期（每位一張）</button>
+  ${(()=>{const n=L.filter(r=>SEL.has(r.id)).length;return`<button data-a="printSel" style="${BTN};${n?"background:#2f6271;color:#fff;border-color:#2f6271":""}" ${n?"":"disabled"}>🖨️ 列印勾選的（${n} 位）</button>`})()}
+  <button data-a="print" style="${BTN}" ${L.length?"":"disabled"}>🖨️ 列印這學期全部</button>
   ${busy?`<span style="color:#2f6271;font-weight:700">${esc(busy)}</span>`:""}</div>
   <p style="font-size:12px;color:#8a7360;margin-bottom:10px">🔒 只有管理員看得到（含身分證字號）。共 ${L.length} 位。</p>
   ${L.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;background:#fffdf8">
-   <tr style="background:#f4ede2">${["班級","姓名","身分證字號","入學","離園","未結清費用","退費合計","結果",""].map(h=>`<th style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap">${h}</th>`).join("")}</tr>
-   ${L.map(r=>{const c=calc(r),v=verdict(c.total);return`<tr>
+   <tr style="background:#f4ede2"><th style="padding:6px 8px;border:1px solid #e3d3bd;width:34px"><input type="checkbox" data-k="selAll" title="全選／全不選" ${L.length&&L.every(r=>SEL.has(r.id))?"checked":""} style="width:18px;height:18px;cursor:pointer"></th>${["班級","姓名","身分證字號","入學","離園","未結清費用","退費合計","結果",""].map(h=>`<th style="padding:6px 8px;border:1px solid #e3d3bd;white-space:nowrap">${h}</th>`).join("")}</tr>
+   ${L.map(r=>{const c=calc(r),v=verdict(c.total);return`<tr style="${SEL.has(r.id)?"background:#eaf2f7":""}">
+    <td style="padding:6px 8px;border:1px solid #e3d3bd;text-align:center"><input type="checkbox" data-k="sel" data-id="${esc(r.id)}" ${SEL.has(r.id)?"checked":""} style="width:18px;height:18px;cursor:pointer"></td>
     <td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.cls)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd;font-weight:800">${esc(r.name)}</td>
     <td style="padding:6px 8px;border:1px solid #e3d3bd;font-family:monospace">${esc(maskId(r.idNo))}</td>
     <td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.enroll)}</td><td style="padding:6px 8px;border:1px solid #e3d3bd">${esc(r.leave)}</td>
@@ -17712,6 +17714,8 @@ function onInput(e){const t=e.target;if(t.dataset.k==="q"){q=t.value.trim();cons
  if(edit&&t.dataset.dp){readDP();paintDP();return}
  if(edit&&(t.dataset.l||t.dataset.g||t.dataset.f)){readForm();paint()}}
 function onChange(e){const t=e.target;if(t.dataset.k==="sem"){sem=t.value;render();return}
+ if(t.dataset.k==="sel"){t.checked?SEL.add(t.dataset.id):SEL.delete(t.dataset.id);render();return}
+ if(t.dataset.k==="selAll"){shown().forEach(r=>t.checked?SEL.add(r.id):SEL.delete(r.id));render();return}
  if(edit&&t.dataset.k==="pcls"){readForm();pcls=t.value;render();return}
  if(edit&&t.dataset.k==="pstu"){if(t.value)fillStu(t.value);return}
  if(edit&&t.dataset.f==="sem"){readForm();render();return}if(edit&&t.dataset.l==="dir"){readForm();paint()}}
@@ -17722,6 +17726,7 @@ function onClick(e){const b=e.target.closest("[data-a]");if(!b||!root.contains(b
  else if(a==="back"){edit=null;DP=null;render()}
  else if(a==="save")save();else if(a==="del")del();
  else if(a==="print")printRecs(shown());
+ else if(a==="printSel")printRecs(shown().filter(r=>SEL.has(r.id)));
  else if(a==="print1"){const r=list.find(x=>x.id===b.dataset.id);if(r)printRecs([r])}
  else if(a==="dpopen"&&edit){readForm();readDP();const k=b.dataset.key;if(DP&&DP.key===k)DP=null;else{loadHol();DP={key:k,fee:edit.fee||"",ranges:[{a:"",b:""}]}}render()}
  else if(a==="dpadd"&&DP){readForm();readDP();DP.ranges.push({a:"",b:""});render()}
