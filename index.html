@@ -2323,7 +2323,7 @@ function sync(data){
   const pk=uid+"|"+(admin()?"*":myAges().join(",")+"|"+openSems().join(",")+"|"+allT());
   if(d.db&&uid&&subUid!==pk){if(sub){sub();sub=null}subUid=pk;plans=[];const _ps=(hh,er)=>{const col=d.db.collection("teachingPlans");if(admin())return col.onSnapshot(hh,er);const ag=myAges();if(!ag.length&&!allT())return null;const parts={};const pub=(k,sn)=>{parts[k]=sn;const seen=new Set();hh({docs:[].concat(...Object.values(parts).map(p=>p.docs)).filter(x=>!seen.has(x.id)&&seen.add(x.id)),docChanges:()=>sn.docChanges()})};const emA=(((acc.ages||{})[meMail()])||[]);const us=[].concat(...ag.map(c=>openSems().map(sm=>[c,sm]))).filter(([c,sm])=>sm===ALL_SEM||emA.includes(c)).map(([c,sm])=>col.where("cls","==",c).where("sem","==",sm).onSnapshot(sn=>pub(c+"|"+sm,sn),er));if(allT())us.push(col.where("sem","==",ALL_SEM).onSnapshot(sn=>pub("*|"+ALL_SEM,sn),er));return()=>us.forEach(u=>u())};if(root&&root.dataset.init){root.dataset.adm="";}sub=_ps(s=>{plans=s.docs.map(x=>{const o={...x.data(),id:x.id};if(typeof o.name==="string")o.name=o.name.replace(/教學計[畫劃]/g,"課程規劃");return o});try{if(plan&&plan.id&&snap){const c=s.docChanges().find(x=>x.doc.id===plan.id&&x.type==="modified"&&!x.doc.metadata.hasPendingWrites),rec=c&&plans.find(x=>x.id===plan.id);if(rec&&rec.at&&rec.at!==lastAt&&!seenAt.has(rec.at)&&rec.at!==(JSON.parse(snap).at||"")){pendR=normPlan(JSON.parse(JSON.stringify(rec)));pendBy=rec.byName||rec.by||"";setTimeout(collabTick,0)}}}catch(e0){}if(autoPick())render();else if(tab==="list"||tab==="view")render();else if(tab==="plan"&&root.querySelector("#ps"))root.querySelector("#ps").innerHTML=selOpts();else if(tab==="plan"&&admin()&&root.querySelector("#ps")&&!document.activeElement.matches("#ps")){const el=$("#ps");if(el)el.innerHTML=selOpts()}},e=>{plans=[];root.dataset.err=e.code||e.message;if(!root._ea){root._ea=1;alert("無法讀取已存的課程規劃（"+(e.code||e.message)+"）。請確認 Firestore 規則已開放 teachingPlans 集合給登入者讀取。")}if(tab==="list")render()})}
   const lu=(d.isAdmin&&uid)?uid:null;if(lu!==subLogUid){if(subLog){subLog();subLog=null}subLogUid=lu;logs=[];delete root.dataset.logErr;if(lu&&d.db)subLog=d.db.collection("teachingPlanLogs").orderBy("createdAt","desc").limit(300).onSnapshot(s=>{logs=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="logs")render()},e=>{root.dataset.logErr=e.code||e.message;if(tab==="logs")render()})}
-  if(!root._ud){root._ud=1;let UH=[],UI=-1,UID=null,UT=null;root._uRebase=(B,R)=>{if(UID!==plan.id)return;UH=UH.map(x=>{try{const o=window.RDCollab.merge(B,JSON.parse(x),R);o.id=plan.id;return JSON.stringify(o)}catch(e){return x}});ubtn()};const usn=()=>JSON.stringify(plan);const ucommit=()=>{if(UID!==plan.id){UID=plan.id;UH=[];UI=-1}const s=usn();if(UH[UI]===s)return;UH=UH.slice(0,UI+1);UH.push(s);if(UH.length>150)UH.shift();UI=UH.length-1;ubtn()};const ugo=dir=>{if(tab!=="plan"||!ed())return;clearTimeout(UT);ucommit();const ni=UI+dir;if(ni<0||ni>=UH.length){setLiveSt(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");d&&d.showToast&&d.showToast(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");return}UI=ni;plan=JSON.parse(UH[UI]);lastEdit=Date.now();const y=window.scrollY;rPlan();window.scrollTo(0,y);ubtn();d&&d.showToast&&d.showToast(dir<0?"已復原上一步":"已重做")};const ub=document.createElement("div");ub.id="tp-undo";ub.style.cssText="position:fixed;right:16px;bottom:44px;z-index:60;display:none;gap:8px";ub.innerHTML='<button type="button" title="復原上一步（Ctrl+Z）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↶</button><button type="button" title="重做（Ctrl+Y）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↷</button>';document.body.appendChild(ub);ub.children[0].onclick=()=>ugo(-1);ub.children[1].onclick=()=>ugo(1);const uvis=()=>ed()&&tab==="plan"&&root&&root.offsetParent!==null;function ubtn(){const v=uvis();ub.style.display=v?"flex":"none";if(!v)return;ub.children[0].disabled=UI<=0;ub.children[1].disabled=UI>=UH.length-1;ub.children[0].style.opacity=UI<=0?".45":"1";ub.children[1].style.opacity=UI>=UH.length-1?".45":"1"}setInterval(()=>{if(uvis()){if(UID!==plan.id||UI<0)ucommit();}ubtn()},800);["input","change","click"].forEach(ev=>root.addEventListener(ev,()=>{clearTimeout(UT);UT=setTimeout(ucommit,600)},false));document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||!uvis())return;const t=document.activeElement,ty=t&&(t.tagName==="TEXTAREA"||(t.tagName==="INPUT"&&!/^(checkbox|radio|button|file|date)$/i.test(t.type))||t.isContentEditable);if(ty)return;const k=(e.key||"").toLowerCase();if(k==="z"&&!e.shiftKey){e.preventDefault();ugo(-1)}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();ugo(1)}})}if(!root._lv){root._lv=1;["input","change","keydown"].forEach(ev=>root.addEventListener(ev,e=>{lastEdit=Date.now();if(presP&&ev!=="keydown")presP.edited()},true));setInterval(liveTick,2000);setInterval(collabTick,1000);document.addEventListener("visibilitychange",()=>{if(document.hidden&&ed()&&dirty()&&!liveBusy)liveSave()});window.addEventListener("pagehide",()=>{if(ed()&&dirty()&&!liveBusy)liveSave()})}
+  if(!root._ud){root._ud=1;let UH=[],UI=-1,UID=null,UT=null;root._uRebase=(B,R)=>{if(UID!==plan.id)return;UH=UH.map(x=>{try{const o=window.RDCollab.merge(B,JSON.parse(x),R);o.id=plan.id;return JSON.stringify(o)}catch(e){return x}});ubtn()};const usn=()=>JSON.stringify(plan);const ucommit=()=>{if(UID!==plan.id){UID=plan.id;UH=[];UI=-1}const s=usn();if(UH[UI]===s)return;UH=UH.slice(0,UI+1);UH.push(s);if(UH.length>150)UH.shift();UI=UH.length-1;ubtn()};const ugo=dir=>{if(tab!=="plan"||!ed())return;clearTimeout(UT);ucommit();const ni=UI+dir;if(ni<0||ni>=UH.length){setLiveSt(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");d&&d.showToast&&d.showToast(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟");return}UI=ni;plan=JSON.parse(UH[UI]);lastEdit=Date.now();const y=window.scrollY;rPlan();window.scrollTo(0,y);ubtn();d&&d.showToast&&d.showToast(dir<0?"已復原上一步":"已重做")};const ub=document.createElement("div");ub.id="tp-undo";ub.style.cssText="position:fixed;right:16px;bottom:44px;z-index:60;display:none;gap:8px";ub.innerHTML='<button type="button" title="復原上一步（Ctrl+Z）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↶</button><button type="button" title="重做（Ctrl+Y）" style="width:46px;height:46px;border-radius:50%;border:0;background:#2f6b4f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)">↷</button>';document.body.appendChild(ub);ub.children[0].onclick=()=>ugo(-1);ub.children[1].onclick=()=>ugo(1);const uvis=()=>ed()&&tab==="plan"&&root&&root.offsetParent!==null;function ubtn(){const v=uvis();ub.style.display=v?"flex":"none";if(!v)return;ub.children[0].disabled=UI<=0;ub.children[1].disabled=UI>=UH.length-1;ub.children[0].style.opacity=UI<=0?".45":"1";ub.children[1].style.opacity=UI>=UH.length-1?".45":"1"}setInterval(()=>{if(uvis()){if(UID!==plan.id||UI<0)ucommit();}ubtn()},800);["input","change","click"].forEach(ev=>root.addEventListener(ev,()=>{clearTimeout(UT);UT=setTimeout(ucommit,600)},false));document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||!uvis())return;const t=document.activeElement,ty=t&&(t.tagName==="TEXTAREA"||(t.tagName==="INPUT"&&!/^(checkbox|radio|button|file|date)$/i.test(t.type))||t.isContentEditable);if(ty)return;const k=(e.key||"").toLowerCase();if(k==="z"&&!e.shiftKey){e.preventDefault();ugo(-1)}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();ugo(1)}})}if(!root._lv){root._lv=1;["input","change","keydown"].forEach(ev=>root.addEventListener(ev,e=>{lastEdit=Date.now();clearTimeout(liveQ);liveQ=setTimeout(liveTick,2050);if(presP&&ev!=="keydown")presP.edited()},true));setInterval(liveTick,2000);setInterval(collabTick,1000);document.addEventListener("visibilitychange",()=>{if(document.hidden&&ed()&&dirty()&&!liveBusy)liveSave()});window.addEventListener("pagehide",()=>{if(ed()&&dirty()&&!liveBusy)liveSave()})}
   if(!root._tm){root._tm=1;["input","click","keydown","change","mousemove"].forEach(ev=>root.addEventListener(ev,touch,true))}
   if(!root._np){root._np=1;const np=()=>{const cur=(tab!=="plan"&&viewing&&plans.find(x=>x.id===viewing))||plan;root.classList.toggle("pu-noprint",!admin()&&(tab==="plan"||!!viewing)&&!canPrint(cur))};window.addEventListener("beforeprint",np);window.addEventListener("afterprint",()=>root.classList.remove("pu-noprint"))}
   if(!root._rf){root._rf=1;root.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".rfb");if(b)openRef(b.dataset.k,b.dataset.c)})}
@@ -2618,12 +2618,13 @@ async function autoSave(){if(!canPlan(plan)||blankNew()||!dirty())return;const n
   if(nm&&!dupOf()){await save(true);return}
   try{localStorage.setItem(draftKey(),JSON.stringify({at:new Date().toISOString(),plan}));d.showToast&&d.showToast("已把目前進度暫存在這台電腦：計畫名稱空白或與其他計畫同名，無法自動存到資料庫。",7000)}catch(e){}}
 async function flushLog(id){const rec=plans.find(x=>x.id===id);if(!rec||!(id in logBase))return;const bs=logBase[id],o=toDb(rec),ch=diffPlan(bs,o);delete logBase[id];lastLog[id]=Date.now();if(ch.length)await writeLog(bs?"update":"create",id,o,ch)}
-/* 即時儲存：編輯後停手約 1.5 秒就自動存進資料庫（不用再按「儲存」） */
+/* 即時儲存：編輯後停手 2 秒就自動存進資料庫（不用再按「儲存」） */
+let liveQ=null;
 async function liveSave(){if(!canPlan(plan)||blankNew()||liveBusy||!dirty())return;const nm=(plan.name||"").trim();
   if(!nm||dupOf()){try{localStorage.setItem(draftKey(),JSON.stringify({at:new Date().toISOString(),plan}))}catch(e){}setLiveSt(nm?"⚠ 與其他計畫同名，已暫存在這台電腦，請改學年度／學期／年齡層":"⚠ 請輸入計畫名稱，已暫存在這台電腦");return}
   liveBusy=true;setLiveSt("儲存中…");try{await save("live")}catch(e){saveOk=false}finally{liveBusy=false}
   if(saveOk)setLiveSt("✓ 已即時儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false}));else liveFailAt=Date.now()}
-const liveTick=()=>{if(!canPlan(plan)||blankNew()||liveBusy||!dirty())return;if(Date.now()-liveFailAt<30000)return;if(Date.now()-lastEdit<1500){setLiveSt("尚未儲存…");return}liveSave()};
+const liveTick=()=>{if(!canPlan(plan)||blankNew()||liveBusy||!dirty())return;if(Date.now()-liveFailAt<30000)return;if(Date.now()-lastEdit<2000){setLiveSt("尚未儲存…");return}liveSave()};
 async function deletePlan(){if(!admin())return;
   if(!plans.some(x=>x.id===plan.id)){if(confirm("這份計畫還沒有儲存過，要清空目前的內容嗎？")){loadPlan(newPlan());rPlan()}return}
   if(!confirm("確定要刪除計畫「"+(plan.name||"（未命名）")+"」嗎？\n刪除後無法復原（修改紀錄會保留刪除的紀錄）。"))return;
@@ -3351,7 +3352,7 @@ async function saveCur(){if(viewOnly)return true;if(!cur)return;try{status("儲�
  if(wkPend&&wkSeen.has(wkPend.updatedAt))wkPend=null;
  if(cur&&cur.id===p.id){if(mg){const nc=C.merge(p,{...cur,updatedAt:p.updatedAt},mg.w,{});nc.updatedAt=mg.w.updatedAt;wkBaseId=p.id;wkBase=JSON.stringify(mg.w);wkRebase(p,mg.w);cur=nc;C.soft(root,render);try{d.showToast&&d.showToast(mg.st.conflict?"另一位老師和你同時改了同一格，先保留你的內容；其他地方都已合併":"另一位老師也在改這份，已把雙方的修改合併存檔",mg.st.conflict?8000:4000)}catch(e){}}else{wkBaseId=p.id;wkBase=JSON.stringify(p)}}
  status("已儲存 ✓");edDirty=false;histPush();return true}catch(e){status("儲存失敗："+(e.code||e.message));return false}}
-function later(){edDirty=true;status("尚未儲存…");clearTimeout(saveT);saveT=setTimeout(saveCur,1200)}
+function later(){edDirty=true;status("尚未儲存…");clearTimeout(saveT);saveT=setTimeout(saveCur,2000)}
 async function addPhotos(sec,files){if(sec==="gm"){const left=6-((cur.gm&&cur.gm.photos)||[]).length;if(left<=0){alert("出汗性大肌肉最多只能上傳 6 張照片。");return}if(files.length>left){alert("出汗性大肌肉最多只能上傳 6 張照片，這次只會上傳前 "+left+" 張。");files=files.slice(0,left)}}status("處理照片中…");await saveCur();let n=0;for(const f of files){try{const data=await compress(f),id="ph"+Date.now()+Math.random().toString(36).slice(2,6);await col().doc(cur.id).collection("photos").doc(id).set({data,createdAt:Date.now()});photos[id]=data;cur[sec].photos.push({id,cap:""});n++}catch(e){alert("照片上傳失敗（"+(e.code||e.message)+"）。請確認 Firestore 規則已加入 weeklyLogs 的 photos 子集合。");break}}await saveCur();render()}
 async function uploadPdf(L){
  if(L.kind==="ext"){openExt(L);return}
@@ -6558,12 +6559,33 @@ function kgApp() {
     setPlace(o.place || ''); $('#he-datepick').value = '';
   }
   function say(t, bad) { const s = $('#he-status'); s.textContent = t; s.className = 'text-sm font-bold ' + (bad ? 'text-coral' : 'text-sage-dark'); }
-  let draftT = null, isDirty = false;
+  let draftT = null, isDirty = false, autoT = null, heEdits = 0;
   function dirty() {
-    isDirty = true;
+    isDirty = true; heEdits++;
+    clearTimeout(autoT); if (!ro()) autoT = setTimeout(autoSave, 2000);
     if (!saving) { const b = $('#he-save'); b.disabled = ro(); b.textContent = editing ? '💾 更新' : '💾 儲存'; }
     updateUI();
     clearTimeout(draftT); draftT = setTimeout(() => { if (editing) return; try { localStorage.setItem(DRAFT, JSON.stringify(collect())); } catch (e) {} }, 600);
+  }
+  /* 自動儲存：停止輸入 2 秒後自動存（不用按儲存）；管理員已閱的紀錄，老師修改後要自己按「更新」（會變回草稿） */
+  async function autoSave() {
+    clearTimeout(autoT);
+    if (!isDirty || ro()) return;
+    if (saving) { autoT = setTimeout(autoSave, 800); return; }
+    const o = collect(); if (!o.topic && !o.content) { say('填好宣導主題或活動內容後就會自動儲存。'); return; }
+    if (editing && stOf(current()) === 'read' && !isAdmin()) { say('這份管理員已閱，修改後請按「💾 更新」（會變回草稿，需要重新送出）。'); return; }
+    const n = heEdits; saving = true; say('💾 儲存中…');
+    try {
+      const r = await save(null);
+      editing = { id: r.id, readOnly: false, rec: r };
+      try { localStorage.removeItem(DRAFT); } catch (e) {}
+      if (heEdits === n) { isDirty = false; const b = $('#he-save'); b.textContent = '✓ 已儲存'; b.disabled = true; }
+      const t = new Date(), p2 = x => String(x).padStart(2, '0'), st = stOf(r);
+      say('✓ 已自動儲存 ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds()) + (st === 'draft' || st === 'returned' ? '　完成後請按「送出通知管理員」。' : ''));
+    } catch (err) {
+      console.error('自動儲存衛教宣導失敗', err);
+      say('自動儲存失敗：' + (err.code || err.message || '請按「💾 儲存」'), true);
+    } finally { saving = false; updateUI(); }
   }
   function current() { return editing ? (list.find(x => x.id === editing.id) || editing.rec || {}) : null; }
   function updateUI() { // 依狀態與身分切換按鈕
@@ -6591,7 +6613,7 @@ function kgApp() {
     $('#he-datepick').disabled = R;
   }
   function setEditing(rec, readOnly) {
-    editing = rec ? { id: rec.id, readOnly: !!readOnly, rec } : null; isDirty = false;
+    editing = rec ? { id: rec.id, readOnly: !!readOnly, rec } : null; isDirty = false; clearTimeout(autoT);
     const b = $('#he-save'); b.disabled = false; b.textContent = rec ? '💾 更新' : '💾 儲存';
     drawPhotos(); updateUI();
   }
@@ -8302,7 +8324,7 @@ function editActivity(id, copy, focus, inline){   // inline：對照畫面右邊
     toast("已將第 1 天和第 2 天交換"); };
   if (copy){ f.name.value = v("name")+"（複本）"; }
   const err = h("div",{class:"err"});
-  /* 自動儲存：停止輸入 1.2 秒後自動存；新增或複製的計畫第一次自動儲存後就有自己的編號，之後都存回同一份 */
+  /* 自動儲存：停止輸入 2 秒後自動存；新增或複製的計畫第一次自動儲存後就有自己的編號，之後都存回同一份 */
   let docId = (id && !copy) ? id : null, dirty = false, at = null, busy = null;
   const st = h("span",{class:"hint",style:"align-self:center;font-size:13px"});
   const setSt = (t,k) => { st.textContent = t; st.style.color = k==="bad" ? "#b4472f" : (k==="ok" ? "#2f6b4f" : ""); };
@@ -8329,7 +8351,7 @@ function editActivity(id, copy, focus, inline){   // inline：對照畫面右邊
       .catch(e=>{ dirty = true; setSt("⚠️ 自動儲存失敗："+errText(e),"bad"); return false; });
     const r = await busy; busy = null; return r;
   };
-  const touched = () => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); };
+  const touched = () => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 2000); };
   const save = h("button",{class:"btn primary",onclick:async()=>{
     if(!f.name.value.trim()){ err.textContent="請填寫活動名稱。"; return; }
     clearTimeout(at); const data = build();
@@ -8617,7 +8639,7 @@ function renderActExpense(app){
     const ml = moneyLines(a.expense,{check:true}), st = h("span",{class:"hint",style:"align-self:center;font-size:13px"});
     const tot = h("b",null,money(sumOf(a.expense)));
     const setSt = (t,k) => { st.textContent = t; st.style.color = k==="bad" ? "#b4472f" : (k==="ok" ? "#2f6b4f" : ""); };
-    /* 自動儲存（停止輸入 1.2 秒後） */
+    /* 自動儲存（停止輸入 2 秒後） */
     const A = S._exAuto[a.id] = { dirty:false, t:null, busy:null };
     const saveNow = async () => {
       clearTimeout(A.t); if (!A.dirty) return true;
@@ -8629,7 +8651,7 @@ function renderActExpense(app){
       const r = await A.busy; A.busy = null; return r;
     };
     A.flush = saveNow;
-    const touch = () => { tot.textContent = money(sumOf(ml.read())); A.dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(A.t); A.t = setTimeout(saveNow, 1200); };
+    const touch = () => { tot.textContent = money(sumOf(ml.read())); A.dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(A.t); A.t = setTimeout(saveNow, 2000); };
     ml.addEventListener("input", touch); ml.addEventListener("change", touch);
     ml.addEventListener("click", e=>{ if (e.target.closest("button")) setTimeout(touch,0); });
     if (locked){ ml.lock(true); setSt("（送出後只能勾選「已購買」）",""); } else setSt("☁️ 修改會自動儲存","ok");
@@ -8890,7 +8912,7 @@ function editSchedule(id){
   const load = o => { f.group.value=o.group; f.name.value=o.name; f.title.value=o.title; f.order.value=o.order; f.note.value=o.note; box.replaceChildren(); (o.rows.length?o.rows:[{}]).forEach(x=>add(x)); };
   const go = dir => { clearTimeout(ht); commit(); const ni = hi+dir; if (ni<0||ni>=hs.length){ toast(dir<0?"沒有更早的步驟可以復原":"沒有可以重做的步驟"); return; }
     hi = ni; load(JSON.parse(hs[hi])); ubtn(); touched(true); toast(dir<0?"已復原上一步":"已重做"); };
-  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
+  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 2000); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
   const save = h("button",{class:"btn primary",onclick:async()=>{
     if (!f.name.value.trim()){ err.textContent="請填寫班級／作息表名稱。"; return; }
     clearTimeout(at); const data = build();
@@ -9621,7 +9643,7 @@ function editMonth(calId, idx){
   const live = () => { dupOK = false; clearTimeout(dupT); dupT = setTimeout(()=>runCheck(false), 400); };
   CAL_CATS.forEach(([k])=>tas[k].addEventListener("input", live)); f.month.addEventListener("input", live); d0.addEventListener("change", live); d1.addEventListener("change", live);
   setTimeout(()=>runCheck(false), 0);
-  /* 即時自動儲存＋返回上一步：停止輸入 1.2 秒後自動存（不用按儲存）；同一次編輯在更新紀錄只記一筆 */
+  /* 即時自動儲存＋返回上一步：停止輸入 2 秒後自動存（不用按儲存）；同一次編輯在更新紀錄只記一筆 */
   const isNew = idx < 0, sid = Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   let pos = idx, lastM = str(m.month), dirty = false, busy = false, again = false, at = null, ht = null, undoPushed = false;
   const st = h("span",{class:"sch-st"},"☁️ 修改會自動儲存");
@@ -9670,7 +9692,7 @@ function editMonth(calId, idx){
   const load = o => { f.month.value=o.month; f.weeks.value=o.weeks; d0.value=o.from; d1.value=o.to; ds.value=o.ds; CAL_CATS.forEach(([k])=>{ tas[k].innerHTML = o[k] || "<div><br></div>"; }); };
   const go = dir => { clearTimeout(ht); commit(); const ni = hi+dir; if (ni<0||ni>=hs.length){ toast(dir<0?"沒有更早的步驟可以返回":"沒有可以重做的步驟"); return; }
     hi = ni; load(JSON.parse(hs[hi])); ubtn(); touched(true); runCheck(false); toast(dir<0?"已返回上一步":"已重做"); };
-  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 1200); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
+  const touched = (noHist) => { dirty = true; setSt("✏️ 編輯中…","wait"); clearTimeout(at); at = setTimeout(autoSave, 2000); if (!noHist){ clearTimeout(ht); ht = setTimeout(commit, 600); } };
   const save = h("button",{class:"btn primary",onclick:async()=>{
     if(!f.month.value.trim()){ err.textContent="請填寫月份。"; return; }
     const chk = runCheck(true, ()=>save.click()); if (chk.block){ err.textContent = "請先處理上面的重複提醒，或按「仍要儲存」。"; dupBox.scrollIntoView({block:"nearest"}); return; }
@@ -12889,7 +12911,7 @@ async function stuUpload(list, title, T, btn, st){
   finally{ btn.disabled = false; btn.textContent = label; }
 }
 /* ---------- 編輯畫面自動儲存（會議紀錄、工作計畫、教學評量、巡堂紀錄） ---------- */
-const AUTO_MS = 1200;
+const AUTO_MS = 2000;
 const autoSnap = d => JSON.stringify(d, (k,v)=> (k==="id"||k==="_new") ? undefined : v);
 function edCtx(){
   const v = S.view;
@@ -14645,7 +14667,7 @@ function listIds(key){
  return [...root.querySelectorAll(`[data-rdel="${CSS.escape(key)}"]`)].map(b=>b.dataset.rid);
 }
 function setSt(m){stMsg=m;const e=root&&root.querySelector("#ffSt");if(e)e.textContent=m}
-function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=setTimeout(()=>save(true),2500)}
+function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=setTimeout(()=>save(true),2000)}
 
 async function ensureDoc(){
  if(cur.id)return;const u=me();
@@ -15052,7 +15074,7 @@ function listIds(key){
  return [...root.querySelectorAll(`[data-rdel="${CSS.escape(key)}"]`)].map(b=>b.dataset.rid);
 }
 function setSt(m){stMsg=m;const e=root&&root.querySelector("#spSt");if(e)e.textContent=m}
-function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=setTimeout(()=>save(true),2500)}
+function touch(){dirty=true;setSt("尚未儲存…");clearTimeout(timer);timer=setTimeout(()=>save(true),2000)}
 
 async function ensureDoc(){
  if(cur.id)return;const u=me();
