@@ -2146,7 +2146,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L246</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L247</footer>
     </div>
   </template>
 
@@ -3347,11 +3347,20 @@ async function extUpload(f,slot){slot=slot===2?2:1;if(!cur)return;if(!/\.pdf$/i.
  if(!fid){const gen=PdfUtil.folderId(window.__drivePlanFolder||"");if(gen&&confirm((cn?"「"+cur.cls+"」":"這份班刊（還沒填班級）")+"沒有對應的班級雲端資料夾。\n要改存到共用資料夾的「班刊」裡嗎？"))fid=gen;else{alert(cn?"找不到「"+cur.cls+"」的班級雲端硬碟資料夾。\n請確認班級名稱和「管理者後台 → ☁️ 雲端硬碟上傳設定」裡的班級名稱一致，或改貼 Canva 連結。":"請先在上方「班級」欄填入班級名稱，再上傳 PDF。");return}}
  try{status("上傳 PDF 中…");const nm=`${cur.sem||""}${cur.cls}_班刊_${weekText(cur)}${(()=>{const n=cur.uid&&cur.uid!==(d.currentUser||{}).uid?String(cur.ownerName||"").trim():myNm();return n?"_"+n:""})()}_${slot===2?2:1}.pdf`;const r=await PdfUtil.upload(f,{filename:nm,subfolder:newsFid?"":"班刊",folderId:fid});if(slot===2){cur.ext.pdf2Url=r.url||"";cur.ext.pdf2Name=f.name;cur.ext.pdf2Folder=fid}else{cur.ext.pdfUrl=r.url||"";cur.ext.pdfName=f.name;cur.ext.pdfFolder=fid}await saveCur();render();status("PDF "+slot+" 已上傳 ✓")}catch(e){status("上傳失敗");alert("上傳失敗："+(e.message||e))}}
 async function flushCur(){if(d.isAdmin&&cur&&cur.uid!==(d.currentUser||{}).uid&&!edDirty)return true;return saveCur()}
-async function saveCur(){if(viewOnly)return true;if(!cur)return;try{status("儲存中…");const p=JSON.parse(JSON.stringify(cur));p.updatedAt=Date.now();const ref=col().doc(cur.id),C=window.RDCollab;let mg=null;wkLastAt=p.updatedAt;wkSaving=true;
- try{if(C&&wkBaseId===cur.id&&wkBase){const B=JSON.parse(wkBase);await d.db.runTransaction(async t=>{const s0=await t.get(ref);mg=null;let w=p;if(s0.exists){const sv=s0.data();if(sv.updatedAt)wkSeen.add(sv.updatedAt);if((sv.updatedAt||0)!==(B.updatedAt||0)&&sv.updatedAt!==p.updatedAt){const st={conflict:0};w=C.merge(B,{...p,updatedAt:B.updatedAt},{...sv},st);w.updatedAt=p.updatedAt;mg={w,st}}}t.set(ref,w)})}else await ref.set(p)}finally{wkSaving=false}
+async function saveCur(){if(viewOnly)return true;if(!cur)return;try{status("儲存中…");const p=wkWell(JSON.parse(JSON.stringify(cur)));p.updatedAt=Date.now();const ref=col().doc(cur.id),C=window.RDCollab;let mg=null;wkLastAt=p.updatedAt;wkSaving=true;
+ try{if(C&&wkBaseId===cur.id&&wkBase){const B=JSON.parse(wkBase);const mk=s0=>{mg=null;let w=p;if(s0.exists){const sv=s0.data();if(sv.updatedAt)wkSeen.add(sv.updatedAt);if((sv.updatedAt||0)!==(B.updatedAt||0)&&sv.updatedAt!==p.updatedAt){const st={conflict:0};w=C.merge(B,{...p,updatedAt:B.updatedAt},{...sv},st);w.updatedAt=p.updatedAt;mg={w,st}}}return w};
+  /* 交易（runTransaction）走另一條連線，失敗時 Firebase 常只回「unknown」；除了權限不足以外，改用一般讀取＋儲存再試一次 */
+  try{await d.db.runTransaction(async t=>{const s0=await t.get(ref);t.set(ref,mk(s0))})}
+  catch(te){if(te&&te.code==="permission-denied")throw te;console.warn("週誌交易儲存失敗，改用一般儲存",te);const s0=await ref.get({source:"server"});await ref.set(mk(s0))}}else await ref.set(p)}finally{wkSaving=false}
  if(wkPend&&wkSeen.has(wkPend.updatedAt))wkPend=null;
  if(cur&&cur.id===p.id){if(mg){const nc=C.merge(p,{...cur,updatedAt:p.updatedAt},mg.w,{});nc.updatedAt=mg.w.updatedAt;wkBaseId=p.id;wkBase=JSON.stringify(mg.w);wkRebase(p,mg.w);cur=nc;C.soft(root,render);try{d.showToast&&d.showToast(mg.st.conflict?"另一位老師和你同時改了同一格，先保留你的內容；其他地方都已合併":"另一位老師也在改這份，已把雙方的修改合併存檔",mg.st.conflict?8000:4000)}catch(e){}}else{wkBaseId=p.id;wkBase=JSON.stringify(p)}}
- status("已儲存 ✓");edDirty=false;histPush();return true}catch(e){status("儲存失敗："+(e.code||e.message));return false}}
+ status("已儲存 ✓");edDirty=false;histPush();return true}catch(e){console.error("週誌儲存失敗",e);status("儲存失敗："+wkErr(e));return false}}
+/* 存檔前把字串裡落單的半個表情符號（壞掉的 UTF-16）換成 �，避免 Firestore 拒收 */
+function wkWell(o){if(typeof o==="string")return o.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g,(m,a)=>(a||"")+"\uFFFD");if(Array.isArray(o))return o.map(wkWell);if(o&&typeof o==="object"){const r={};for(const k in o)r[k]=wkWell(o[k]);return r}return o}
+/* 儲存失敗的說明：太大時指出是哪一部分，其他附上 Firebase 的原始訊息方便偵錯 */
+function wkErr(e){const c=(e&&e.code)||"",m=String((e&&e.message)||"");
+ let big="";try{const sz=x=>new Blob([JSON.stringify(x)]).size,all=sz(cur);if(all>900000||/maximum allowed size|too large|exceeds/i.test(m)){const NM={walk:"社區踏查",ws:"學習單頁",gm:"出汗性大肌肉",lz:"學習區觀察紀錄",bg:"背景說明",ext:"班刊"};const top=Object.keys(cur).map(k=>[k,sz(cur[k])]).sort((a,b)=>b[1]-a[1])[0];big="內容太大（約 "+Math.round(all/1024)+" KB，上限約 1000 KB），最大的是「"+(NM[top[0]]||top[0])+"」約 "+Math.round(top[1]/1024)+" KB"}}catch(x){}
+ return big||(c+(m&&m!==c?"（"+m.slice(0,160)+"）":""))||"未知錯誤"}
 function later(){edDirty=true;status("尚未儲存…");clearTimeout(saveT);saveT=setTimeout(saveCur,2000)}
 async function addPhotos(sec,files){if(sec==="gm"){const left=6-((cur.gm&&cur.gm.photos)||[]).length;if(left<=0){alert("出汗性大肌肉最多只能上傳 6 張照片。");return}if(files.length>left){alert("出汗性大肌肉最多只能上傳 6 張照片，這次只會上傳前 "+left+" 張。");files=files.slice(0,left)}}status("處理照片中…");await saveCur();let n=0;for(const f of files){try{const data=await compress(f),id="ph"+Date.now()+Math.random().toString(36).slice(2,6);await col().doc(cur.id).collection("photos").doc(id).set({data,createdAt:Date.now()});photos[id]=data;cur[sec].photos.push({id,cap:""});n++}catch(e){alert("照片上傳失敗（"+(e.code||e.message)+"）。請確認 Firestore 規則已加入 weeklyLogs 的 photos 子集合。");break}}await saveCur();render()}
 async function uploadPdf(L){
@@ -5238,7 +5247,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L246</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L247</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
