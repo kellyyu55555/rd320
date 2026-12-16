@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L250</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L251</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L250</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L251</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6989,6 +6989,8 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .btn.danger.solid{background:var(--warn);color:#fff;border-color:var(--warn)}
 #kb .btn:disabled{opacity:.5;cursor:default}
 #kb .abs{position:absolute;top:18px;right:18px}
+#kb .calbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#kb .calbar .btn{white-space:nowrap}
 #kb .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 #kb .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;text-align:left;box-shadow:var(--shadow);transition:transform .12s,border-color .12s;display:flex;flex-direction:column;gap:6px;color:inherit}
 #kb .card:hover{transform:translateY(-2px);border-color:#c9d9cd}
@@ -8996,7 +8998,7 @@ function renderCalendar(app){
     driveLink(cur),
     months.length ? h("div",{class:"subtabs",style:"margin:10px 0 0"}, months.map((m,i)=>
       h("button",{class:"kchip","aria-pressed":String(str(m.month)===nowM), onclick:()=>{ const t=document.getElementById("kb-m"+i); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); }}, str(m.month)+(str(m.month)===nowM?"（本月）":"")+(calIsNew(m.upd)?" 🆕":"")))) : null,
-    h("div",{class:"abs",style:"display:flex;gap:8px"},
+    h("div",{class:"calbar"},
       h("button",{class:"btn",onclick:()=>printCalendar(cur)},"🖨 列印"),
       h("button",{class:"btn",title:"產生 PDF，給系統以外的人（家長、來賓）看",onclick:()=>shareCalendar(cur)},"📤 分享 PDF"),
       uploadBtn(cur._col, cur),
