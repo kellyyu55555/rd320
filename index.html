@@ -140,6 +140,15 @@
   .item-pick-card { cursor: pointer; border: 2px solid transparent; transition: all .15s; }
   .item-pick-card.selected { border-color: #8FA37E; box-shadow: 0 0 0 3px rgba(143,163,126,0.25); }
   .item-pick-card.disabled { opacity: .45; cursor: not-allowed; }
+  /* 借用「選擇品項」清單：不依賴 Tailwind 動態產生的樣式，手機（iPhone）上也固定兩欄、限制高度可捲動，卡片不會溢出疊到下方表單 */
+  .pick-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; max-height: 18rem !important; overflow-x: hidden !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; padding: 4px !important; position: relative; isolation: isolate; contain: paint; }
+  .pick-grid > .col-span-2 { grid-column: 1 / -1; }
+  .pick-grid .item-pick-card { position: relative !important; display: flex !important; flex-direction: column; gap: 4px; min-width: 0; overflow: hidden; }
+  .pick-grid .item-pick-card > input[type=checkbox] { position: absolute !important; top: 6px; right: 6px; width: 16px; height: 16px; margin: 0; z-index: 1; }
+  .pick-grid .item-pick-card > img { display: block; width: 100% !important; height: 64px !important; object-fit: cover !important; border-radius: 8px; }
+  .pick-grid .item-pick-card p { overflow-wrap: anywhere; }
+  .pick-scroll { max-height: 12rem !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; position: relative; contain: paint; }
+  .pick-scroll img { flex-shrink: 0; object-fit: cover !important; }
   input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px rgba(143,163,126,0.35); border-color: #8FA37E; }
   .swatch-btn { width: 28px; height: 28px; border-radius: 999px; border: 2px solid rgba(0,0,0,0.08); cursor: pointer; }
   .swatch-btn.selected { border-color: #6B4527; box-shadow: 0 0 0 2px #FAF3E6, 0 0 0 4px #6B4527; }
@@ -816,7 +825,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
                     <optgroup label="🏫 班級"><template x-for="c in classes" :key="'lk_c_'+c"><option :value="c" x-text="c"></option></template></optgroup>
                   </select>
                   <template x-if="borrowLookupText.trim()">
-                    <div class="mt-2 space-y-2 max-h-48 overflow-y-auto">
+                    <div class="pick-scroll mt-2 space-y-2 max-h-48 overflow-y-auto">
                       <template x-for="r in borrowLookupMatches" :key="r.id">
                         <div class="flex items-center gap-2 bg-paper rounded-lg p-2 border border-wood-light/30">
                           <img x-show="photoOf(getItemById(r.itemId))" :src="photoOf(getItemById(r.itemId))" class="w-8 h-8 rounded-lg object-cover border border-wood-light/30">
@@ -843,7 +852,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
                 <template x-if="borrowForm.searchKeyword.trim() && !pickForceOpen">
                   <div>
                     <label class="text-sm font-bold text-wood-dark/80">搜尋結果（可複選）</label>
-                    <div class="mt-1 grid grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
+                    <div class="pick-grid mt-1 grid grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
                       <template x-for="it in searchResultItems" :key="it.id">
                         <div @click="toggleBorrowItem(it)" class="item-pick-card rounded-xl p-2 bg-paper border border-wood-light/30 flex flex-col gap-1 relative"
                           :class="[isBorrowItemSelected(it.id) ? 'selected' : '', it.remaining<=0 ? 'disabled' : '']">
@@ -864,7 +873,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
                 <template x-if="borrowForm.categoryId && (!borrowForm.searchKeyword.trim() || pickForceOpen)">
                   <div>
                     <label class="text-sm font-bold text-wood-dark/80">② 選擇借用項目（可複選）</label>
-                    <div class="mt-1 grid grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
+                    <div class="pick-grid mt-1 grid grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
                       <template x-for="it in borrowCategoryItems" :key="it.id">
                         <div @click="toggleBorrowItem(it)" class="item-pick-card rounded-xl p-2 bg-paper border border-wood-light/30 flex flex-col gap-1 relative"
                           :class="[isBorrowItemSelected(it.id) ? 'selected' : '', it.remaining<=0 ? 'disabled' : '']">
@@ -962,7 +971,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
                   <label class="text-xs font-bold text-wood-dark/70">📅 依日期查詢當天全部歸還項目</label>
                   <input type="date" x-model="returnDateLookup" class="mt-1 w-full rounded-xl border border-wood-light/50 bg-paper px-3 py-2 text-sm">
                   <template x-if="returnDateLookup">
-                    <div class="mt-2 space-y-2 max-h-48 overflow-y-auto">
+                    <div class="pick-scroll mt-2 space-y-2 max-h-48 overflow-y-auto">
                       <template x-for="r in returnDateLookupMatches" :key="r.id">
                         <div class="flex items-center gap-2 bg-paper rounded-lg p-2 border border-wood-light/30">
                           <img x-show="photoOf(getItemById(r.itemId))" :src="photoOf(getItemById(r.itemId))" class="w-8 h-8 rounded-lg object-cover border border-wood-light/30">
@@ -2146,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L247</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L248</footer>
     </div>
   </template>
 
@@ -5247,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L247</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L248</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
