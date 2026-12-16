@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L253</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L254</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L253</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L254</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -6989,6 +6989,7 @@ ${pdf ? '' : '<div class="bar"><button onclick="window.print()">🖨 列印／�
 #kb .btn.danger.solid{background:var(--warn);color:#fff;border-color:var(--warn)}
 #kb .btn:disabled{opacity:.5;cursor:default}
 #kb .abs{position:absolute;top:18px;right:18px}
+#kb .pcal-wrap{overflow-x:auto;margin-top:12px}#kb .pcal-wrap table.pcal{min-width:760px;font-size:14px;background:#fff}#kb .pcal-wrap table.pcal th{background:#f4f1e8}
 #kb .calbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #kb .calbar .btn{white-space:nowrap}
 #kb .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
@@ -8969,9 +8970,11 @@ function editSchedule(id){
 function renderCalendar(app){
   const cc = S.cal;
   app.append(h("div",{class:"subtabs tc-mode"},
-    h("button",{class:"kchip","aria-pressed":String(cc.mode!=="teacher"),onclick:()=>{ cc.mode="cal"; render(); }},"📅 學期行事曆"),
+    h("button",{class:"kchip","aria-pressed":String(cc.mode!=="teacher"&&cc.mode!=="parent"),onclick:()=>{ cc.mode="cal"; render(); }},"📅 學期行事曆"),
     h("button",{class:"kchip","aria-pressed":String(cc.mode==="teacher"),onclick:()=>{ cc.mode="teacher"; render(); }},"👩‍🏫 老師行事曆"),
+    h("button",{class:"kchip","aria-pressed":String(cc.mode==="parent"),title:"給家長看的版本，內容跟學期行事曆同步",onclick:()=>{ cc.mode="parent"; render(); }},"👪 家長版行事曆"),
     (S.realAdmin || S.calAdmin) ? h("button",{class:"kchip",title:"把老師行事曆加到自己的 Google 日曆",onclick:icsDialog},"🔗 訂閱到 Google 日曆") : null));
+  if (cc.mode==="parent") return renderParentCal(app);
   if (cc.mode==="teacher"){ if (!cc._tcSynced || Date.now()-cc._tcSynced > 600000){ cc._tcSynced = Date.now(); tcSyncSoon(); } return renderTeacherCal(app); }
   if (!cc.got || (S.isAdmin && !cc.gotD)){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "行事曆載入中…")); return; }
   const list = calAll().sort((a,b)=>num(b.order)-num(a.order));
@@ -9183,6 +9186,66 @@ function icsDialog(){
 /* 老師行事曆：同一天（同樣的起訖日期）的項目合併成一列，只顯示一次日期（只改畫面，不動資料） */
 function tcGroup(items){ const out = []; items.forEach(x=>{ const g = out[out.length-1];
   if (g && str(g[0].date)===str(x.date) && str(g[0].date2)===str(x.date2)) g.push(x); else out.push([x]); }); return out; }
+/* ---------- 家長版行事曆：內容跟學期行事曆同步，只列週次、月份、日期（週一～週日）、節慶、行政、全園活動、健康安全 ---------- */
+const PCAL_CATS = [["festival","節慶"],["admin","行政"],["care","全園活動"],["health","健康安全"]];
+/* 整學期從第一個月的第一天起，每週（週一～週日）依序編第 1、2、3…週；每一週歸到「星期四」所在的月份（第一週、最後一週歸到頭尾月份） */
+function pcalWeeks(cal){
+  const months = (Array.isArray(cal.months)?cal.months:[]).filter(m=>m&&typeof m==="object");
+  const rs = months.map(m=>calMonthRange(m, cal)), ok = rs.filter(Boolean);
+  const out = months.map(m=>({ m, mo:(str(m.month).match(/\d{1,2}/)||[str(m.month)])[0], weeks:[] }));
+  if (!ok.length) return out;
+  const S0 = ok[0].a, E0 = ok[ok.length-1].b;
+  const md = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
+  let n = 0;
+  for (let mon = calMon(S0); mon <= E0; mon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+7)){
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+6), th = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+3);
+    const a = mon < S0 ? S0 : mon, b = sun > E0 ? E0 : sun; n++;
+    let i = rs.findIndex(r=>r && th >= r.a && th <= new Date(r.b.getFullYear(), r.b.getMonth(), r.b.getDate(), 23));
+    if (i < 0) i = th < S0 ? rs.indexOf(ok[0]) : (th > E0 ? rs.lastIndexOf(ok[ok.length-1]) : rs.findIndex(r=>r && a >= r.a && a <= r.b));
+    if (i < 0) continue;
+    out[i].weeks.push({ n, rg: a.getTime()===b.getTime() ? md(a) : `${md(a)}-${md(b)}` });
+  }
+  return out;
+}
+const pcalTitle = cur => (str(cur.title)||"行事曆").replace(/[（(]?家長[)）]?$/,"") + "(家長)";
+function pcalTable(cur){
+  const ul = a => arr(a).map(t=>`<div>${calRich(t)}</div>`).join("") || "&nbsp;";
+  return `<table class="pcal"><colgroup><col style="width:4%"><col style="width:4%"><col style="width:11%"><col style="width:14%"><col style="width:20%"><col style="width:24%"><col style="width:23%"></colgroup>
+<thead><tr><th>週次</th><th>月份</th><th>日期</th>${PCAL_CATS.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
+<tbody>${pcalWeeks(cur).map(x=>`<tr><td class="wl">${x.weeks.map(w=>`<div>${w.n}</div>`).join("")||"&nbsp;"}</td><td class="mo">${esc(x.mo)}</td><td class="wl">${x.weeks.map(w=>`<div>${w.rg}</div>`).join("")||"&nbsp;"}</td>${PCAL_CATS.map(([k])=>`<td>${ul(x.m[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+const PCAL_CSS = `table.pcal{border-collapse:collapse;width:100%;table-layout:fixed}table.pcal th,table.pcal td{border:1px solid #000;padding:3px 6px;vertical-align:top;word-break:break-all}
+table.pcal th{text-align:center;vertical-align:middle;font-weight:bold}table.pcal td.mo{text-align:center}table.pcal td.wl{padding:0}table.pcal td.wl div{border-bottom:1px solid #000;padding:1px 5px;white-space:nowrap;line-height:1.5}table.pcal td.wl div:last-child{border-bottom:0}
+table.pcal td>div{margin:1px 0}table.pcal tr{break-inside:avoid;page-break-inside:avoid}table.pcal thead{display:table-header-group}`;
+function parentCalHtml(cur, pdf){
+  const css = PRINT_BASE + `@page{size:A4 landscape;margin:10mm}.wrap{font-size:10.5pt;line-height:1.45}@media screen{.wrap{max-width:277mm;margin:0 auto;padding:8mm 0}}` + PCAL_CSS;
+  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(pcalTitle(cur))}</title><style>${css}${pdf?".wrap{max-width:none!important;padding:0!important}":""}</style></head><body>
+${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>列印設定：紙張 A4、方向「橫向」。</span></div>'}
+<div class="wrap"><div class="hd"><div class="t">${esc(orgFix(cur.note))}</div><div class="t">${esc(pcalTitle(cur))}</div></div>${pcalTable(cur)}</div>
+${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script>'}</body></html>`;
+}
+function renderParentCal(app){
+  const cc = S.cal;
+  if (!cc.got || (S.isAdmin && !cc.gotD)){ app.append(h("div",{class:"notice"}, S.stale ? "目前連不到資料，請稍後再重新整理。" : "行事曆載入中…")); return; }
+  const list = calAll().sort((a,b)=>num(b.order)-num(a.order));
+  if (!list.length){ app.append(h("div",{class:"notice"},"還沒有行事曆。")); return; }
+  if (!list.some(x=>x.id===cc.sel)) cc.sel = list[0].id;
+  const cur = list.find(x=>x.id===cc.sel);
+  if (list.length>1) app.append(h("div",{class:"subtabs"}, list.map(x =>
+    h("button",{class:"kchip","aria-pressed":String(x.id===cur.id), onclick:()=>{ cc.sel=x.id; render(); }}, (str(x.title)||"行事曆")+(x._col===CALD_COL?"（草稿）":"")))));
+  if (!document.getElementById("pcal-css")){ const st = document.createElement("style"); st.id = "pcal-css"; st.textContent = PCAL_CSS; document.head.appendChild(st); }
+  const box = h("div",{class:"pcal-wrap"}); box.innerHTML = pcalTable(cur);
+  app.append(h("section",{class:"intro"},
+    h("p",{class:"note"},"內容跟「📅 學期行事曆」同步，只顯示週次、月份、日期、節慶、行政、全園活動、健康安全。要修改內容請到學期行事曆。"),
+    str(cur.note) ? h("p",{class:"note",style:"text-align:center;margin:6px 0 0"},orgFix(cur.note)) : null,
+    h("h1",{style:"text-align:center"},pcalTitle(cur)),
+    h("div",{class:"calbar"},
+      h("button",{class:"btn",onclick:()=>openPrint(parentCalHtml(cur, false))},"🖨 列印"),
+      h("button",{class:"btn",title:"產生 PDF，給家長看",onclick:()=>{
+        if (!window.PdfUtil || !window.SharePdf){ alert("PDF 工具載入失敗，請重新整理頁面"); return; }
+        SharePdf.open({ title: pcalTitle(cur), kind: "cal", make: () => PdfUtil.htmlToPdf(parentCalHtml(cur, true), { landscape:true, margin:10, units:".wrap", keepRows:true }) }); }},"📤 分享 PDF")),
+    box));
+}
 function renderTeacherCal(app){
   const T = S.tc;
   if (!T.got){ app.append(h("div",{class:"notice"}, T.err ? "讀不到老師行事曆：請確認已在 Firebase 發布新的 firestore.rules。" : (S.stale ? "目前連不到資料，請稍後再重新整理。" : "老師行事曆載入中…"))); return; }
