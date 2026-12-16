@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L256</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L257</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L256</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L257</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9010,7 +9010,6 @@ function renderCalendar(app){
       uploadBtn(cur._col, cur),
       S.isAdmin ? h("button",{class:"btn",onclick:()=>editCalendar(cur.id)},"編輯標題") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calDupReport(cur)},"🔍 檢查重複") : null,
-      S.isAdmin ? h("button",{class:"btn",title:"下載可以匯入光峰系統行事曆的 CSV 檔",onclick:()=>calExportGF(cur)},"↗ 匯出給光峰") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>calRenumber(cur)},"🔢 重新排週次") : null,
       S.isAdmin ? h("button",{class:"btn",onclick:()=>copyDoc(CALD_COL,cur,"title","行事曆（複製後是草稿）",id=>{ S.cal.sel=id; })},"複製") : null,
       S.isAdmin ? h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份行事曆？",`「${str(cur.title)}」整份刪除後無法復原。`,"刪除",()=>S.db.doc(cur._col+"/"+cur.id).delete().then(()=>toast("已刪除")))},"刪除") : null)));
@@ -9898,31 +9897,6 @@ ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成
 ${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script>'}</body></html>`;
 }
 function printCalendar(cur){ openPrint(calendarHtml(cur, false)); }
-/* 匯出給光峰系統：產生 CSV（欄位「月份、日期、類別、內容」，一列一個事項），在光峰「📥 匯入行事曆」選這個檔案就能匯入。
-   五個欄位與光峰一一對應；光峰那份行事曆還沒有「多元文化暨社區活動／協力服務」欄時，匯入會自動加上。 */
-const GF_CAT = { festival:"節慶", admin:"行政", care:"教保暨全園活動", health:"健康安全", community:"多元文化暨社區活動／協力服務" };
-const GF_DRE = /^\s*(\d{1,2})\s*[\/／.]\s*(\d{1,2})(?:\s*(?:-|~|～|–|—|－|至)\s*(?:(\d{1,2})\s*[\/／.]\s*)?(\d{1,2}))?/;
-function calGFRows(cur){
-  const rows = [];
-  (Array.isArray(cur.months)?cur.months:[]).filter(m=>m&&typeof m==="object"&&str(m.month)).forEach(m=>{
-    const mo = (str(m.month).match(/\d{1,2}/)||[""])[0];
-    CAL_CATS.forEach(([k])=>{ arr(m[k]).map(x=>str(x).replace(/\s*\r?\n\s*/g," ").trim()).filter(Boolean).forEach(t=>{
-      const d = t.match(GF_DRE); rows.push([mo, d ? d[0].trim() : "", GF_CAT[k], d ? t.slice(d[0].length).replace(/^[\s:：、,，.\-]+/,"").trim() : t]); }); });
-  });
-  return rows;
-}
-function calGFCsv(cur){
-  const q = v => /[",\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
-  return "\uFEFF"+[["月份","日期","類別","內容"]].concat(calGFRows(cur)).map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
-}
-function calExportGF(cur){
-  const n = calGFRows(cur).length;
-  confirmBox("匯出給光峰系統", `會下載「${str(cur.title)}」的 ${n} 個事項（CSV 檔）。到光峰系統的行事曆，先選好要匯入的那份行事曆，按「📥 匯入行事曆」→「匯入到：目前這份」→ 選這個檔案 → 匯入。光峰會把事項加到原本的內容後面，不會覆蓋原本的事項；光峰那份行事曆如果還沒有「多元文化暨社區活動／協力服務」欄，匯入時會自動加上。週次請在光峰用「🔢 重新排週次」。`, "⬇ 下載", ()=>{
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([calGFCsv(cur)],{type:"text/csv;charset=utf-8"}));
-    a.download = (str(cur.title)||"行事曆").replace(/[\\/:*?"<>|]/g,"_")+"_給光峰匯入.csv"; document.body.appendChild(a); a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000);
-  });
-}
 /* 分享 PDF 給系統以外的人：版面與「上傳雲端」的 PDF 相同 */
 function shareCalendar(cur){
   if (!window.PdfUtil || !window.SharePdf){ alert("PDF 工具載入失敗，請重新整理頁面"); return; }
