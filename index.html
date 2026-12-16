@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L259</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L260</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L259</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L260</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9891,7 +9891,7 @@ tr{break-inside:avoid;page-break-inside:avoid}thead{display:table-header-group}t
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(cur.title)}</title><style>${css}${pdf?".wrap{max-width:none!important;padding:0!important}":""}</style></head><body>
 ${pdf?"":'<div class="bar"><button onclick="window.print()">🖨 列印／存成PDF</button><span>列印設定：紙張 A4、方向「橫向」，勾選「背景圖形」。</span></div>'}
 <div class="wrap"><div class="hd"><div>${esc(orgFix(cur.note))}</div><div class="t">${esc(cur.title)}</div></div>
-<table><colgroup><col style="width:13%"><col style="width:16%"><col style="width:21%"><col style="width:21%"><col style="width:19%"><col style="width:10%"></colgroup>
+<table><colgroup><col style="width:12%"><col style="width:16%"><col style="width:18%"><col style="width:21%"><col style="width:18%"><col style="width:15%"></colgroup>
 <thead><tr><th>月份</th>${CAL_CATS.map(([,l])=>`<th>${esc(l)}</th>`).join("")}</tr></thead>
 <tbody>${months.map(m=>`<tr><td class="m"><span class="mn">${esc(m.month)}</span>${(wl=>wl.length?`<small class="wl">${wl.map(x=>`<span>${esc(x.wk)} ${esc(x.rg)}</span>`).join("")}</small>`:calWeeksHtml(m.weeks))(calWeekList(m, cur))}</td>${CAL_CATS.map(([k])=>`<td>${ul(m[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
 ${pdf?"":'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print()},400)})<\/script>'}</body></html>`;
