@@ -44,7 +44,12 @@ service cloud.firestore {
     // 編輯者：config/admins 文件的 editors 清單（小寫 Email）。可編輯社區踏查、出汗性大肌肉、作息表、協同教學、行事曆、教學計畫、活動計畫
     function isEditor() {
       return isSignedIn() &&
-        myEmail() in get(/databases/$(database)/documents/config/admins).data.get('editors', []);
+        myEmail() in get(/databases/$(database)/documents/config/admins).data.get('editors', []) && !isResigned();
+    }
+    // 已離職：管理員在帳號管理按「🚪 已離職」（members 狀態 resigned）。一般老師本來就要 approved 才能用，編輯者也一併擋下
+    function isResigned() {
+      return exists(/databases/$(database)/documents/members/$(myEmail())) &&
+        get(/databases/$(database)/documents/members/$(myEmail())).data.get('status', '') == 'resigned';
     }
     function canEdit() { return isAdmin() || isEditor(); }
 
@@ -66,7 +71,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 帳號核准名單（doc ID = 小寫 Email）
+    // 帳號核准名單（doc ID = 小寫 Email）；status：pending 待核准、approved 已核准、blocked 停用、resigned 已離職（不能進入系統，可復職）
     match /members/{email} {
       allow get: if isSignedIn() && (myEmail() == email || isAdmin() || viewAll());
       allow list: if isAdmin() || viewAll() || noPlan();
@@ -140,7 +145,8 @@ service cloud.firestore {
     //   - 管理者可以新增、修改、刪除、審閱全部
     function heStatus(d) { return d.get('status', 'draft'); }
     match /healthEducation/{id} {
-      allow read: if isMember() || viewAll();
+      // 老師只看得到自己的紀錄；管理者、全系統檢視帳號看全部
+      allow read: if isAdmin() || viewAll() || (isMember() && resource.data.uid == request.auth.uid);
       allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
         (isAdmin() || heStatus(request.resource.data) in ['draft', 'submitted']);
       allow update: if isMember() && (isAdmin() ||
@@ -151,9 +157,10 @@ service cloud.firestore {
           heStatus(request.resource.data) in ['draft', 'submitted'])));
       allow delete: if isMember() && (resource.data.uid == request.auth.uid || isAdmin());
 
-      // 照片（壓縮後的圖片資料，最多 6 張）：已核准老師都能看；本人與管理者可上傳、刪除
+      // 照片（壓縮後的圖片資料，最多 6 張）：本人與管理者可以看、上傳、刪除
       match /photos/{pid} {
-        allow read: if isMember() || viewAll();
+        allow read: if isAdmin() || viewAll() || (isMember() &&
+          get(/databases/$(database)/documents/healthEducation/$(id)).data.uid == request.auth.uid);
         allow write: if isMember() &&
           (get(/databases/$(database)/documents/healthEducation/$(id)).data.uid == request.auth.uid || isAdmin());
       }
@@ -633,7 +640,8 @@ service cloud.firestore {
     //   - 管理者可以看、修改（已完成／退件、上傳雲端）、刪除全部
     function wsSt(d) { return d.get('status', 'draft'); }
     match /worksheets/{id} {
-      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin())) || viewAll();
+      // 老師：自己的學習單，以及管理員檢視完成（status = done）的學習單（畫面上只列同年段，僅檢視）
+      allow read: if (isMember() && (resource.data.uid == request.auth.uid || isAdmin() || resource.data.get('status', '') == 'done')) || viewAll();
       allow create: if isMember() && request.resource.data.uid == request.auth.uid &&
         (isAdmin() || wsSt(request.resource.data) in ['draft', 'submitted']);
       allow update: if isMember() && (isAdmin() ||
@@ -652,7 +660,8 @@ service cloud.firestore {
         (resource.data.uid == request.auth.uid && wsSt(resource.data) != 'done'));
       match /chunks/{c} {
         allow read: if (isMember() && (isAdmin() ||
-          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid)) || viewAll();
+          get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid ||
+          get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', '') == 'done')) || viewAll();
         allow write: if isMember() && (isAdmin() ||
           (get(/databases/$(database)/documents/worksheets/$(id)).data.uid == request.auth.uid &&
            (get(/databases/$(database)/documents/worksheets/$(id)).data.get('status', 'draft') != 'done' ||
@@ -676,13 +685,19 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
-    // 行政區（維修照片紀錄）：只有管理員名單（config/admins emails）與行政帳號 rdrd320320 可以讀寫；
-    // 老師、編輯者、全系統檢視帳號（不在管理員名單時）都看不到
+    // 行政區（維修照片紀錄）：只有 kellyyu1209、行政帳號 rdrd320320、babyanitacvc 三個帳號可以讀寫；
+    // 其他管理員、老師、編輯者都看不到（index.html 的 ADMIN_AREA_EMAILS 要同步修改）
     function adminArea() {
-      return isAdmin() || (isSignedIn() && myEmail() == 'rdrd320320@gmail.com');
+      return isSignedIn() && myEmail() in ['kellyyu1209@gmail.com', 'rdrd320320@gmail.com', 'babyanitacvc@gmail.com'];
     }
     match /adminRepairs/{id} { allow read, write: if adminArea(); }
     match /adminRepairPhotos/{id} { allow read, write: if adminArea(); }
+    // 會計退費計算（含幼兒身分證字號）：只有管理員名單（config/admins emails）可以讀寫，行政帳號不行
+    match /accountRefunds/{id} { allow read, write: if isAdmin(); }
+    // 會計編輯紀錄：管理員可讀、可新增；不能修改或刪除
+    match /accountRefundLogs/{id} { allow read, create: if isAdmin(); }
+    // 會計退費領款單（照片、PDF）：只有管理員可以讀寫
+    match /accountRefundFiles/{id} { allow read, write: if isAdmin(); }
 
     // 同時在線名單（課程規劃、週誌）：已核准帳號可讀；每個人只能寫、刪自己的那一筆（文件編號以自己的 uid 結尾）
     match /presence/{id} {
