@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L254</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L255</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L254</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L255</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -9188,7 +9188,7 @@ function tcGroup(items){ const out = []; items.forEach(x=>{ const g = out[out.le
   if (g && str(g[0].date)===str(x.date) && str(g[0].date2)===str(x.date2)) g.push(x); else out.push([x]); }); return out; }
 /* ---------- 家長版行事曆：內容跟學期行事曆同步，只列週次、月份、日期（週一～週日）、節慶、行政、全園活動、健康安全 ---------- */
 const PCAL_CATS = [["festival","節慶"],["admin","行政"],["care","全園活動"],["health","健康安全"]];
-/* 整學期從第一個月的第一天起，每週（週一～週日）依序編第 1、2、3…週；每一週歸到「星期四」所在的月份（第一週、最後一週歸到頭尾月份） */
+/* 整學期從第一個月的第一天起，每週（週一～週日）：第一週是「預備週」，之後依序編第 1、2、3…週；每一週歸到「星期四」所在的月份（第一週、最後一週歸到頭尾月份） */
 function pcalWeeks(cal){
   const months = (Array.isArray(cal.months)?cal.months:[]).filter(m=>m&&typeof m==="object");
   const rs = months.map(m=>calMonthRange(m, cal)), ok = rs.filter(Boolean);
@@ -9203,14 +9203,14 @@ function pcalWeeks(cal){
     let i = rs.findIndex(r=>r && th >= r.a && th <= new Date(r.b.getFullYear(), r.b.getMonth(), r.b.getDate(), 23));
     if (i < 0) i = th < S0 ? rs.indexOf(ok[0]) : (th > E0 ? rs.lastIndexOf(ok[ok.length-1]) : rs.findIndex(r=>r && a >= r.a && a <= r.b));
     if (i < 0) continue;
-    out[i].weeks.push({ n, rg: a.getTime()===b.getTime() ? md(a) : `${md(a)}-${md(b)}` });
+    out[i].weeks.push({ n: n===1 ? "預備週" : n-1, rg: a.getTime()===b.getTime() ? md(a) : `${md(a)}-${md(b)}` });
   }
   return out;
 }
 const pcalTitle = cur => (str(cur.title)||"行事曆").replace(/[（(]?家長[)）]?$/,"") + "(家長)";
 function pcalTable(cur){
   const ul = a => arr(a).map(t=>`<div>${calRich(t)}</div>`).join("") || "&nbsp;";
-  return `<table class="pcal"><colgroup><col style="width:4%"><col style="width:4%"><col style="width:11%"><col style="width:14%"><col style="width:20%"><col style="width:24%"><col style="width:23%"></colgroup>
+  return `<table class="pcal"><colgroup><col style="width:6%"><col style="width:4%"><col style="width:11%"><col style="width:13%"><col style="width:20%"><col style="width:24%"><col style="width:22%"></colgroup>
 <thead><tr><th>週次</th><th>月份</th><th>日期</th>${PCAL_CATS.map(([,l])=>`<th>${l}</th>`).join("")}</tr></thead>
 <tbody>${pcalWeeks(cur).map(x=>`<tr><td class="wl">${x.weeks.map(w=>`<div>${w.n}</div>`).join("")||"&nbsp;"}</td><td class="mo">${esc(x.mo)}</td><td class="wl">${x.weeks.map(w=>`<div>${w.rg}</div>`).join("")||"&nbsp;"}</td>${PCAL_CATS.map(([k])=>`<td>${ul(x.m[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
