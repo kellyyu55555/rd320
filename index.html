@@ -2155,7 +2155,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1216-L261</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1217-L262</footer>
     </div>
   </template>
 
@@ -5256,7 +5256,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1216-L261</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1217-L262</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
@@ -12054,6 +12054,7 @@ function renderOdTplEditor(app, tb){
   ps.append(...odRowsUI(p, inp, ta, mark));
   app.append(ps);
   app.append(h("div",{style:"margin:6px 0;text-align:right"},h("button",{class:"btn sm",onclick:()=>{ if (!confirm("改成自由編輯後，所有文字都可以修改，但不會再自動帶入。確定嗎？")) return; d.tpl=""; mark(); render(); }},"改成自由編輯（全部欄位）")));
+  app.append(odNoteBox());
   app.append(tb());
 }
 function odRowsUI(p, inp, ta, mark){
@@ -12082,6 +12083,82 @@ function odRowsUI(p, inp, ta, mark){
   return ps;
 }
 
+/* ---------- 公文：更新時間與更新紀錄（每次編輯從開啟到儲存算一筆；可寫備註） ---------- */
+const OD_F = [["recipient","受文者"],["issueDate","發文日期"],["docNo","發文字號"],["speed","速別"],["secret","密等及解密條件"],["attach","附件"],["subject","主旨"],["explain","說明"],["original","正本"],["copy","副本"],["principal","園長姓名"],["address","地址"],["handler","承辦人"],["phone","電話"],["email","電子信箱"]];
+const OD_PF = [["head","計畫上標"],["title","計畫名稱"],["body","計畫內文"],["schedHead","課程表上標"],["schedTitle","研習主題"],["schedDate","課程表研習日期"],["handler","計畫承辦人"],["principalLabel","園長欄位文字"]];
+const OD_TF = [["name","研習名稱"],["date","研習日期"],["start","開始時間"],["end","結束時間"],["hours","研習時數"],["people","參與人數"],["year","學年度"],["goal","研習目的"]];
+const odCut = (v, n) => { const s = str(v).replace(/\*\*/g,"").replace(/\s*\n\s*/g," ／ ").trim(); n = n||50; return s ? (s.length>n ? s.slice(0,n)+"…" : s) : "（空白）"; };
+const odLog = d => (Array.isArray(d && d.changeLog) ? d.changeLog : []).filter(e=>e && typeof e==="object");
+const odUpd = d => num(d && d.updatedAt) ? `${calTime(d.updatedAt)}${str(d.updatedBy)?"（"+str(d.updatedBy)+"）":""}` : "";
+/* 比較兩個版本，列出改了什麼（舊 → 新） */
+function odDiff(a0, b0){
+  if (!a0) return [];
+  const a = odNorm(a0), b = odNorm(b0), out = [];
+  const one = (lab, x, y) => { x = str(x); y = str(y); if (x===y) return;
+    if (/\n/.test(x+y) || (x+y).length>100){
+      const sp = v => v.split("\n").map(t=>t.trim()).filter(Boolean), xs = sp(x), ys = sp(y);
+      const del = xs.filter(t=>!ys.includes(t)), add = ys.filter(t=>!xs.includes(t));
+      if (!del.length && !add.length){ out.push(`${lab}：調整順序或空行`); return; }
+      if (del.length===1 && add.length===1){ out.push(`${lab}：「${odCut(del[0],70)}」→「${odCut(add[0],70)}」`); return; }
+      del.forEach(t=>out.push(`${lab}：刪除「${odCut(t,70)}」`)); add.forEach(t=>out.push(`${lab}：新增「${odCut(t,70)}」`)); return; }
+    out.push(`${lab}：${odCut(x)} → ${odCut(y)}`); };
+  const tpl = a.tpl==="training" && b.tpl==="training";
+  if (str(a.tpl)!==str(b.tpl)) out.push(b.tpl==="training" ? "套用研習公文固定範本" : "改成自由編輯（全部欄位）");
+  if (tpl){ one("發文日期", a.issueDate, b.issueDate); one("發文字號", a.docNo, b.docNo); OD_TF.forEach(([k,l])=>one(l, a.t[k], b.t[k])); }
+  else OD_F.forEach(([k,l])=>one(l, a[k], b[k]));
+  if (!!a.done!==!!b.done) out.push(b.done ? "狀態：草稿 → 已發文" : "狀態：已發文 → 草稿");
+  if (!tpl){
+    if (!!a.printPrincipal!==!!b.printPrincipal) out.push(b.printPrincipal ? "簽章處：改成印出園長姓名" : "簽章處：改成留白蓋章");
+    if (!!a.plan.on!==!!b.plan.on) out.push(b.plan.on ? "附上實施計畫" : "取消附上實施計畫");
+    if (a.plan.on || b.plan.on) OD_PF.forEach(([k,l])=>one(l, a.plan[k], b.plan[k]));
+  }
+  one("研習類別", a.plan.cat, b.plan.cat);
+  const RF = [["time","時間"],["content","課程內容"],["speaker","講座姓名"],["unit","服務單位"]];
+  const rs = r => odCut([r.time, str(r.content).split("\n")[0], r.speaker].filter(Boolean).join(" "), 40);
+  for (let i=0; i<Math.max(a.plan.rows.length, b.plan.rows.length); i++){
+    const x = a.plan.rows[i], y = b.plan.rows[i];
+    if (!x) out.push(`課程表：新增第 ${i+1} 節「${rs(y)}」`);
+    else if (!y) out.push(`課程表：刪除第 ${i+1} 節「${rs(x)}」`);
+    else RF.forEach(([k,l])=>one(`課程表第 ${i+1} 節 ${l}`, x[k], y[k]));
+  }
+  for (let i=0; i<Math.max(a.plan.speakers.length, b.plan.speakers.length); i++){
+    const x = a.plan.speakers[i], y = b.plan.speakers[i];
+    if (!x) out.push(`講座：新增「${odCut(y.name)}」`);
+    else if (!y) out.push(`講座：刪除「${odCut(x.name)}」`);
+    else { one(`講座 ${i+1} 姓名`, x.name, y.name); one(`講座 ${i+1} 學經歷`, x.bg, y.bg); }
+  }
+  return out;
+}
+/* 更新紀錄視窗：可以補寫或修改每一筆的備註 */
+function odLogView(id){
+  const d = S.od.list.find(x=>x.id===id); if (!d) return;
+  const log = odLog(d).slice().reverse();
+  const editNote = async e => {
+    const v = prompt(`${calTime(e.at)} 這次更新的備註：`, str(e.note)); if (v==null) return;
+    const live = S.od.list.find(x=>x.id===id); if (!live) return;
+    const nl = odLog(live).map(x => x.at===e.at && str(x.sid)===str(e.sid) ? Object.assign({}, x, { note: v.trim() }) : x);
+    try{ await S.db.doc(OD_COL+"/"+id).update({ changeLog: nl }); live.changeLog = nl; toast("已更新備註"); closeModal(); odLogView(id); render(); }
+    catch(err){ alert("儲存失敗："+errText(err)); }
+  };
+  openModal(h("div",null, h("div",{class:"mh"},h("h2",null,"📝 更新紀錄："+odTitle(odNorm(d)))),
+    h("div",{class:"mb"},
+      odUpd(d) ? h("p",{class:"note",style:"margin:0 0 10px"},"最後更新："+odUpd(d)) : null,
+      log.length ? h("div",{class:"cal-log"}, log.map(e=>h("div",{class:"cal-lg"},
+        h("div",{class:"cal-lg-h"}, h("span",{class:"t"},calTime(e.at)), str(e.by)?h("span",{class:"by"},str(e.by)):null, h("span",{class:"act"},str(e.act)||"修改"),
+          h("span",{style:"flex:1"}), h("button",{class:"btn sm",onclick:()=>editNote(e)}, str(e.note)?"✏️ 改備註":"✏️ 加備註")),
+        str(e.note) ? h("div",{class:"cal-lg-p",style:"background:#fff8e1;border-radius:6px;padding:4px 8px"},h("b",null,"備註："),str(e.note)) : null,
+        (e.changes||[]).length ? h("div",{class:"cal-lg-p chg"}, h("ul",null,(e.changes||[]).map(t=>h("li",null,str(t))))) : null)))
+      : h("p",{style:"margin:0"},"這份公文還沒有更新紀錄（這個功能上線前的修改沒有留下紀錄，之後每次儲存都會記錄）。")),
+    h("div",{class:"mf"},h("span",{class:"sp"}),h("button",{class:"btn primary",onclick:closeModal},"關閉"))));
+}
+/* 編輯畫面：最後更新時間＋這次更新的備註 */
+function odNoteBox(){
+  const O = S.od, d0 = O.edit && O.edit!=="__new" ? O.list.find(x=>x.id===O.edit) : null;
+  return h("section",{class:"as-form mt-form"},
+    h("div",{class:"mt-sh"},"📝 這次更新的備註"),
+    d0 && odUpd(d0) ? h("div",{class:"note",style:"margin-bottom:6px"},"最後更新："+odUpd(d0)+"　", h("button",{class:"btn sm",onclick:()=>odLogView(d0.id)},`看更新紀錄（${odLog(d0).length}）`)) : null,
+    h("input",{class:"in",value:O.note||"",placeholder:"例：教育局來電要求修改研習時間（可空白；儲存時系統會自動記下時間和改了哪些欄位）",oninput:e=>{ O.note=e.target.value; O.dirty=true; }}));
+}
 function renderOfficial(app){
   const O = S.od;
   if (!odCan()){ app.append(h("div",{class:"notice"},"這個頁面只限本人使用。")); return; }
@@ -12116,16 +12193,18 @@ function renderOfficial(app){
     return h("div",{class:"card row",style:"cursor:default"},
       h("span",{style:"flex:1;min-width:240px"},
         h("b",null,odTitle(d)), d.done ? h("span",{class:"od-tag"},"已發文") : h("span",{class:"od-tag od-draft"},"草稿"),
-        h("div",{class:"note",style:"font-size:13px"}, [odDateTxt(d.issueDate), d.docNo, d.recipient ? "受文者："+d.recipient : ""].filter(Boolean).join("　"))),
+        h("div",{class:"note",style:"font-size:13px"}, [odDateTxt(d.issueDate), d.docNo, d.recipient ? "受文者："+d.recipient : ""].filter(Boolean).join("　")),
+        num(d0.updatedAt) ? h("div",{class:"note",style:"font-size:12.5px"}, "🕒 最後更新："+calTime(d0.updatedAt)+(()=>{ const l=odLog(d0), e=l[l.length-1]; return e && str(e.note) ? "　備註："+odCut(e.note,40) : ""; })()) : null),
       h("span",{style:"display:flex;gap:6px;flex-wrap:wrap"},
         h("button",{class:"btn",onclick:()=>{ O.view=d0.id; render(); }},"檢視"),
         h("button",{class:"btn",onclick:()=>odEdit(d0)},"編輯"),
         h("button",{class:"btn",onclick:()=>printOfficial(d)},"🖨 列印"),
+        h("button",{class:"btn",onclick:()=>odLogView(d0.id)},"📝 紀錄"),
         h("button",{class:"btn",onclick:()=>odCopy(d)},"複製"),
         h("button",{class:"btn danger",onclick:()=>confirmBox("刪除這份公文？",`「${odTitle(d)}」刪除後無法復原。`,"刪除",async()=>{ await S.db.doc(OD_COL+"/"+d0.id).delete(); O.list=O.list.filter(x=>x.id!==d0.id); toast("已刪除"); render(); })},"刪除")));
   })));
 }
-function odEdit(d0){ const O=S.od; O.draft=odNorm(d0); O.edit=d0.id; O.dirty=false; O.view=null; render(); }
+function odEdit(d0){ const O=S.od; O.draft=odNorm(d0); O.base=JSON.parse(JSON.stringify(O.draft)); O.sid=Date.now(); O.act="修改"; O.note=""; O.edit=d0.id; O.dirty=false; O.view=null; render(); }
 function odNew(training){
   const O = S.od, last = O.list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
   const d = odNorm(last ? { address:last.address, handler:last.handler, phone:last.phone, email:last.email, principal:last.principal, recipient:last.recipient } : {});
@@ -12136,18 +12215,22 @@ function odNew(training){
     d.plan.speakers = [odSpk({})];
     odTplApply(d);
   }
-  O.draft = d; O.edit = "__new"; O.dirty = false; O.view = null; render();
+  O.draft = d; O.base = null; O.sid = Date.now(); O.act = "建立"; O.note = ""; O.edit = "__new"; O.dirty = false; O.view = null; render();
 }
 function odCopy(d){
   const O = S.od, n = odNorm(JSON.parse(JSON.stringify(d)));
-  delete n.id; delete n.updatedAt; delete n.updatedBy; delete n.importedFrom; n.done = false; n.issueDate = odIso(); n.docNo = odAutoNo(n.issueDate, O.list);
-  O.draft = n; O.edit = "__new"; O.dirty = true; O.view = null; render(); toast("已複製，發文日期和字號已改成今天，記得檢查後儲存");
+  delete n.id; delete n.updatedAt; delete n.updatedBy; delete n.importedFrom; delete n.changeLog; n.done = false; n.issueDate = odIso(); n.docNo = odAutoNo(n.issueDate, O.list);
+  O.draft = n; O.base = null; O.sid = Date.now(); O.act = `複製「${odTitle(d)}」建立`; O.note = ""; O.edit = "__new"; O.dirty = true; O.view = null; render(); toast("已複製，發文日期和字號已改成今天，記得檢查後儲存");
 }
 async function odSave(btn, auto){
   const O = S.od, d = O.draft; if (!d) return true;
   if (!auto){ clearTimeout(O._at); O._timerOn=false; }
   const body = JSON.parse(JSON.stringify(odNorm(d))); delete body.id;
-  body.updatedAt = Date.now(); body.updatedBy = (S.d.currentUser||{}).email||"";
+  body.updatedAt = Date.now(); body.updatedBy = calWho() || (S.d.currentUser||{}).email||"";
+  { const prev = O.edit==="__new" ? null : O.list.find(x=>x.id===O.edit), sid = O.sid || (O.sid = Date.now());
+    const others = odLog(prev).filter(e=>str(e.sid)!==String(sid)), changes = odDiff(O.base, body), note = str(O.note).trim();
+    if (O.base && !changes.length && !note){ body.changeLog = others; if (prev && num(prev.updatedAt)){ body.updatedAt = prev.updatedAt; body.updatedBy = str(prev.updatedBy); } }
+    else body.changeLog = others.concat([{ sid:String(sid), at:body.updatedAt, by:body.updatedBy, act:O.act||"修改", changes:changes.slice(0,80), note }]).slice(-100); }
   if (auto){
     if (O.edit==="__new" && !str(d.subject).trim()) return "填寫主旨後就會自動儲存";
     const ref = O.edit==="__new" ? S.db.collection(OD_COL).doc() : S.db.doc(OD_COL+"/"+O.edit); O.edit = ref.id; await ref.set(body);
@@ -12155,7 +12238,7 @@ async function odSave(btn, auto){
   }
   if (btn) btn.disabled = true;
   try{ const ref = O.edit==="__new" ? S.db.collection(OD_COL).doc() : S.db.doc(OD_COL+"/"+O.edit); await ref.set(body);
-    O.list = O.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); O.edit=null; O.draft=null; O.dirty=false; toast("已儲存"); render();
+    O.list = O.list.filter(x=>x.id!==ref.id).concat([{id:ref.id,...body}]); O.edit=null; O.draft=null; O.base=null; O.note=""; O.dirty=false; toast("已儲存"); render();
   }catch(e){ if (btn) btn.disabled=false; alert("儲存失敗："+errText(e)); }
 }
 /* 研習小幫手：填研習名稱、日期等，一鍵產生主旨、說明與實施計畫 */
@@ -12251,13 +12334,15 @@ function renderOfficialEditor(app){
     ps.append(...odRowsUI(p, inp, ta, mark));
   }
   app.append(ps);
+  app.append(odNoteBox());
   app.append(tb());
 }
 function renderOfficialView(app){
   const O = S.od, d0 = O.list.find(x=>x.id===O.view); if (!d0){ O.view=null; return renderOfficial(app); }
   const d = odNorm(d0);
   app.append(h("div",{class:"toolbar"}, h("button",{class:"btn",onclick:()=>{ O.view=null; render(); }},"← 返回清單"), h("span",{class:"sp"}),
-    h("button",{class:"btn",onclick:()=>odEdit(d0)},"編輯"), h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"), h("button",{class:"btn primary",onclick:()=>printOfficial(d)},"🖨 列印")));
+    h("button",{class:"btn",onclick:()=>odEdit(d0)},"編輯"), h("button",{class:"btn",onclick:()=>odLogView(d0.id)},`📝 更新紀錄（${odLog(d0).length}）`), h("button",{class:"btn",onclick:()=>odWord(d)},"⬇ 下載 Word"), h("button",{class:"btn primary",onclick:()=>printOfficial(d)},"🖨 列印")));
+  if (odUpd(d0)) app.append(h("p",{class:"note",style:"margin:4px 0 8px"},"🕒 最後更新："+odUpd(d0)));
   const fr = h("iframe",{class:"od-frame",title:"公文預覽",style:"width:100%;min-height:600px;border:1px solid #e3dccb;border-radius:12px"}); fr.srcdoc = odDocHtml(d, false); app.append(fr);
   fr.addEventListener("load", ()=>{ try{ fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 20) + "px"; }catch(_){} });
 }
