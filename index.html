@@ -396,6 +396,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
             <span class="hidden md:block text-xs bg-brand-dark/30 rounded-full px-3 py-1" x-text="(asTeacher ? '老師視角預覽：' : isViewAll ? '全系統檢視：' : isAdmin ? '管理者：' : '老師：') + (currentUser.displayName || currentUser.email)"></span>
             <button x-show="canAsTeacher" @click="toggleAsTeacher()" class="text-xs font-bold rounded-full px-3 py-1" :class="asTeacher ? 'bg-amber-300 text-wood-dark hover:bg-amber-200' : 'bg-brand-dark/40 hover:bg-brand-dark/60'" :title="asTeacher ? '回到管理員畫面' : '用一般老師看到的畫面瀏覽系統（唯讀預覽）'" x-text="asTeacher ? '🧑‍🏫 老師視角中 · 切回管理員' : '🧑‍🏫 以老師身分瀏覽'"></button>
             <button x-show="canViewAll" @click="toggleViewAll()" class="text-xs font-bold rounded-full px-3 py-1" :class="isViewAll ? 'bg-amber-300 text-wood-dark hover:bg-amber-200' : 'bg-brand-dark/40 hover:bg-brand-dark/60'" :title="isViewAll ? '切回一般模式，才能編輯自己的資料' : '切換到檢視全系統（唯讀）'" x-text="isViewAll ? '👁️ 檢視全系統中 · 切回一般' : '👁️ 檢視全系統'"></button>
+            <button x-show="!isStandalone" @click="openNewTab()" title="另開一個瀏覽器分頁（不用重新登入），可以同時看兩個不同的頁面，例如一邊看行事曆、一邊看公文" class="text-xs font-bold bg-brand-dark/40 hover:bg-brand-dark/60 rounded-full px-3 py-1 whitespace-nowrap">➕ 開新分頁</button>
             <button @click="signOutUser" class="text-xs font-bold bg-brand-dark/40 hover:bg-brand-dark/60 rounded-full px-3 py-1">登出</button>
           </div>
         </div>
@@ -2155,7 +2156,7 @@ body.obs-printing main{max-width:none!important;margin:0!important;padding:0!imp
 </section>
       </main>
 
-      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1217-L262</footer>
+      <footer class="text-center text-xs text-wood-dark/40 py-6">by Kelly 2026.08　｜　版本 1217-L263</footer>
     </div>
   </template>
 
@@ -4666,6 +4667,13 @@ function kgApp() {
       this.showToast('已下載財產清冊 CSV');
     },
 
+    // 另開一個分頁：登入狀態只存在「這個分頁」，用 window.open（保留 opener）打開，瀏覽器會把登入狀態複製過去，新分頁不用重新登入
+    openNewTab() {
+      const url = window.location.href.split('#')[0];
+      const w = window.open(url, '_blank');
+      if (!w) this.showToast('瀏覽器擋住了新分頁，請允許這個網站開啟彈出式視窗後再試一次', 5000);
+    },
+
     shareSystemLink() {
       const url = window.location.href;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5257,7 +5265,7 @@ function kgApp() {
   };
 }
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1217-L262</div>
+<div style="position:fixed;right:6px;bottom:4px;font-size:10px;color:#999;opacity:.6;pointer-events:none;z-index:9999">版本 1217-L263</div>
 <script id="learning-observation-script">
 /* 學習區觀察紀錄表前端行為：由 Alpine 在分頁建立時呼叫 LearningObservation.sync()，
    因為分頁位於 x-if 樣板內，頁面載入當下 DOM 還不存在，不能在載入時直接綁定。 */
